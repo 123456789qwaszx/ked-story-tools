@@ -181,7 +181,7 @@ namespace Ked.Presentation.Tests
                 Assert.That(scale.Max, Is.EqualTo(MotionPlay.MaxScale));
             }
 
-            Assert.That(Spec("place").Args.All(a => a.Min == null && a.Max == null), Is.True, "범위를 정하지 않은 칸은 null이다");
+            Assert.That(Spec("face_swap").Args.All(a => a.Min == null && a.Max == null), Is.True, "범위를 정하지 않은 칸은 null이다");
 
             // 칸에 맞추기 — 파서(MotionPlayToken)와 같은 차례로 읽힌다.
             string[] Tokens(params string[] args)
@@ -197,6 +197,43 @@ namespace Ked.Presentation.Tests
             Assert.That(Tokens("s1", "nod", "1.2"), Is.EqualTo(new[] { "s1", "nod", null, null, "1.2", null }));
             Assert.That(Tokens("s1", "nod", "flip", "1.2", "0.8"), Is.EqualTo(new[] { "s1", "nod", null, "flip", "1.2", "0.8" }));
             Assert.That(Tokens("s1", "nod", "relative", "flip", "1.5"), Is.EqualTo(new[] { "s1", "nod", "relative", "flip", "1.5", null }));
+        }
+
+        [Test]
+        public void 슬라이더의_범위는_수로_읽는_칸에만_있고_생략값을_품는다()
+        {
+            int ranged = 0;
+
+            foreach (StageCommandSpec spec in Table.All)
+            {
+                foreach (CommandArgSpec arg in spec.Args)
+                {
+                    if (arg.Min == null)
+                        continue;
+
+                    ranged++;
+                    Assert.That(arg.Kind, Is.AnyOf(ArgKind.Distance, ArgKind.Angle, ArgKind.Scale, ArgKind.Number), $"<<{spec.Name}>> {arg.Name}");
+                    Assert.That(arg.Choices, Is.Empty, $"<<{spec.Name}>> {arg.Name}");
+
+                    // 생략값은 범위 안이다 — 적지 않은 칸의 손잡이가 설 자리다. 단위(u)는 떼고 견준다.
+                    if (!string.IsNullOrEmpty(arg.Default))
+                    {
+                        Assert.That(NumberToken.TryParseFloat(arg.Default.TrimEnd('u'), out float fallback), Is.True, $"<<{spec.Name}>> {arg.Name}");
+                        Assert.That(fallback, Is.InRange(arg.Min.Value, arg.Max.Value), $"<<{spec.Name}>> {arg.Name}");
+                    }
+                }
+            }
+
+            Assert.That(ranged, Is.GreaterThan(20));
+
+            // 몇 곳을 값으로 못 박는다 — 자리 · 움직임 · 불투명도 · 카메라.
+            Assert.That((Spec("place").Args[1].Min, Spec("place").Args[1].Max), Is.EqualTo((-24f, 24f)));
+            Assert.That((Spec("left").Args[1].Min, Spec("left").Args[1].Max), Is.EqualTo((0f, 16f)));
+            Assert.That((Spec("fade").Args[1].Min, Spec("fade").Args[1].Max), Is.EqualTo((0f, 1f)));
+            Assert.That((Spec("shot_dolly").Args[0].Min, Spec("shot_dolly").Args[0].Max), Is.EqualTo((-2f, 12f)));
+            Assert.That(Spec("left").Args[1].Default, Is.Null, "범위를 적어도 거리에는 생략값이 없다");
+            Assert.That(Spec("left").Args[1].Optional, Is.False);
+            Assert.That(Spec("place").Args.Skip(3).All(a => a.Min == null), Is.True, "길이 · 이징에는 범위가 없다");
         }
 
         [Test]

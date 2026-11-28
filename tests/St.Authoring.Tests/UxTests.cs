@@ -48,7 +48,8 @@ public class UxTests
         CommandArgSpec length = Arg("motion", "length");
 
         Assert.Equal((0.5, 2.0), ValueScrub.RangeOf(length));
-        Assert.Null(ValueScrub.RangeOf(Arg("place", "x")));
+        Assert.Equal((-24.0, 24.0), ValueScrub.RangeOf(Arg("place", "x")));
+        Assert.Null(ValueScrub.RangeOf(Arg("place", "duration")));
         Assert.Null(ValueScrub.RangeOf(Arg("motion", "motion")));
 
         // 끌기 — 범위의 끝에서 멈춘다.
@@ -66,7 +67,31 @@ public class UxTests
         Assert.Equal("1.5", ValueScrub.Slide(length, null, 1.52));
         Assert.Equal("0.85", ValueScrub.Slide(length, "1", 0.83));
         Assert.Equal("2", ValueScrub.Slide(length, "1", 9));
-        Assert.Null(ValueScrub.Slide(Arg("place", "x"), "1u", 2));
+        Assert.Null(ValueScrub.Slide(Arg("face_swap", "duration"), "13fr", 2));
+    }
+
+    [Fact]
+    public void 거리의_범위는_u로_적은_글에만_듣고_밖에_적힌_값은_튀지_않는다()
+    {
+        CommandArgSpec x = Arg("place", "x");
+        CommandArgSpec distance = Arg("left", "distance");
+
+        // 슬라이더 — 한 걸음 0.1u, 단위는 그대로.
+        Assert.Equal("3.2u", ValueScrub.Slide(x, "1u", 3.18));
+        Assert.Equal("-24u", ValueScrub.Slide(x, null, -99));
+        Assert.Equal(0.0, ValueScrub.ValueOf(x, null));
+        Assert.Equal(0.0, ValueScrub.ValueOf(distance, null));
+
+        // 다른 단위로 적은 거리에는 범위가 듣지 않는다 — 슬라이더가 서지 않고, 끌어도 잘리지 않는다.
+        Assert.Null(ValueScrub.ValueOf(x, "400px"));
+        Assert.Null(ValueScrub.Slide(x, "400px", 3));
+        Assert.Equal("400.5px", ValueScrub.Step(x, "400px", 5));
+
+        // 범위(0 ~ 16u) 밖에 적혀 있던 값 — 화면 밖으로 나가는 움직임. 끌면 범위 쪽으로만 움직이고 끝으로 튀지 않는다.
+        Assert.Equal("39.9u", ValueScrub.Step(distance, "40u", -1));
+        Assert.Equal("40u", ValueScrub.Step(distance, "40u", 5));
+        Assert.Equal("16u", ValueScrub.Step(distance, "15.9u", 5));
+        Assert.Equal("0u", ValueScrub.Step(distance, "0.2u", -5));
     }
 
     // ── 복사 · 붙이기 · 여럿 빼기 ───────────────────────────────────────────

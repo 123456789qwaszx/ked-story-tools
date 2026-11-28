@@ -63,7 +63,13 @@ public static partial class ValueScrub
             moved = Math.Max(0, moved);
         }
 
-        return Format(Clamp(spec, moved), unit);
+        // 범위 밖에 적혀 있던 값은 끌어도 갑자기 끝으로 튀지 않는다 — 범위 쪽으로만 움직인다(더 멀어지지 않는다).
+        if (Ranged(spec, unit) && spec.Min is { } min && spec.Max is { } max)
+        {
+            moved = Math.Clamp(moved, Math.Min(min, value), Math.Max(max, value));
+        }
+
+        return Format(moved, unit);
     }
 
     /// <summary>그 칸의 범위 — 명세 표가 최소 · 최대를 적은, 수로 읽히는 칸. 없으면 null(슬라이더가 서지 않는다).</summary>
@@ -74,12 +80,12 @@ public static partial class ValueScrub
     }
 
     /// <summary>
-    /// 적힌 글의 수 — 비어 있으면 생략값, 범위가 있으면 그 안으로. 수로 읽히지 않으면 null. 슬라이더의 손잡이가 설 자리다.
+    /// 적힌 글의 수 — 비어 있으면 생략값, 범위가 있으면 그 안으로. 수로 읽히지 않거나 범위와 단위가 다르면 null. 슬라이더의 손잡이가 설 자리다.
     /// </summary>
     public static double? ValueOf(CommandArgSpec spec, string? token)
     {
         ArgumentNullException.ThrowIfNull(spec);
-        return CanScrub(spec) && Read(spec, token) is var (value, _) ? Clamp(spec, value) : null;
+        return CanScrub(spec) && Read(spec, token) is var (value, unit) && (spec.Min is null || Ranged(spec, unit)) ? Clamp(spec, value) : null;
     }
 
     /// <summary>
@@ -90,7 +96,7 @@ public static partial class ValueScrub
     {
         ArgumentNullException.ThrowIfNull(spec);
 
-        if (RangeOf(spec) is null || Read(spec, token) is not var (_, unit))
+        if (RangeOf(spec) is null || Read(spec, token) is not var (_, unit) || !Ranged(spec, unit))
         {
             return null;
         }
@@ -114,6 +120,10 @@ public static partial class ValueScrub
             ? (value, match.Groups["unit"].Value)
             : null;
     }
+
+    // 범위가 그 글에 듣는가 — 거리의 범위는 u로 적은 것이다(명세 표). 다른 단위로 적은 거리에는 슬라이더가 서지 않는다.
+    private static bool Ranged(CommandArgSpec spec, string unit)
+        => spec.Min is not null && (spec.Kind != ArgKind.Distance || unit.Equals("u", StringComparison.OrdinalIgnoreCase));
 
     private static double Clamp(CommandArgSpec spec, double value)
         => spec.Min is { } min && spec.Max is { } max ? Math.Clamp(value, min, max) : value;

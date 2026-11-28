@@ -179,8 +179,8 @@ internal static class ArgField
         {
             Minimum = range.Min,
             Maximum = range.Max,
-            SmallChange = 0.05,
-            LargeChange = 0.25,
+            SmallChange = (range.Max - range.Min) / 100,
+            LargeChange = (range.Max - range.Min) / 10,
             Value = ValueScrub.ValueOf(spec, box.Text) ?? range.Min,
             Margin = new Thickness(0, -6, 0, -6),
         };
@@ -288,7 +288,8 @@ internal static class ArgField
             Explain();
         }
 
-        if (options.Enabled && ValueScrub.RangeOf(spec) is { } range)
+        // 범위가 있고 적힌 글이 그 범위로 읽힐 때(수 · 같은 단위)만 슬라이더가 선다.
+        if (options.Enabled && ValueScrub.RangeOf(spec) is { } range && ValueScrub.ValueOf(spec, written) is not null)
         {
             return WithSlider(spec, box, range, Send);
         }

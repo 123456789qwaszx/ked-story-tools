@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `dev` @ `27228323` (`motion`의 길이 배율 · 세기 배율 · `flip` — `Motion/MotionPlay.cs`, 명세 표 인자 칸의 범위 `Min` · `Max`. 그 앞 `ddee266e` — 이동의 축 — 슬롯의 `Move_X` · `Move_Y`와 `left` · `right` · `up` · `down`, `move_by` · `slide_in` · `slide_out` 걷기 `79f6f187` · `b758d788` · `26d78d15` · 확인 `ddee266e`. 그 앞의 표정 · 이모지 종류 `fbb7e3a2` · N5 옛 표기 걷기 `ebbde5ad` · 마무리 `417bf41e` · K1 명세 표 `e5f81084` · K2 줄 읽기 `33c89805` · 종류 배정 확정 `c39986c2`를 담는다) |
+| 원본 | `ked-presentation-runtime` `dev` @ `b56ae409` (단순 커맨드 · 시스템 설정값의 칸에 슬라이더의 범위 — 명세 표만. 그 앞 `27228323` — `motion`의 길이 배율 · 세기 배율 · `flip` — `Motion/MotionPlay.cs`, 명세 표 인자 칸의 범위 `Min` · `Max`. 그 앞 `ddee266e` — 이동의 축 — 슬롯의 `Move_X` · `Move_Y`와 `left` · `right` · `up` · `down`, `move_by` · `slide_in` · `slide_out` 걷기 `79f6f187` · `b758d788` · `26d78d15` · 확인 `ddee266e`. 그 앞의 표정 · 이모지 종류 `fbb7e3a2` · N5 옛 표기 걷기 `ebbde5ad` · 마무리 `417bf41e` · K1 명세 표 `e5f81084` · K2 줄 읽기 `33c89805` · 종류 배정 확정 `c39986c2`를 담는다) |
 | 반입일 | 2026-11-28 (그 앞 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Read/` · `Reduce/` · `Spec/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/` |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
@@ -15,6 +15,8 @@
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
 선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프(`rig-schemas.json`)는 들이지 않는다 — 이 툴은 리그를 세우지 않는다(덤프는 `ked-motion-tool-characterRig`의 것).
+
+**2026-11-28 반입(`27228323` → `b56ae409`)**: K9 S7 — `Spec/StageCommandSpecTable.Core.cs`(칸 스물여덟에 `Ranged`)와 시험 사본 `StageCommandSpecTableTests`. 그 사이의 `016190dc`(모션 파일 여럿 읽기)는 코어 밖이다. 617 통과.
 
 **2026-11-28 반입(`ddee266e` → `27228323`)**: K9 S1(docs/PLAN.md §2.6) — 바뀐 파일 5(`Motion/MotionMath.cs` · `Reduce/StageReducer.Staging.cs` · `Spec/StageCommandSpec.cs` · `Spec/StageCommandSpecTable.Core.cs` · `Tuning/CommandSpecsFileDto.cs`) · 새 파일 1(`Motion/MotionPlay.cs`). 시험 사본 3을 새 본으로, `MotionPlayTokenTests`를 더했다(순수 시험 31개 — 616 통과). `motion`의 읽는 법 칸이 낱말 칸(Flag — 낱말 둘)이 되어 화면의 칸 세우기(`ArgField`)를 따라 고쳤다 — 낱말이 하나면 켜고 끄기, 여럿이면 고르기. 그 사이의 `5cc9a285`(진행 코어의 문장)는 코어 밖이다.
 

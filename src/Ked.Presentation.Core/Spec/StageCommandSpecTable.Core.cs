@@ -83,11 +83,11 @@ namespace Ked.Presentation.Core
             yield return new("char_scale_to", acting, "초상의 배율을 놓는다(연기 축)",
                 new[] { Slot(), Scale("0"), Duration("13fr"), Ease() });
             yield return new("char_rotate_to", acting, "초상을 기울인다(연기 축)",
-                new[] { Slot(), Angle("0"), Duration("13fr"), Ease() });
+                new[] { Slot(), Ranged(Angle("0"), -30f, 30f), Duration("13fr"), Ease() });
 
             // ── 자리와 구도 ──
             yield return new("place", placement, "슬롯의 본래 자리를 놓는다(절대값)",
-                new[] { Slot(), X("0u"), Y("0u"), Duration("0.4s"), Ease() });
+                new[] { Slot(), Ranged(X("0u"), -24f, 24f), Ranged(Y("0u"), -25f, 10f), Duration("0.4s"), Ease() });
             yield return new("left", placement, "슬롯을 왼쪽으로 민다(상대값 — 쌓인다)", SlotMove());
             yield return new("right", placement, "슬롯을 오른쪽으로 민다(상대값 — 쌓인다)", SlotMove());
             yield return new("up", placement, "슬롯을 위로 민다(상대값 — 쌓인다)", SlotMove());
@@ -95,7 +95,7 @@ namespace Ked.Presentation.Core
             yield return new("move_reset", placement, "쌓인 움직임(left · right · up · down)을 걷는다 — 본래 자리는 그대로",
                 new[] { Slot(), Duration("0.4s") });
             yield return new("rotate_by", placement, "슬롯을 지금 각도에서 기울인다(상대값)",
-                new[] { Slot(), Angle("0"), Duration("0.4s"), Ease() });
+                new[] { Slot(), Ranged(Angle("0"), -30f, 30f), Duration("0.4s"), Ease() });
             yield return new("rotate_reset", placement, "슬롯의 기울기를 0으로",
                 new[] { Slot(), Duration("0.4s"), Ease() });
             yield return new("fade_in", placement, "나타난다",
@@ -103,13 +103,13 @@ namespace Ked.Presentation.Core
             yield return new("fade_out", placement, "사라진다",
                 new[] { Slot(), Duration("18fr") });
             yield return new("fade", placement, "불투명도를 놓는다",
-                new[] { Slot(), Number("alpha", "불투명도", "1"), Duration("18fr") });
+                new[] { Slot(), Ranged(Number("alpha", "불투명도", "1"), 0f, 1f), Duration("18fr") });
             yield return new("focus_move", placement, "대화할 때만 서는 자리(포커스 — 0 0이 본래 자리)",
-                new[] { Slot(), X("0u"), Y("0u"), Duration("0.4s"), Ease() });
+                new[] { Slot(), Ranged(X("0u"), -10f, 10f), Ranged(Y("0u"), -10f, 10f), Duration("0.4s"), Ease() });
             yield return new("focus_rotate", placement, "포커스의 기울기(0이 본래 각도)",
-                new[] { Slot(), Angle("0"), Duration("0.4s"), Ease() });
+                new[] { Slot(), Ranged(Angle("0"), -30f, 30f), Duration("0.4s"), Ease() });
             yield return new("focus_scale", placement, "포커스의 배율(1이 본래 크기)",
-                new[] { Slot(), Scale("1"), Duration("0.4s"), Ease() });
+                new[] { Slot(), Ranged(Scale("1"), 0.5f, 2f), Duration("0.4s"), Ease() });
             yield return new("focus_reset", placement, "포커스의 자리 · 기울기 · 배율을 함께 걷는다",
                 new[] { Slot(), Duration("0.4s"), Ease() });
             yield return new("size", placement, "그 사람의 크기 — 깊이 레벨의 Y와 배율을 놓는다",
@@ -129,7 +129,7 @@ namespace Ked.Presentation.Core
             yield return new("sibling_back", placement, "같은 층에서 맨 뒤로",
                 new[] { Slot() });
             yield return new("char_visual", placement, "캐릭터 비주얼 프리셋을 건다",
-                new[] { Slot(), Name("preset", "효과", "char_visual"), Number("intensity", "세기", "1"), Duration("8fr") });
+                new[] { Slot(), Name("preset", "효과", "char_visual"), Ranged(Number("intensity", "세기", "1"), 0f, 1f), Duration("8fr") });
             yield return new("char_visual_focus", placement, "말하는 사람을 밝게", CharVisual("13fr"));
             yield return new("char_visual_defocus", placement, "듣는 사람을 물린다", CharVisual("21fr"));
             yield return new("char_visual_dim", placement, "어둡게", CharVisual("8fr"));
@@ -141,17 +141,17 @@ namespace Ked.Presentation.Core
 
             // ── 카메라 ── 값 인자(줌 · x · y · 도)에는 생략값이 없다 — 빠지면 그 줄은 실행하지 않는다.
             yield return new("shot_zoom", camera, "렌즈의 줌",
-                new[] { Req("zoom", "줌", ArgKind.Scale), Duration("0.45s"), Ease() });
+                new[] { Ranged(Req("zoom", "줌", ArgKind.Scale), -6f, 8f), Duration("0.45s"), Ease() });
             yield return new("shot_pan", camera, "렌즈의 팬",
-                new[] { X(null), Y(null), Duration("0.45s"), Ease() });
+                new[] { Ranged(X(null), -20f, 20f), Ranged(Y(null), -15f, 15f), Duration("0.45s"), Ease() });
             yield return new("shot_focus", camera, "렌즈의 초점(무대 좌표)",
                 new[] { X(null), Y(null), Duration("0.45s"), Ease() });
             yield return new("shot_track", camera, "카메라 몸의 트랙",
-                new[] { X(null), Y(null), Duration("0.45s"), Ease() });
+                new[] { Ranged(X(null), -10f, 10f), Ranged(Y(null), -8f, 8f), Duration("0.45s"), Ease() });
             yield return new("shot_dolly", camera, "카메라 몸의 달리",
-                new[] { Req("dolly", "달리", ArgKind.Number), Duration("0.45s"), Ease() });
+                new[] { Ranged(Req("dolly", "달리", ArgKind.Number), -2f, 12f), Duration("0.45s"), Ease() });
             yield return new("shot_roll", camera, "카메라 헤드의 롤",
-                new[] { Req("angle", "각도", ArgKind.Angle), Duration("0.45s"), Ease() });
+                new[] { Ranged(Req("angle", "각도", ArgKind.Angle), -15f, 15f), Duration("0.45s"), Ease() });
             yield return new("shot_reset", camera, "렌즈(줌 · 팬 · 초점)를 되돌린다",
                 new[] { Duration("0.3s"), Ease() });
             yield return new("shot_reset_all", camera, "카메라를 통째로 되돌린다",
@@ -174,10 +174,10 @@ namespace Ked.Presentation.Core
                 new[] { Name("preset", "프리셋", "stage_mask"), Stage("stage01"), Duration("", note: "비우면 프리셋의 길이") });
             yield return new("stage_mask_reset", screen, "모든 무대의 마스크를 걷는다");
             yield return new("stage_blur", screen, "무대의 층을 흐린다",
-                new[] { Layer("mid"), Number("amount", "양", "1"), Stage("stage00") });
+                new[] { Layer("mid"), Ranged(Number("amount", "양", "1"), 0f, 1f), Stage("stage00") });
             yield return new("stage_blur_reset", screen, "층의 흐림을 모두 걷는다");
             yield return new("stage_dim", screen, "무대의 층을 어둡게 한다",
-                new[] { Layer("all", note: "all은 그 무대 전체"), Req("amount", "세기", ArgKind.Number), Duration("0.3s"), Ease(), Stage("stage00") });
+                new[] { Layer("all", note: "all은 그 무대 전체"), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease(), Stage("stage00") });
             yield return new("stage_dim_reset", screen, "어둡게 한 것을 모두 걷는다",
                 new[] { Duration("0.3s"), Ease() });
             yield return new("depth_focus_on", screen, "그 슬롯에 초점 — 나머지는 깊이 차이만큼 흐려진다",
@@ -187,7 +187,7 @@ namespace Ked.Presentation.Core
             yield return new("cutin_open", screen, "덮는 무대를 판 모양으로 띄운다",
                 new[]
                 {
-                    Stage("stage01"), Name("panel", "판", "cutin_panel"), X("0u"), Y("0u"), Scale("1"),
+                    Stage("stage01"), Name("panel", "판", "cutin_panel"), Ranged(X("0u"), -21f, 21f), Ranged(Y("0u"), -2f, 7f), Ranged(Scale("1"), 0.5f, 1.5f),
                     new CommandArgSpec("motion", "여는 모양", ArgKind.Token, optional: true,
                         choices: new[] { "cutin_pop_in", "cutin_flash_in" }, note: "적지 않으면 cutin_pop_in"),
                 });
@@ -199,7 +199,7 @@ namespace Ked.Presentation.Core
                         choices: new[] { "cutin_pop_out", "cutin_fade_out" }, note: "적지 않으면 cutin_pop_out"),
                 });
             yield return new("popup", screen, "덮는 무대에 그림을 띄운다",
-                new[] { Stage("stage01"), Name("picture", "그림", "popup"), X("0u"), Y("0u"), Scale("1") });
+                new[] { Stage("stage01"), Name("picture", "그림", "popup"), Ranged(X("0u"), -15f, 15f), Ranged(Y("0u"), -5f, 5f), Ranged(Scale("1"), 0.5f, 2f) });
             yield return new("popup_close", screen, "그림 팝업을 닫는다",
                 new[] { Stage("stage01") });
             yield return new("screen_cover", screen, "화면을 덮는다(다 덮일 때까지 뒤 커맨드를 붙잡는다)",
@@ -285,9 +285,16 @@ namespace Ked.Presentation.Core
 
         // left · right · up · down — 거리에는 생략값이 없다(꼭 적는다). 음수는 반대 방향이다.
         private static CommandArgSpec[] SlotMove()
-            => new[] { Slot(), Req("distance", "거리", ArgKind.Distance), Duration("0.4s"), Ease() };
+            => new[] { Slot(), Ranged(Req("distance", "거리", ArgKind.Distance), 0f, 16f), Duration("0.4s"), Ease() };
 
         private static CommandArgSpec[] CharVisual(string defaultDuration)
-            => new[] { Slot(), Number("intensity", "세기", "1"), Duration(defaultDuration) };
+            => new[] { Slot(), Ranged(Number("intensity", "세기", "1"), 0f, 1f), Duration(defaultDuration) };
+
+        // 범위 — 툴의 슬라이더가 움직이는 폭이다(ked-story-tools docs/PLAN.md §2.6 G7). 거리는 u, 각도는 도, 그 밖은 적는 수 그대로.
+        // 값은 작업공간의 대본(재현 30편 · 스토리 공간 · 초안, 2026-11-28)에서 실제로 쓰인 값의 1% ~ 99%를 바깥으로 올림한 것이고,
+        // 쓰인 적이 없는 칸(기울기 · 포커스)은 어림이다 — 써 보며 고친다. 런타임은 이 범위로 값을 자르지 않는다
+        // (자르는 것은 motion의 배율뿐이다 — MotionPlayToken). 범위 밖의 값도 대본에 적으면 그대로 돈다.
+        private static CommandArgSpec Ranged(CommandArgSpec arg, float min, float max)
+            => new(arg.Name, arg.Label, arg.Kind, arg.Default, arg.Optional, arg.Catalog, arg.Choices, arg.Flag, arg.Note, min, max);
     }
 }
