@@ -31,7 +31,8 @@ public static partial class StCli
         // 선택지로 준 짝은 이번에 쓰고 설정에 적는다 — 상대 경로로.
         ComposeSettings settings = new(
             parsed.Dialogue is null ? saved?.Dialogue ?? ComposeSettings.DefaultDialogue : ComposeSettings.Relative(folder, parsed.Dialogue),
-            parsed.Out is null ? saved!.Out : ComposeSettings.Relative(folder, parsed.Out));
+            parsed.Out is null ? saved!.Out : ComposeSettings.Relative(folder, parsed.Out),
+            saved?.Motions);
 
         ComposeOutcome outcome = ComposeFolder.Run(folder, settings, parsed.Force, parsed.DryRun, specs);
         ComposeResult result = outcome.Result;

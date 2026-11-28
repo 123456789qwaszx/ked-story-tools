@@ -97,6 +97,24 @@ public class ComposeFolderTests
     }
 
     [Fact]
+    public void 다시_합쳐도_설정의_모션_파일_칸은_남는다()
+    {
+        Story story = new();
+        Assert.Equal(0, story.First().Code);
+
+        ComposeSettings saved = ComposeSettings.Load(story.Staging)!;
+        (saved with { Motions = ["../game/gestures.motions.json"] }).Save(story.Staging);
+        string written = File.ReadAllText(Path.Combine(story.Staging, ComposeSettings.FileName));
+
+        // 그냥 다시 합치기 · 짝을 다시 주기 — 어느 쪽도 모션 칸을 지우지 않는다.
+        Assert.Equal(0, story.Again().Code);
+        Assert.Equal(written, File.ReadAllText(Path.Combine(story.Staging, ComposeSettings.FileName)));
+
+        Assert.Equal(0, story.Again("--out", story.Game).Code);
+        Assert.Equal(["../game/gestures.motions.json"], ComposeSettings.Load(story.Staging)!.Motions);
+    }
+
+    [Fact]
     public void dry_run은_무엇이_바뀔지만_보이고_아무것도_쓰지_않는다()
     {
         Story story = new();
