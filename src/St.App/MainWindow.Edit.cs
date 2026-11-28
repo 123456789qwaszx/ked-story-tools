@@ -419,6 +419,15 @@ public partial class MainWindow
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell
            && ArgField.TrySet(cell, text);
 
+    /// <summary>오른쪽의 그 이름의 칸의 슬라이더를 그 값에 놓는다. 슬라이더가 없는 칸이면 false.</summary>
+    internal bool SlideField(string label, double value)
+        => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell
+           && ArgField.TrySlide(cell, value);
+
+    /// <summary>오른쪽의 그 이름의 칸의 슬라이더가 서 있는 값. 슬라이더가 없으면 null.</summary>
+    internal double? FieldSlider(string label)
+        => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.SliderValue(cell) : null;
+
     /// <summary>오른쪽의 그 이름의 칸에 딸린 후보 딱지의 수.</summary>
     internal int FieldCandidates(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.CandidateCount(cell) : 0;

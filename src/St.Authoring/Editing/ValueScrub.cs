@@ -8,6 +8,7 @@ namespace St.Authoring.Editing;
 /// 수치를 끌어서 고친다(docs/PLAN.md §4.6) — 칸의 이름을 옆으로 끄는 만큼 값이 한 걸음씩 오르내린다.
 /// 걸음은 칸의 갈래가 정한다: 길이는 1프레임(초로 적혀 있으면 0.05초), 거리 0.1, 각도 1, 배율 · 수 0.05.
 /// 잘게(Shift)는 그 십분의 일이다(프레임은 그대로 1). 단위(u · fr · s)는 적힌 그대로 지킨다.
+/// 명세 표가 범위(최소 · 최대)를 적은 칸은 그 안에서만 움직인다 — 그런 칸에는 슬라이더가 선다(K9 — docs/PLAN.md §2.6 G5 · G7).
 /// </summary>
 public static partial class ValueScrub
 {
@@ -35,21 +36,11 @@ public static partial class ValueScrub
             return null;
         }
 
-        string start = string.IsNullOrWhiteSpace(token) ? spec.Default ?? string.Empty : token.Trim();
-
-        if (start.Length == 0)
-        {
-            start = spec.Kind == ArgKind.Duration ? "0fr" : spec.Kind == ArgKind.Distance ? "0u" : spec.Kind == ArgKind.Scale ? "1" : "0";
-        }
-
-        Match match = NumberPattern().Match(start);
-
-        if (!match.Success || !double.TryParse(match.Groups["number"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value))
+        if (Read(spec, token) is not var (value, unit))
         {
             return null;
         }
 
-        string unit = match.Groups["unit"].Value;
         bool frames = spec.Kind == ArgKind.Duration && unit.Equals("fr", StringComparison.OrdinalIgnoreCase);
 
         double pace = spec.Kind switch
@@ -72,6 +63,60 @@ public static partial class ValueScrub
             moved = Math.Max(0, moved);
         }
 
-        return moved.ToString("0.####", CultureInfo.InvariantCulture) + unit;
+        return Format(Clamp(spec, moved), unit);
     }
+
+    /// <summary>그 칸의 범위 — 명세 표가 최소 · 최대를 적은, 수로 읽히는 칸. 없으면 null(슬라이더가 서지 않는다).</summary>
+    public static (double Min, double Max)? RangeOf(CommandArgSpec spec)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return CanScrub(spec) && spec.Min is { } min && spec.Max is { } max ? (min, max) : null;
+    }
+
+    /// <summary>
+    /// 적힌 글의 수 — 비어 있으면 생략값, 범위가 있으면 그 안으로. 수로 읽히지 않으면 null. 슬라이더의 손잡이가 설 자리다.
+    /// </summary>
+    public static double? ValueOf(CommandArgSpec spec, string? token)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+        return CanScrub(spec) && Read(spec, token) is var (value, _) ? Clamp(spec, value) : null;
+    }
+
+    /// <summary>
+    /// 슬라이더를 그 값에 놓았을 때 칸에 적을 글 — 범위 안으로 자르고 한 걸음(배율 0.05)에 맞춘다. 단위는 적힌 그대로다.
+    /// 범위가 없거나 수로 읽히지 않는 칸이면 null.
+    /// </summary>
+    public static string? Slide(CommandArgSpec spec, string? token, double value)
+    {
+        ArgumentNullException.ThrowIfNull(spec);
+
+        if (RangeOf(spec) is null || Read(spec, token) is not var (_, unit))
+        {
+            return null;
+        }
+
+        double pace = spec.Kind switch { ArgKind.Distance => 0.1, ArgKind.Angle => 1, _ => 0.05 };
+        return Format(Clamp(spec, Math.Round(value / pace) * pace), unit);
+    }
+
+    private static (double Value, string Unit)? Read(CommandArgSpec spec, string? token)
+    {
+        string start = string.IsNullOrWhiteSpace(token) ? spec.Default ?? string.Empty : token.Trim();
+
+        if (start.Length == 0)
+        {
+            start = spec.Kind == ArgKind.Duration ? "0fr" : spec.Kind == ArgKind.Distance ? "0u" : spec.Kind == ArgKind.Scale ? "1" : "0";
+        }
+
+        Match match = NumberPattern().Match(start);
+
+        return match.Success && double.TryParse(match.Groups["number"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            ? (value, match.Groups["unit"].Value)
+            : null;
+    }
+
+    private static double Clamp(CommandArgSpec spec, double value)
+        => spec.Min is { } min && spec.Max is { } max ? Math.Clamp(value, min, max) : value;
+
+    private static string Format(double value, string unit) => Math.Round(value, 4).ToString("0.####", CultureInfo.InvariantCulture) + unit;
 }

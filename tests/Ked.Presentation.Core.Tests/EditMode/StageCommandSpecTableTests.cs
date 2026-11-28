@@ -164,6 +164,58 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
+        public void motion의_칸은_낱말_둘이_앞이고_배율_둘에_범위가_있다()
+        {
+            StageCommandSpec motion = Spec("motion");
+
+            Assert.That(motion.Args.Select(a => a.Name), Is.EqualTo(new[] { "slot", "motion", "mode", "flip", "length", "strength" }));
+            Assert.That(motion.Args.Select(a => a.Flag), Is.EqualTo(new[] { false, false, true, true, false, false }));
+            Assert.That(motion.Args.Select(a => a.Default), Is.EqualTo(new[] { null, null, null, null, "1", "1" }));
+            Assert.That(motion.Args[2].Choices, Is.EqualTo(new[] { MotionModeToken.Relative, MotionModeToken.Absolute }));
+            Assert.That(motion.Args[3].Choices, Is.EqualTo(new[] { MotionPlayToken.Flip }));
+
+            foreach (CommandArgSpec scale in new[] { motion.Args[4], motion.Args[5] })
+            {
+                Assert.That(scale.Kind, Is.EqualTo(ArgKind.Scale));
+                Assert.That(scale.Min, Is.EqualTo(MotionPlay.MinScale));
+                Assert.That(scale.Max, Is.EqualTo(MotionPlay.MaxScale));
+            }
+
+            Assert.That(Spec("place").Args.All(a => a.Min == null && a.Max == null), Is.True, "범위를 정하지 않은 칸은 null이다");
+
+            // 칸에 맞추기 — 파서(MotionPlayToken)와 같은 차례로 읽힌다.
+            string[] Tokens(params string[] args)
+            {
+                List<string> problems = new();
+                List<BoundArg> bound = motion.Bind(args, problems);
+                Assert.That(problems, Is.Empty, string.Join(" ", args));
+                return bound.Select(b => b.Token).ToArray();
+            }
+
+            Assert.That(Tokens("s1", "nod"), Is.EqualTo(new[] { "s1", "nod", null, null, null, null }));
+            Assert.That(Tokens("s1", "nod", "absolute"), Is.EqualTo(new[] { "s1", "nod", "absolute", null, null, null }));
+            Assert.That(Tokens("s1", "nod", "1.2"), Is.EqualTo(new[] { "s1", "nod", null, null, "1.2", null }));
+            Assert.That(Tokens("s1", "nod", "flip", "1.2", "0.8"), Is.EqualTo(new[] { "s1", "nod", null, "flip", "1.2", "0.8" }));
+            Assert.That(Tokens("s1", "nod", "relative", "flip", "1.5"), Is.EqualTo(new[] { "s1", "nod", "relative", "flip", "1.5", null }));
+        }
+
+        [Test]
+        public void 범위는_내보낸_표를_읽어도_남는다()
+        {
+            List<string> problems = new();
+            StageCommandSpecTable back = CommandSpecsFile.FromDto(CommandSpecsFile.ToDto(Table), problems);
+
+            Assert.That(problems, Is.Empty);
+            Assert.That(back.TryGet("motion", out StageCommandSpec motion), Is.True);
+            Assert.That(motion.Args[4].Min, Is.EqualTo(MotionPlay.MinScale));
+            Assert.That(motion.Args[4].Max, Is.EqualTo(MotionPlay.MaxScale));
+            Assert.That(motion.Args[0].Min, Is.Null);
+
+            Assert.That(() => new CommandArgSpec("a", "a", ArgKind.Scale, min: 1f), Throws.ArgumentException, "최소 · 최대는 함께 적는다");
+            Assert.That(() => new CommandArgSpec("a", "a", ArgKind.Scale, min: 2f, max: 1f), Throws.ArgumentException);
+        }
+
+        [Test]
         public void 인자를_칸에_맞춘다()
         {
             List<string> problems = new();

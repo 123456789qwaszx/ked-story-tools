@@ -12,7 +12,11 @@ namespace St.Authoring.Composing;
 /// </summary>
 /// <param name="Dialogue">대사 층 — 디렉터의 <c>exported/yarn</c>.</param>
 /// <param name="Out">게임 폴더 — 합친 yarn을 쓸 곳(런타임의 스토리 폴더).</param>
-public sealed record ComposeSettings(string Dialogue, string Out)
+/// <param name="Motions">
+/// 게임이 읽는 모션 파일들(<c>motions/2</c>) — 이 툴은 읽기만 한다(타임라인의 길이 · 곡선 보기). 몸짓은 모션 툴이 그 파일에 쓴다(K9 — §2.6 G3).
+/// 적지 않아도 된다. 합치기는 모션 파일을 다루지 않는다.
+/// </param>
+public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<string>? Motions = null)
 {
     public const string FileName = "compose.json";
 
@@ -54,13 +58,16 @@ public sealed record ComposeSettings(string Dialogue, string Out)
             throw new InvalidDataException($"{path} — 게임 폴더(out)가 없다");
         }
 
-        return new ComposeSettings(dto.Dialogue is { } dialogue && !string.IsNullOrWhiteSpace(dialogue) ? dialogue : DefaultDialogue, game);
+        return new ComposeSettings(
+            dto.Dialogue is { } dialogue && !string.IsNullOrWhiteSpace(dialogue) ? dialogue : DefaultDialogue,
+            game,
+            dto.Motions is { Count: > 0 } motions ? motions.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() : null);
     }
 
     public void Save(string stagingFolder)
     {
         ArgumentNullException.ThrowIfNull(stagingFolder);
-        File.WriteAllText(Path.Combine(stagingFolder, FileName), JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out }, Json) + "\n");
+        File.WriteAllText(Path.Combine(stagingFolder, FileName), JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
     }
 
     /// <summary>어느 폴더를 연출 층 폴더에서 본 상대 경로로 — 설정에 적는 꼴(빗금은 <c>/</c>).</summary>
@@ -71,11 +78,24 @@ public sealed record ComposeSettings(string Dialogue, string Out)
 
     public string GameFolder(string stagingFolder) => Path.GetFullPath(Path.Combine(stagingFolder, Out));
 
+    /// <summary>게임이 읽는 모션 파일들의 실제 경로 — 적지 않았으면 비어 있다.</summary>
+    public IReadOnlyList<string> MotionFiles(string stagingFolder)
+        => Motions is null ? [] : [.. Motions.Select(m => Path.GetFullPath(Path.Combine(stagingFolder, m)))];
+
+    // 목록은 값으로 견준다 — 설정 둘이 같은가는 적힌 내용이 같은가다.
+    public bool Equals(ComposeSettings? other)
+        => other is not null && Dialogue == other.Dialogue && Out == other.Out && (Motions ?? []).SequenceEqual(other.Motions ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(Dialogue, Out, (Motions ?? []).Count);
+
     private sealed class Dto
     {
         public string? Dialogue { get; set; }
 
         public string? Out { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? Motions { get; set; }
     }
 }
 

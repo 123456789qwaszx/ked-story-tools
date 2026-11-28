@@ -60,6 +60,18 @@ namespace Ked.Presentation.Core
             => Apply(channel, mode, start, Sample(channel, seconds));
 
         /// <summary>
+        /// 트는 법(길이 · 세기 · 좌우)을 입힌 원시 값. 시각은 길이 배율로 나누고, 세기는 중립값에서 벗어난 만큼에 곱하고
+        /// (SampleScaled), flip은 위치의 가로와 회전(Y · Z)의 부호를 뒤집는다 — 배율은 좌우가 없다.
+        /// 배율 1 · flip 없음이면 Sample과 비트까지 같다. absolute는 세기 · flip을 받지 않는다(MotionPlayToken이 막는다).
+        /// </summary>
+        public static Vec3 Sample(in MotionChannel channel, in MotionPlay play, float seconds)
+            => Played(channel, play, Sample(channel, play.ClipTime(seconds)));
+
+        /// <summary>시작값 위에 트는 법을 입힌 채널을 얹은 실제 값 — 재생의 샘플러가 프레임마다 부른다.</summary>
+        public static Vec3 Compose(in MotionChannel channel, in MotionPlay play, Vec3 start, float seconds)
+            => Apply(channel, play.Mode, start, Sample(channel, play, seconds));
+
+        /// <summary>
         /// 채널의 종점 — 마지막 키를 합성한 값. 규칙이 "마지막 키 Time = 길이"를 보장하므로
         /// Compose(duration)과 같지만, 길이를 몰라도 되게 키에서 직접 읽는다.
         /// </summary>
@@ -73,6 +85,45 @@ namespace Ked.Presentation.Core
                 channel.HasZ ? channel.Z[channel.Z.Length - 1].Value : neutral);
 
             return Apply(channel, mode, start, last);
+        }
+
+        /// <summary>트는 법을 입힌 종점 — 마지막 키에 세기 · 좌우를 입혀 합성한다. 길이 배율은 종점에 관여하지 않는다.</summary>
+        public static Vec3 EndValue(in MotionChannel channel, in MotionPlay play, Vec3 start)
+        {
+            float neutral = Neutral(channel.Kind);
+
+            Vec3 last = new(
+                channel.HasX ? channel.X[channel.X.Length - 1].Value : neutral,
+                channel.HasY ? channel.Y[channel.Y.Length - 1].Value : neutral,
+                channel.HasZ ? channel.Z[channel.Z.Length - 1].Value : neutral);
+
+            return Apply(channel, play.Mode, start, Played(channel, play, last));
+        }
+
+        private static Vec3 Played(in MotionChannel channel, in MotionPlay play, Vec3 v)
+        {
+            if (play.Mode != MotionChannelMode.Relative)
+                return v;
+
+            if (play.Strength != 1f)
+            {
+                float neutral = Neutral(channel.Kind);
+
+                v = new Vec3(
+                    neutral + (v.X - neutral) * play.Strength,
+                    neutral + (v.Y - neutral) * play.Strength,
+                    neutral + (v.Z - neutral) * play.Strength);
+            }
+
+            if (!play.Flip)
+                return v;
+
+            return channel.Kind switch
+            {
+                MotionChannelKind.Position => new Vec3(-v.X, v.Y, v.Z),
+                MotionChannelKind.Euler => new Vec3(v.X, -v.Y, -v.Z),
+                _ => v,
+            };
         }
 
         private static Vec3 Apply(in MotionChannel channel, MotionChannelMode mode, Vec3 start, Vec3 v)
@@ -92,8 +143,12 @@ namespace Ked.Presentation.Core
         /// 종류가 NodeTargetKind로 가는 자리는 여기 하나다.
         /// </summary>
         public static NodeTarget TargetFor(in MotionChannel channel, MotionChannelMode mode, string nodeKey, Vec3 start)
+            => TargetFor(channel, new MotionPlay(mode), nodeKey, start);
+
+        /// <summary>트는 법을 입힌 타깃 — 재생과 폴드가 이것을 부른다.</summary>
+        public static NodeTarget TargetFor(in MotionChannel channel, in MotionPlay play, string nodeKey, Vec3 start)
         {
-            Vec3 end = EndValue(channel, mode, start);
+            Vec3 end = EndValue(channel, play, start);
 
             return channel.Kind switch
             {

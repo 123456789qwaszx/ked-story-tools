@@ -14,7 +14,8 @@ namespace Ked.Presentation.Core
     //     "commands": [
     //       { "name": "place", "kind": "placement", "summary": "…", "waits": false, "immediate": false, "fork": false,
     //         "args": [ { "name": "slot", "label": "슬롯", "kind": "slot", "hasDefault": false, "defaultValue": "",
-    //                     "optional": false, "flag": false, "catalog": "", "choices": [], "note": "" }, … ] }
+    //                     "optional": false, "flag": false, "catalog": "", "choices": [], "note": "",
+    //                     "hasRange": false, "min": 0, "max": 0 }, … ] }
     //     ]
     //   }
     //
@@ -71,6 +72,11 @@ namespace Ked.Presentation.Core
         public string catalog;
         public List<string> choices;
         public string note;
+
+        /// <summary>범위가 있는가 — JsonUtility는 null을 낼 수 없어 따로 가른다(hasDefault와 같다).</summary>
+        public bool hasRange;
+        public float min;
+        public float max;
     }
 
     /// <summary>명세 표 ↔ command-specs.json의 전송 타입.</summary>
@@ -135,6 +141,9 @@ namespace Ked.Presentation.Core
                         catalog = arg.Catalog ?? string.Empty,
                         choices = new List<string>(arg.Choices),
                         note = arg.Note ?? string.Empty,
+                        hasRange = arg.Min.HasValue,
+                        min = arg.Min ?? 0f,
+                        max = arg.Max ?? 0f,
                     });
                 }
 
@@ -200,7 +209,9 @@ namespace Ked.Presentation.Core
                         string.IsNullOrEmpty(arg.catalog) ? null : arg.catalog,
                         arg.choices != null ? arg.choices.ToArray() : null,
                         arg.flag,
-                        string.IsNullOrEmpty(arg.note) ? null : arg.note));
+                        string.IsNullOrEmpty(arg.note) ? null : arg.note,
+                        arg.hasRange ? arg.min : (float?)null,
+                        arg.hasRange ? arg.max : (float?)null));
                 }
 
                 if (broken)

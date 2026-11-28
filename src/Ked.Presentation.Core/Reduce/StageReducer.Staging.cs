@@ -77,8 +77,9 @@ namespace Ked.Presentation.Core
         /// <summary>
         /// motion(slot, name, mode?) — restore면 무변(정착값이 시작값 그대로다), commit이면 채널마다 **마지막 키**를 그 노드의
         /// 타깃으로 접는다. 종점이 평가 결과가 아니라 키 값이라 샘플링이 필요 없다 — "이징은 종점에 관여하지
-        /// 않는다"가 모션에서도 그대로 선다. mode는 세 번째 인자(생략 = relative): relative는 현재 상태 위에
+        /// 않는다"가 모션에서도 그대로 선다. mode는 이름 뒤의 낱말(생략 = relative): relative는 현재 상태 위에
         /// (위치·회전 덧셈, 배율 곱셈), absolute는 그 값으로. 클립은 mode를 모른다(motions/2).
+        /// 그 뒤의 flip · 길이 배율 · 세기 배율(MotionPlayToken)은 세기와 좌우만 종점에 든다 — 길이는 종점에 관여하지 않는다.
         ///
         /// 재생(MotionCommandCharR.ClaimTarget)과 같은 함수(MotionMath.TargetFor)를 지난다 —
         /// 장부 게시·트윈 종점·상태 폴드가 같은 값을 본다.
@@ -105,9 +106,11 @@ namespace Ked.Presentation.Core
                 return false;
             }
 
-            if (!MotionModeToken.TryParse(cmd.Arg(2), out MotionChannelMode mode))
+            // 이름 뒤의 인자 — [relative|absolute] [flip] [길이 배율] [세기 배율]. 재생의 파서와 같은 한 곳이 읽는다.
+            // 범위 밖의 배율은 재생과 같이 잘라 낸 값으로 접는다(경고는 재생이 소리 낸다).
+            if (!MotionPlayToken.TryParse(cmd.Args, 2, out MotionPlay play, out string problem, out _))
             {
-                reason = $"모션 '{name}': mode는 relative|absolute 여야 한다 ('{cmd.Arg(2)}')";
+                reason = $"모션 '{name}': {problem}";
                 return false;
             }
 
@@ -131,7 +134,7 @@ namespace Ked.Presentation.Core
                 string nodeKey = StageState.NodeKeyOf(slotKey, channel.Node);
 
                 Vec3 start = MotionMath.StartOf(channel, state.Nodes.GetState(nodeKey));
-                state.Apply(MotionMath.TargetFor(channel, mode, nodeKey, start));
+                state.Apply(MotionMath.TargetFor(channel, play, nodeKey, start));
             }
 
             return true;

@@ -42,6 +42,33 @@ public class UxTests
         Assert.Null(ValueScrub.Step(Arg("shot_zoom", "zoom"), "크게", 1));
     }
 
+    [Fact]
+    public void 범위가_있는_칸은_그_안에서만_움직이고_슬라이더의_값이_된다()
+    {
+        CommandArgSpec length = Arg("motion", "length");
+
+        Assert.Equal((0.5, 2.0), ValueScrub.RangeOf(length));
+        Assert.Null(ValueScrub.RangeOf(Arg("place", "x")));
+        Assert.Null(ValueScrub.RangeOf(Arg("motion", "motion")));
+
+        // 끌기 — 범위의 끝에서 멈춘다.
+        Assert.Equal("1.05", ValueScrub.Step(length, null, 1));
+        Assert.Equal("2", ValueScrub.Step(length, "1.9", 10));
+        Assert.Equal("0.5", ValueScrub.Step(length, "0.6", -10));
+
+        // 손잡이가 설 자리 — 비어 있으면 생략값, 밖의 값은 끝.
+        Assert.Equal(1.0, ValueScrub.ValueOf(length, null));
+        Assert.Equal(1.2, ValueScrub.ValueOf(length, "1.2"));
+        Assert.Equal(2.0, ValueScrub.ValueOf(length, "7"));
+        Assert.Null(ValueScrub.ValueOf(length, "길게"));
+
+        // 손잡이를 놓은 값 — 한 걸음(0.05)에 맞추고 범위 안으로.
+        Assert.Equal("1.5", ValueScrub.Slide(length, null, 1.52));
+        Assert.Equal("0.85", ValueScrub.Slide(length, "1", 0.83));
+        Assert.Equal("2", ValueScrub.Slide(length, "1", 9));
+        Assert.Null(ValueScrub.Slide(Arg("place", "x"), "1u", 2));
+    }
+
     // ── 복사 · 붙이기 · 여럿 빼기 ───────────────────────────────────────────
 
     [Fact]

@@ -215,6 +215,13 @@ namespace Ked.Presentation.Core
         /// <summary>덧붙일 말 — 생략했을 때 가는 값, 단위의 예외.</summary>
         public readonly string Note;
 
+        /// <summary>
+        /// 수로 읽는 칸의 범위(최소 · 최대) — 툴의 슬라이더가 이 안에서 움직인다. 없으면 null(범위를 정하지 않은 칸).
+        /// 단위는 그 칸의 글 그대로다(배율은 배, 각도는 도). 범위 밖의 값을 어떻게 할지는 커맨드가 정한다.
+        /// </summary>
+        public readonly float? Min;
+        public readonly float? Max;
+
         public CommandArgSpec(
             string name,
             string label,
@@ -224,8 +231,13 @@ namespace Ked.Presentation.Core
             string catalog = null,
             IReadOnlyList<string> choices = null,
             bool flag = false,
-            string note = null)
+            string note = null,
+            float? min = null,
+            float? max = null)
         {
+            if (min.HasValue != max.HasValue || (min.HasValue && min.Value > max.Value))
+                throw new ArgumentException($"인자 칸 '{name}'의 범위는 최소 · 최대를 함께, 최소 ≤ 최대로 적는다");
+
             if (string.IsNullOrEmpty(name))
                 throw new ArgumentException("인자 칸에는 이름이 있어야 한다", nameof(name));
 
@@ -238,6 +250,8 @@ namespace Ked.Presentation.Core
             Choices = choices ?? Array.Empty<string>();
             Flag = flag;
             Note = note;
+            Min = min;
+            Max = max;
         }
 
         public override string ToString() => Default != null ? $"{Name}={Default}" : Optional ? $"[{Name}]" : Name;

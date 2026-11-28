@@ -187,4 +187,104 @@ public class MotionMathTests
             Assert.AreEqual(new Vec3(1f, 1f, 1f), MotionMath.SampleScaled(scale, t, 0f), $"t={t}");
         }
     }
+
+    // ── 트는 법(MotionPlay) — 길이 · 세기 · 좌우 ─────────────────────────────────
+
+    [Test]
+    public void 트는_법이_기본이면_mode만_준_것과_비트까지_같다()
+    {
+        MotionChannel position = Channel(MotionChannelKind.Position, x: Rise10, y: From5To7);
+        MotionChannel scale = Channel(MotionChannelKind.Scale, x: From5To7);
+        Vec3 start = new(3f, 4f, 1f);
+
+        foreach (MotionChannelMode mode in new[] { Rel, Abs })
+        {
+            MotionPlay play = new(mode);
+
+            for (int i = 0; i <= 8; i++)
+            {
+                float t = i / 8f;
+
+                Assert.AreEqual(MotionMath.Compose(position, mode, start, t), MotionMath.Compose(position, play, start, t), $"{mode} t={t}");
+                Assert.AreEqual(MotionMath.Compose(scale, mode, start, t), MotionMath.Compose(scale, play, start, t), $"{mode} t={t}");
+            }
+
+            Assert.AreEqual(MotionMath.EndValue(position, mode, start), MotionMath.EndValue(position, play, start));
+            Assert.AreEqual(MotionMath.EndValue(scale, mode, start), MotionMath.EndValue(scale, play, start));
+        }
+    }
+
+    [Test]
+    public void 길이_배율은_시각을_나눈다_종점은_그대로다()
+    {
+        MotionChannel ch = Channel(MotionChannelKind.Position, x: Rise10);
+        MotionPlay slow = new(Rel, length: 2f);
+        Vec3 start = new(100f, 0f, 0f);
+
+        for (int i = 0; i <= 8; i++)
+        {
+            float t = i / 4f; // 0 ~ 2초 — 1초짜리 클립이 2초 동안 돈다
+
+            Assert.AreEqual(MotionMath.Compose(ch, Rel, start, t / 2f).X, MotionMath.Compose(ch, slow, start, t).X, Eps, $"t={t}");
+        }
+
+        Assert.AreEqual(110f, MotionMath.Compose(ch, slow, start, 2f).X, Eps);
+        Assert.AreEqual(MotionMath.EndValue(ch, Rel, start), MotionMath.EndValue(ch, slow, start), "길이는 종점에 관여하지 않는다");
+    }
+
+    [Test]
+    public void 세기_배율은_움직인_만큼에_곱한다_배율은_1에서_벗어난_만큼이다()
+    {
+        MotionChannel position = Channel(MotionChannelKind.Position, x: Rise10);
+        MotionChannel scale = Channel(MotionChannelKind.Scale, x: From5To7);
+        MotionPlay half = new(Rel, strength: 0.5f);
+
+        Assert.AreEqual(100f + 5f, MotionMath.Compose(position, half, new Vec3(100f, 0f, 0f), 1f).X, Eps);
+        Assert.AreEqual(100f + 5f, MotionMath.EndValue(position, half, new Vec3(100f, 0f, 0f)).X, Eps);
+
+        // 7배의 절반 세기는 4배다(1 + 6 × 0.5) — 시작값 2에 곱해 8.
+        Assert.AreEqual(8f, MotionMath.EndValue(scale, half, new Vec3(2f, 2f, 1f)).X, Eps);
+        Assert.AreEqual(2f, MotionMath.EndValue(scale, half, new Vec3(2f, 2f, 1f)).Y, Eps, "없는 성분은 그대로");
+    }
+
+    [Test]
+    public void flip은_위치의_가로와_회전의_부호를_뒤집는다_세로와_배율은_그대로다()
+    {
+        MotionChannel position = Channel(MotionChannelKind.Position, x: Rise10, y: From5To7);
+        MotionChannel euler = Channel(MotionChannelKind.Euler, z: Rise10);
+        MotionChannel scale = Channel(MotionChannelKind.Scale, x: From5To7);
+        MotionPlay flip = new(Rel, flip: true);
+        Vec3 zero = new(0f, 0f, 0f);
+
+        for (int i = 0; i <= 4; i++)
+        {
+            float t = i / 4f;
+            Vec3 plain = MotionMath.Compose(position, Rel, zero, t);
+            Vec3 flipped = MotionMath.Compose(position, flip, zero, t);
+
+            Assert.AreEqual(-plain.X, flipped.X, Eps, $"t={t}");
+            Assert.AreEqual(plain.Y, flipped.Y, Eps, $"t={t}");
+            Assert.AreEqual(-MotionMath.Compose(euler, Rel, zero, t).Z, MotionMath.Compose(euler, flip, zero, t).Z, Eps, $"t={t}");
+        }
+
+        Vec3 one = new(1f, 1f, 1f);
+        Assert.AreEqual(MotionMath.EndValue(scale, Rel, one), MotionMath.EndValue(scale, flip, one), "배율에는 좌우가 없다");
+
+        // 세기와 함께 — 뒤집은 뒤에도 크기는 세기를 따른다.
+        Assert.AreEqual(-20f, MotionMath.EndValue(position, new MotionPlay(Rel, strength: 2f, flip: true), zero).X, Eps);
+    }
+
+    [Test]
+    public void 트는_법을_입힌_타깃은_종점과_같은_값이다()
+    {
+        MotionChannel ch = Channel(MotionChannelKind.Position, x: Rise10);
+        MotionPlay play = new(Rel, length: 1.5f, strength: 0.5f, flip: true);
+        Vec3 start = new(100f, 20f, 0f);
+
+        NodeTarget target = MotionMath.TargetFor(ch, play, "c1/CharacterPortrait_Track_Move", start);
+
+        Assert.AreEqual(NodeTargetKind.AnchoredPosition, target.Kind);
+        Assert.AreEqual(95f, target.Value.X, Eps);
+        Assert.AreEqual(20f, target.Value.Y, Eps);
+    }
 }

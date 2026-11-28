@@ -60,8 +60,20 @@ namespace Ked.Presentation.Core
                 new[] { Slot(), Name("face", "표정", "face") });
             yield return new("face_swap", expression, "표정을 페이드로 바꾼다",
                 new[] { Slot(), Name("face", "표정", "face"), Duration("13fr") });
-            yield return new("motion", acting, "모션 클립을 튼다(길이는 클립이 안다)",
-                new[] { Slot(), Name("motion", "모션", "motion"), Word("mode", "읽는 법", MotionModeToken.Relative, MotionModeToken.Relative, MotionModeToken.Absolute) });
+            // 낱말 둘(읽는 법 · flip)은 적었을 때만 자리를 차지한다 — motion s1 nod · motion s1 nod flip 1.2 0.8 · motion s1 walk absolute.
+            yield return new("motion", acting, "모션 클립을 튼다(길이는 클립의 길이 × 길이 배율)",
+                new[]
+                {
+                    Slot(), Name("motion", "모션", "motion"),
+                    new CommandArgSpec("mode", "읽는 법", ArgKind.Token, choices: new[] { MotionModeToken.Relative, MotionModeToken.Absolute }, flag: true,
+                        note: "적지 않으면 relative"),
+                    new CommandArgSpec("flip", "좌우 반대", ArgKind.Token, choices: new[] { MotionPlayToken.Flip }, flag: true,
+                        note: "위치의 가로와 회전의 부호를 뒤집는다. absolute에는 쓸 수 없다"),
+                    new CommandArgSpec("length", "길이 배율", ArgKind.Scale, "1",
+                        note: "몇 배로 길게 도는가 — 범위 밖은 잘라 낸다", min: MotionPlay.MinScale, max: MotionPlay.MaxScale),
+                    new CommandArgSpec("strength", "세기 배율", ArgKind.Scale, "1",
+                        note: "움직인 만큼에 곱한다 — 범위 밖은 잘라 낸다. absolute에는 쓸 수 없다", min: MotionPlay.MinScale, max: MotionPlay.MaxScale),
+                });
             yield return new("emoji", emoji, "이모지를 세운다",
                 new[] { Slot(), Name("emoji", "이모지", "emoji"), Word("side", "쪽", "", EmojiSideToken.Flip) });
             yield return new("emoji_off", emoji, "이모지를 내린다",

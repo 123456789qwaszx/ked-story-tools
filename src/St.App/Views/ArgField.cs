@@ -36,7 +36,8 @@ internal static class ArgField
     /// <param name="commit">값이 바뀌었다 — null이면 그 칸을 비운다(적지 않는다).</param>
     public static Control Create(CommandArgSpec spec, string written, ArgFieldOptions options, Action<string?> commit)
     {
-        if (spec.Flag && spec.Choices.Count > 0)
+        // 낱말이 하나인 낱말 칸은 켜고 끈다(keep_y · flip). 여럿이면 고르는 칸이다(읽는 법 — 적지 않음 · relative · absolute).
+        if (spec.Flag && spec.Choices.Count == 1)
         {
             CheckBox box = new() { Content = spec.Choices[0], IsChecked = written.Length > 0, IsEnabled = options.Enabled };
             box.IsCheckedChanged += (_, _) => commit(box.IsChecked == true ? spec.Choices[0] : null);
@@ -168,6 +169,72 @@ internal static class ArgField
 
     private static TextBox? TextBoxOf(Control cell) => Editor(cell) as TextBox;
 
+    /// <summary>
+    /// 범위가 있는 칸 — 글 칸 아래에 슬라이더가 선다(명세 표의 최소 · 최대 안에서만 움직인다).
+    /// 끄는 동안은 글만 따라오고, 놓을 때 한 번 알린다(되돌리기 한 칸).
+    /// </summary>
+    private static Control WithSlider(CommandArgSpec spec, TextBox box, (double Min, double Max) range, Action send)
+    {
+        Slider slider = new()
+        {
+            Minimum = range.Min,
+            Maximum = range.Max,
+            SmallChange = 0.05,
+            LargeChange = 0.25,
+            Value = ValueScrub.ValueOf(spec, box.Text) ?? range.Min,
+            Margin = new Thickness(0, -6, 0, -6),
+        };
+        ToolTip.SetTip(slider, $"{range.Min:0.##} ~ {range.Max:0.##}");
+
+        bool sliding = false;
+
+        slider.ValueChanged += (_, e) =>
+        {
+            if (sliding)
+            {
+                return;
+            }
+
+            // 손잡이를 움직였다 — 칸에 적을 글로 옮긴다. 글이 바뀌며 손잡이를 다시 놓지 않게 막는다.
+            sliding = true;
+            box.Text = ValueScrub.Slide(spec, box.Text, e.NewValue) ?? box.Text;
+            sliding = false;
+        };
+
+        box.TextChanged += (_, _) =>
+        {
+            if (!sliding && ValueScrub.ValueOf(spec, box.Text) is { } value)
+            {
+                sliding = true;
+                slider.Value = value;
+                sliding = false;
+            }
+        };
+
+        slider.AddHandler(InputElement.PointerReleasedEvent, (_, _) => send(), Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        slider.PointerCaptureLost += (_, _) => send();
+        slider.KeyUp += (_, _) => send();
+
+        return new StackPanel { Spacing = 0, Children = { box, slider } };
+    }
+
+    /// <summary>슬라이더를 그 값에 놓고 뗀 것과 같다(테스트 손잡이). 슬라이더가 없는 칸이면 false.</summary>
+    public static bool TrySlide(Control cell, double value)
+    {
+        if (cell is not Panel panel || panel.Children.OfType<Slider>().FirstOrDefault() is not { } slider || TextBoxOf(cell) is not { IsEnabled: true } box)
+        {
+            return false;
+        }
+
+        slider.Value = value;
+        Commit(box);
+        return true;
+    }
+
+    /// <summary>그 칸의 슬라이더가 서 있는 값. 슬라이더가 없으면 null.</summary>
+    public static double? SliderValue(Control cell)
+        => cell is Panel panel && panel.Children.OfType<Slider>().FirstOrDefault() is { } slider ? slider.Value : null;
+
     private static Control TextField(CommandArgSpec spec, string written, ArgFieldOptions options, Action<string?> commit)
     {
         string placeholder = options.Fill is { } fill ? $"{fill} — 채운다"
@@ -219,6 +286,11 @@ internal static class ArgField
             void Explain() => ToolTip.SetTip(box, describe((box.Text ?? string.Empty).Trim()));
             box.TextChanged += (_, _) => Explain();
             Explain();
+        }
+
+        if (options.Enabled && ValueScrub.RangeOf(spec) is { } range)
+        {
+            return WithSlider(spec, box, range, Send);
         }
 
         if (!options.Enabled || options.Candidates is not { Count: > 0 } candidates)

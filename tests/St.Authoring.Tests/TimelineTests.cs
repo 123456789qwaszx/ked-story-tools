@@ -1,3 +1,4 @@
+using St.Authoring.Composing;
 using Ked.Presentation.Core;
 using St.Authoring.Editing;
 using St.Authoring.Reading;
@@ -94,6 +95,51 @@ public class TimelineTests
         // 모션 파일이 없으면 길이를 모른다 — 점으로 보인다.
         Assert.Equal(0, MotionLibrary.Load(Path.Combine(Directory.CreateTempSubdirectory("st-clips-").FullName, "a.yarn")).Count);
         Assert.Null(Timeline(text).Bars[^1].Duration);
+    }
+
+    [Fact]
+    public void 모션의_막대는_그_줄이_적은_길이_배율을_따른다()
+    {
+        string dir = Directory.CreateTempSubdirectory("st-clips-").FullName;
+        string script = Path.Combine(dir, "ep01.yarn");
+        File.WriteAllText(Path.Combine(dir, "motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "nod", "duration": 0.6 } ] }""");
+        MotionLibrary clips = MotionLibrary.Load(script);
+
+        float Length(string motion) => Timeline(Scripts.Sample.Replace("emoji s2 star", motion), clips: clips).Bars[^1].Duration!.Value;
+
+        Assert.Equal(0.6f, Length("motion s2 nod"), 3);
+        Assert.Equal(0.9f, Length("motion s2 nod 1.5"), 3);
+        Assert.Equal(0.3f, Length("motion s2 nod flip 0.5 2"), 3);
+        Assert.Equal(1.2f, Length("motion s2 nod 9"), 3);   // 범위 밖은 런타임과 같이 잘라 낸다
+        Assert.Equal(0.6f, Length("motion s2 nod absolute"), 3);
+    }
+
+    [Fact]
+    public void 연출_층_폴더는_짝의_설정이_적은_게임_쪽_모션_파일을_읽는다()
+    {
+        string root = Directory.CreateTempSubdirectory("st-layer-motions-").FullName;
+        string staging = Path.Combine(root, "staging");
+        string game = Path.Combine(root, "game");
+        Directory.CreateDirectory(staging);
+        Directory.CreateDirectory(game);
+        File.WriteAllText(Path.Combine(game, "gestures.motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "g02_nod", "duration": 0.5 } ] }""");
+        File.WriteAllText(Path.Combine(game, "story.motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "ep_a001_s1", "duration": 0.7 } ] }""");
+
+        new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story", ["../game/gestures.motions.json", "../game/story.motions.json", "../game/none.json"]).Save(staging);
+
+        ComposeSettings read = ComposeSettings.Load(staging)!;
+        Assert.Equal(3, read.Motions!.Count);
+        Assert.Equal(Path.Combine(game, "gestures.motions.json"), read.MotionFiles(staging)[0]);
+
+        MotionLibrary motions = MotionLibrary.Load(Path.Combine(staging, "ep01.yarn"));
+        Assert.Equal(2, motions.Count);
+        Assert.Equal(0.5f, motions.Find("g02_nod")!.Clip.Duration, 3);
+        Assert.Equal(MotionSource.Shared, motions.Find("ep_a001_s1")!.Source);
+
+        // 적지 않은 설정은 전과 같은 글로 쓰인다 — 모션 칸이 생기지 않는다.
+        new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story").Save(staging);
+        Assert.DoesNotContain("motions", File.ReadAllText(Path.Combine(staging, ComposeSettings.FileName)));
+        Assert.Equal(new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story"), ComposeSettings.Load(staging));
     }
 
     [Fact]

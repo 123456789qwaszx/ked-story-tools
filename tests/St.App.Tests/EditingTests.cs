@@ -85,6 +85,43 @@ public class EditingTests
     }
 
     [Fact]
+    public void 모션의_길이와_세기는_슬라이더로_고치고_범위를_넘지_않는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            window.SelectCommand("t1/start/acting/0");
+
+            // 범위가 있는 칸에만 슬라이더가 선다 — 적지 않았으면 생략값(1)에 서 있다.
+            Assert.Equal(1.0, window.FieldSlider("길이 배율")!.Value, 3);
+            Assert.Equal(1.0, window.FieldSlider("세기 배율")!.Value, 3);
+            Assert.Null(window.FieldSlider("모션"));
+
+            Assert.True(window.SlideField("길이 배율", 1.52));
+            Assert.Contains("<<at start motion s2 nod 1.5>>", File.ReadAllText(path));
+
+            // 뒤 칸을 적으면 앞 칸이 생략값으로 채워진다. 범위(0.5 ~ 2) 밖으로는 나가지 않는다.
+            window.SelectCommand("t1/start/acting/0");
+            Assert.True(window.SlideField("세기 배율", 9));
+            Assert.Contains("<<at start motion s2 nod 1.5 2>>", File.ReadAllText(path));
+
+            // 낱말 칸 — 좌우 반대는 켜고 끈다. 수보다 앞에 적힌다.
+            window.SelectCommand("t1/start/acting/0");
+            Assert.True(window.EditField("좌우 반대", "켬"));
+            Assert.Contains("<<at start motion s2 nod flip 1.5 2>>", File.ReadAllText(path));
+
+            // 글로 적어도 슬라이더가 따라온다. 이름을 끌어도 범위 안이다.
+            window.SelectCommand("t1/start/acting/0");
+            Assert.True(window.EditField("길이 배율", "0.8"));
+            window.SelectCommand("t1/start/acting/0");
+            Assert.Equal(0.8, window.FieldSlider("길이 배율")!.Value, 3);
+            Assert.True(window.ScrubField("길이 배율", -40));
+            Assert.Contains("<<at start motion s2 nod flip 0.5 2>>", File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void 지연을_적으면_뒤_커맨드가_늦어지고_고른_커맨드를_그대로_쥔다()
     {
         HeadlessUi.Run(() =>

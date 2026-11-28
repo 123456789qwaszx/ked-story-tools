@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Ked.Presentation.Core;
+using St.Authoring.Composing;
 using St.Authoring.Motions;
 
 namespace St.Authoring.Reading;
@@ -95,11 +96,10 @@ public sealed class MotionLibrary
 
         Dictionary<string, MotionEntry> motions = new(StringComparer.Ordinal);
 
-        (string Path, MotionSource Source)[] files =
-        [
-            (MotionFile.SharedPath(scriptPath), MotionSource.Shared),
-            (MotionFile.EpisodePath(scriptPath), MotionSource.Episode),
-        ];
+        // 연출 층 폴더면 짝의 설정(compose.json)이 적은 게임 쪽 모션 파일을 먼저 읽는다 — 몸짓은 모션 툴이 쓰는 파일에 있다(K9).
+        List<(string Path, MotionSource Source)> files = [.. GameMotionFiles(scriptPath).Select(p => (p, MotionSource.Shared))];
+        files.Add((MotionFile.SharedPath(scriptPath), MotionSource.Shared));
+        files.Add((MotionFile.EpisodePath(scriptPath), MotionSource.Episode));
 
         foreach ((string path, MotionSource source) in files)
         {
@@ -135,6 +135,21 @@ public sealed class MotionLibrary
         }
 
         return motions.Count == 0 ? None : new MotionLibrary(motions);
+    }
+
+    private static IEnumerable<string> GameMotionFiles(string scriptPath)
+    {
+        string folder = Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? string.Empty;
+
+        try
+        {
+            return ComposeSettings.Load(folder)?.MotionFiles(folder) ?? [];
+        }
+        catch (InvalidDataException)
+        {
+            // 설정이 깨졌으면 모션을 모를 뿐이다 — 합치기가 그 문제를 따로 알린다.
+            return [];
+        }
     }
 
     /// <summary>그 이름의 모션. 모르면 null.</summary>
@@ -183,8 +198,29 @@ public sealed class MotionLibrary
         return null;
     }
 
-    /// <summary>그 커맨드의 길이(초). 모르면 null — <see cref="LineTimetable.Build"/>의 길이를 묻는 함수로 넘긴다.</summary>
-    public float? LengthOf(LineReadCommand command) => Find(command)?.Clip.Duration;
+    /// <summary>
+    /// 그 커맨드의 길이(초) — 클립의 길이 × 그 줄이 적은 길이 배율(<c>motion s1 nod 1.2</c>). 모르면 null —
+    /// <see cref="LineTimetable.Build"/>의 길이를 묻는 함수로 넘긴다.
+    /// </summary>
+    public float? LengthOf(LineReadCommand command)
+    {
+        if (Find(command) is not { } motion)
+        {
+            return null;
+        }
+
+        return PlayOf(command).DurationOf(motion.Clip.Duration);
+    }
+
+    /// <summary>
+    /// 그 모션 커맨드가 적은 트는 법(읽는 법 · 좌우 · 길이 배율 · 세기 배율) — 런타임과 같은 한 곳(<see cref="MotionPlayToken"/>)이 읽는다.
+    /// 읽지 못하면 적지 않은 것으로 본다(문제는 줄 읽기가 따로 알린다).
+    /// </summary>
+    public static MotionPlay PlayOf(LineReadCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return MotionPlayToken.TryParse(command.Args, 2, out MotionPlay play, out _, out _) ? play : new MotionPlay(MotionModeToken.Default);
+    }
 
     // ── motions/2 읽기 ──────────────────────────────────────────────────────
 
