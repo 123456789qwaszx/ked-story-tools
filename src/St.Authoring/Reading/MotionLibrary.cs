@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Ked.Presentation.Core;
 using St.Authoring.Composing;
-using St.Authoring.Motions;
 
 namespace St.Authoring.Reading;
 
@@ -69,8 +68,8 @@ public sealed record MotionEntry(MotionClip Clip, MotionSource Source, string Pa
 
 /// <summary>
 /// 대본이 쓰는 모션 — 대본 곁의 <c>motions.json</c>(모두가 쓰는 것)과 <c>&lt;대본 이름&gt;.motions.json</c>(그 편의 것)에서 읽는다
-/// (<c>motions/2</c> — docs/PLAN.md §4.6 · §4.8). 타임라인이 그 길이를 막대로, 커브를 막대 아래에 펴 보인다.
-/// 읽기만 한다. 이모지는 아직 읽지 않는다 — 점으로 보인다.
+/// (<c>motions/2</c> — docs/PLAN.md §4.6 · §4.8). 연출 층 폴더면 짝의 설정이 적은 게임 쪽 모션 파일도 읽는다.
+/// 타임라인이 그 길이를 막대로, 커브를 막대 아래에 펴 보인다. 읽기만 한다 — 모션의 내용은 모션 툴에서 고친다(K9 — §2.6). 이모지는 아직 읽지 않는다 — 점으로 보인다.
 /// </summary>
 public sealed class MotionLibrary
 {
@@ -83,6 +82,14 @@ public sealed class MotionLibrary
     private readonly IReadOnlyDictionary<string, MotionEntry> _motions;
 
     private MotionLibrary(IReadOnlyDictionary<string, MotionEntry> motions) => _motions = motions;
+
+    /// <summary>그 대본의 편 모션 파일 — <c>&lt;대본 이름&gt;.motions.json</c>.</summary>
+    public static string EpisodePath(string scriptPath)
+        => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? string.Empty, Path.GetFileNameWithoutExtension(scriptPath) + ".motions.json");
+
+    /// <summary>그 대본 곁의 모두가 쓰는 모션 파일 — <c>motions.json</c>.</summary>
+    public static string SharedPath(string scriptPath)
+        => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? string.Empty, "motions.json");
 
     /// <summary>아는 모션의 수.</summary>
     public int Count => _motions.Count;
@@ -98,8 +105,8 @@ public sealed class MotionLibrary
 
         // 연출 층 폴더면 짝의 설정(compose.json)이 적은 게임 쪽 모션 파일을 먼저 읽는다 — 몸짓은 모션 툴이 쓰는 파일에 있다(K9).
         List<(string Path, MotionSource Source)> files = [.. GameMotionFiles(scriptPath).Select(p => (p, MotionSource.Shared))];
-        files.Add((MotionFile.SharedPath(scriptPath), MotionSource.Shared));
-        files.Add((MotionFile.EpisodePath(scriptPath), MotionSource.Episode));
+        files.Add((SharedPath(scriptPath), MotionSource.Shared));
+        files.Add((EpisodePath(scriptPath), MotionSource.Episode));
 
         foreach ((string path, MotionSource source) in files)
         {

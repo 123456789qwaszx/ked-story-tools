@@ -1,7 +1,5 @@
 using Ked.Presentation.Core;
-using System.Text.Json.Nodes;
 using St.Authoring.Composing;
-using St.Authoring.Motions;
 using St.Authoring.Reading;
 using St.Authoring.Scripts;
 
@@ -12,7 +10,7 @@ namespace St.Authoring.Editing;
 ///
 ///   조작마다 바로 파일에 쓴다 — Unity에서 되감아 바로 보는 것이 고치는 고리다. 되돌리기 · 다시 하기도 파일에 쓴다.
 ///   되돌리기는 파일을 넘나드는 한 줄이다 — 조작 하나(또는 한 덩이)가 한 칸.
-///   줄의 모션을 풀거나 솎으면 그 편의 모션 파일도 함께 쓴다 — 대본의 조작과 한 칸으로 되돌린다.
+///   보관소의 연출을 줄로 옮기면 보관소 파일도 함께 쓴다 — 대본의 조작과 한 칸으로 되돌린다.
 ///   바깥에서 파일이 바뀌었으면 그 파일의 되돌리기를 비우고 디스크의 글에서 다시 시작한다 — 바깥의 고침을 덮어쓰지 않는다.
 ///
 ///   연 폴더가 연출 층이면(<c>compose.json</c>이 있다 — docs/PLAN.md §2.5 C5) 열 때 · 고칠 때마다 · 다시 볼 때 대사 층이 바뀌었으면
@@ -130,167 +128,6 @@ public sealed class EditSession
         return outcome;
     }
 
-    // ── 줄의 모션 (docs/PLAN.md §4.8) ───────────────────────────────────────
-
-    /// <summary>
-    /// 그 모션 커맨드가 트는 모션을 **이 줄의 것으로 푼다** — 모션을 그 편의 모션 파일에 새 이름으로 복사하고,
-    /// 대본의 그 커맨드가 새 이름을 가리키게 한다. 원래의 모션과 그것을 쓰는 다른 줄은 그대로다. 되돌리기 한 칸이다.
-    /// </summary>
-    public EditOutcome UnpackMotion(string path, CommandAddress target)
-        => ChangeMotion(path, target, (state, command, name) =>
-        {
-            string episode = MotionFile.EpisodePath(path);
-            string? before = ReadOrNull(episode);
-            JsonObject? source = (before is null ? null : MotionFile.Find(before, name))
-                ?? (ReadOrNull(MotionFile.SharedPath(path)) is { } shared ? MotionFile.Find(shared, name) : null);
-
-            if (source is null)
-            {
-                return (null, null, $"모션 '{name}'을 모션 파일에서 찾지 못했다");
-            }
-
-            string fresh = FreshName(name, target.LineId, before is null ? [] : MotionFile.Names(before));
-            string after = MotionFile.Add(before, MotionFile.Renamed(source, fresh));
-            return (new MotionChange(episode, before, after), new SetValue(target, MotionLibrary.Named(command)!.Value.Spec.Name, fresh), null);
-        });
-
-    /// <summary>
-    /// 그 모션 커맨드가 트는 모션의 **키를 솎는다** — 프레임마다 찍힌 키를, 눈에 띄지 않는 한도 안에서 적은 수로 줄인다.
-    /// 그 편의 모션 파일에 든 모션만 솎는다(모두가 쓰는 파일의 것은 먼저 푼다). 대본은 바뀌지 않는다.
-    /// </summary>
-    public EditOutcome SimplifyMotion(string path, CommandAddress target)
-        => ChangeMotion(path, target, (state, command, name) =>
-        {
-            string episode = MotionFile.EpisodePath(path);
-
-            if (ReadOrNull(episode) is not { } before || MotionFile.Find(before, name) is not { } motion)
-            {
-                return (null, null, $"모션 '{name}'은 이 편의 모션 파일에 없다 — 먼저 이 줄의 것으로 푼다");
-            }
-
-            (JsonObject simplified, int had, int has) = MotionFile.Simplified(motion);
-            return has == had ? (null, null, null) : (new MotionChange(episode, before, MotionFile.Replace(before, name, simplified)), null, null);
-        });
-
-    /// <summary>
-    /// 그 편의 모션 파일에 든 모션 하나를 갈아 쓴다 — 그래프에서 키를 고친 것(docs/PLAN.md §4.8). 되돌리기 한 칸이다.
-    /// 대본은 바뀌지 않는다. 쓰지 못했으면 까닭을, 썼거나 바뀐 것이 없으면 null을 돌려준다.
-    /// </summary>
-    public string? WriteMotion(string path, string name, JsonObject motion)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(motion);
-
-        try
-        {
-            string episode = MotionFile.EpisodePath(path);
-
-            if (ReadOrNull(episode) is not { } before)
-            {
-                return "이 편의 모션 파일이 없다";
-            }
-
-            string after = MotionFile.Replace(before, name, motion);
-
-            if (after == before)
-            {
-                return null;
-            }
-
-            File.WriteAllText(episode, after);
-            _undo.Add(new UndoStep(null, new MotionChange(episode, before, after)));
-            _redo.Clear();
-            Revision++;
-            return null;
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            return $"모션 파일을 고치지 못했다 — {exception.Message}";
-        }
-    }
-
-    private EditOutcome ChangeMotion(
-        string path, CommandAddress target, Func<FileState, LineReadCommand, string, (MotionChange? Change, LineEdit? Edit, string? Error)> plan)
-    {
-        ArgumentNullException.ThrowIfNull(path);
-
-        try
-        {
-            FileState state = Current(path);
-            YarnFileRead read = YarnLineReader.ReadFile(state.Editor.Text, path, Specs);
-
-            if (!read.TryGet(target.LineId, out LineRead line)
-                || line.Steps.SelectMany(s => s.Commands).FirstOrDefault(c => CommandAddress.Of(line, c) == target) is not { } command
-                || MotionLibrary.NameOf(command) is not { } name)
-            {
-                return EditOutcome.Refused(state.Editor.Text, "모션 커맨드가 아니다");
-            }
-
-            (MotionChange? change, LineEdit? edit, string? error) = plan(state, command, name);
-
-            if (error is not null)
-            {
-                return EditOutcome.Refused(state.Editor.Text, error);
-            }
-
-            if (change is null)
-            {
-                return EditOutcome.Unchanged(state.Editor.Text, line, target);
-            }
-
-            // 모션 파일을 먼저 쓴다 — 대본이 없는 이름을 가리키는 때가 없게.
-            File.WriteAllText(change.Path, change.After);
-
-            if (edit is null)
-            {
-                _undo.Add(new UndoStep(null, change));
-                _redo.Clear();
-                Revision++;
-                return EditOutcome.MotionOnly(state.Editor.Text, line, target);
-            }
-
-            EditOutcome outcome = state.Editor.Apply([edit]);
-
-            if (outcome is not { Ok: true, Changed: true })
-            {
-                Restore(change);
-                return outcome.Ok ? EditOutcome.Refused(state.Editor.Text, "대본의 이름이 바뀌지 않았다") : outcome;
-            }
-
-            if (Save(state) is { } failure)
-            {
-                state.Editor.Undo();
-                Restore(change);
-                return EditOutcome.Refused(state.Editor.Text, failure);
-            }
-
-            _undo.Add(new UndoStep(path, change));
-            _redo.Clear();
-            Swap(state);
-            Recompose();
-            return outcome;
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            return EditOutcome.Refused(string.Empty, $"모션 파일을 고치지 못했다 — {exception.Message}");
-        }
-    }
-
-    // 줄의 모션의 이름 — 원래 이름에 줄의 ID를 붙인다. 런타임의 이름 규칙([a-z0-9_]+)을 지킨다.
-    private static string FreshName(string name, string lineId, IReadOnlyList<string> taken)
-    {
-        string key = new(lineId[(lineId.IndexOf(':') + 1)..].ToLowerInvariant().Select(c => c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_' ? c : '_').ToArray());
-        string fresh = $"{name}_{key}";
-
-        for (int i = 2; taken.Contains(fresh); i++)
-        {
-            fresh = $"{name}_{key}_{i}";
-        }
-
-        return fresh;
-    }
-
     private static string? ReadOrNull(string path) => File.Exists(path) ? File.ReadAllText(path) : null;
 
     // 비운 보관소는 파일을 걷는다 — 그 밖에는 쓴다.
@@ -306,8 +143,8 @@ public sealed class EditSession
         }
     }
 
-    // 모션 파일을 고치기 전으로 — 우리가 새로 만든 파일이면 지운다.
-    private static void Restore(MotionChange change)
+    // 보관소 파일을 고치기 전으로 — 그때 파일이 없었으면 지운다.
+    private static void Restore(ShelfChange change)
     {
         if (change.Before is null)
         {
@@ -505,7 +342,7 @@ public sealed class EditSession
             string after = Shelf.Without(before, entry.Line.LineId);
             WriteOrRemove(entry.Path, after);
 
-            _undo.Add(new UndoStep(path, new MotionChange(entry.Path, before, after)));
+            _undo.Add(new UndoStep(path, new ShelfChange(entry.Path, before, after)));
             _redo.Clear();
             Swap(state);
             Recompose();
@@ -647,13 +484,13 @@ public sealed class EditSession
             UndoStep step = from[^1];
             from.RemoveAt(from.Count - 1);
 
-            // 모션 파일이 바깥에서 바뀌었으면(우리가 쓴 글이 아니다) 그 칸은 건너뛴다 — 덮어쓰지 않는다.
-            if (step.Motion is { } motion)
+            // 보관소 파일이 바깥에서 바뀌었으면(우리가 쓴 글이 아니다) 그 칸은 건너뛴다 — 덮어쓰지 않는다.
+            if (step.Shelf is { } shelf)
             {
                 try
                 {
                     // 없는 파일과 빈 파일은 같게 본다 — 비운 보관소는 합치기가 걷는다.
-                    if ((ReadOrNull(motion.Path) ?? string.Empty) != ((undo ? motion.After : motion.Before) ?? string.Empty))
+                    if ((ReadOrNull(shelf.Path) ?? string.Empty) != ((undo ? shelf.After : shelf.Before) ?? string.Empty))
                     {
                         continue;
                     }
@@ -692,7 +529,7 @@ public sealed class EditSession
 
             try
             {
-                if (step.Motion is { } change)
+                if (step.Shelf is { } change)
                 {
                     if (undo)
                     {
@@ -828,11 +665,11 @@ public sealed class EditSession
         }
     }
 
-    /// <summary>되돌리기 한 칸 — 대본의 조작 하나(한 덩이), 모션 파일의 고침 하나, 또는 둘이 함께.</summary>
-    private sealed record UndoStep(string? Yarn, MotionChange? Motion);
+    /// <summary>되돌리기 한 칸 — 대본의 조작 하나(한 덩이)와, 그것이 보관소에서 옮긴 것이면 보관소 파일의 고침.</summary>
+    private sealed record UndoStep(string? Yarn, ShelfChange? Shelf);
 
-    /// <summary>모션 파일의 고침 — 앞의 글이 null이면 그때 파일이 없었다.</summary>
-    private sealed record MotionChange(string Path, string? Before, string After);
+    /// <summary>대본 곁의 파일(보관소)의 고침 — 앞의 글이 null이면 그때 파일이 없었다.</summary>
+    private sealed record ShelfChange(string Path, string? Before, string After);
 
     /// <summary>파일의 때와 크기 — 글을 읽지 않고 "바뀌었는가"를 가리는 표.</summary>
     private readonly record struct FileStamp(DateTime WrittenUtc, long Length)

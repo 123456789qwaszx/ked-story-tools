@@ -141,7 +141,7 @@ public partial class MainWindow
         actions.Children.Add(copy);
         _inspector.Children.Add(actions);
         BuildReplaceSection(command, build);
-        BuildMotionSection(editable);
+        BuildMotionSection();
 
         _inspector.Children.Add(FormGrid.Hint("지연을 바꾸면 같은 앵커에서 이 뒤에 오는 커맨드도 같은 만큼 움직인다. 이 커맨드만 옮기려면 타임라인에서 막대를 끈다.", Palette.Faint));
     }
@@ -368,9 +368,7 @@ public partial class MainWindow
     {
         if (moved)
         {
-            // 되돌린 칸이 모션 파일의 것일 수 있다 — 그래프도 파일에서 다시 읽는다.
             ForgetMotions();
-            _graphEditor?.Reload();
             _editMessage = null;
             ReloadKeepingSelection();
             _status.Text = status;
