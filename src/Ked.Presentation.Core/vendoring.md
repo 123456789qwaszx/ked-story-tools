@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `refactor/bridge-owns-commands` @ `da4e591d` (명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 가지가 `dev`에 합쳐지면 그 커밋으로 고쳐 적는다. 그 앞 `dev` @ `b56ae409`) |
+| 원본 | `ked-presentation-runtime` `dev` @ `da4e591d` (명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
 | 반입일 | 2026-11-29 (그 앞 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
