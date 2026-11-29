@@ -9,7 +9,7 @@ namespace Ked.Presentation.Core
     /// 초상 DB가 아니라 background-dimensions.json. 사이징은 초상과 같은 원본 픽셀 크기 그대로 가운데
     /// (NodeTargets.SourcePixelsSizing). 화면보다 큰 배경은 화면 밖까지 걸친다(2026-11-09).
     ///
-    /// 파서(StageCommandParser.Background)와의 대응(PLAN_background-as-slot "명령 대응표"):
+    /// 파서(YarnCommandBridge.Background)와의 대응(PLAN_background-as-slot "명령 대응표"):
     ///   bg_spawn             → SetupCharRig(stage00 · far 생략값, 배경) + 스프라이트 → 여기: SpawnSlot + 배역 풀기 + 사이징 (숨은 채)
     ///   bg_sprite            → 스프라이트 키 Spec(SourcePixels)              → 사이징
     ///   bg_fade_in/out       → FadeIn/Out(CharacterPortraitSprite_Root)       → ApplyFade (디스패치에서 직접)

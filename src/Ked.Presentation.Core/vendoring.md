@@ -6,15 +6,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `dev` @ `b56ae409` (단순 커맨드 · 시스템 설정값의 칸에 슬라이더의 범위 — 명세 표만. 그 앞 `27228323` — `motion`의 길이 배율 · 세기 배율 · `flip` — `Motion/MotionPlay.cs`, 명세 표 인자 칸의 범위 `Min` · `Max`. 그 앞 `ddee266e` — 이동의 축 — 슬롯의 `Move_X` · `Move_Y`와 `left` · `right` · `up` · `down`, `move_by` · `slide_in` · `slide_out` 걷기 `79f6f187` · `b758d788` · `26d78d15` · 확인 `ddee266e`. 그 앞의 표정 · 이모지 종류 `fbb7e3a2` · N5 옛 표기 걷기 `ebbde5ad` · 마무리 `417bf41e` · K1 명세 표 `e5f81084` · K2 줄 읽기 `33c89805` · 종류 배정 확정 `c39986c2`를 담는다) |
-| 반입일 | 2026-11-28 (그 앞 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
-| 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Read/` · `Reduce/` · `Spec/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/` |
+| 원본 | `ked-presentation-runtime` `refactor/bridge-owns-commands` @ `da4e591d` (명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 가지가 `dev`에 합쳐지면 그 커밋으로 고쳐 적는다. 그 앞 `dev` @ `b56ae409`) |
+| 반입일 | 2026-11-29 (그 앞 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
+| 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
 | 테스트 | 순수 테스트(코어의 타입만 쓰는 것) 31개를 `tests/Ked.Presentation.Core.Tests/EditMode/`로. 저쪽에 남는 것 — 파서 표의 원문을 읽는 `StageCommandSpecTableParserTests`, 코어 밖의 타입을 쓰는 `CastRegistrySlotOnlyTests` · `CharacterRigRegistryOutsideFoldTests`(`using`에는 드러나지 않는다 — 이름공간 없이 다른 어셈블리의 타입을 쓴다) |
 | 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 같은 커밋의 `Assets/Dialogue/ChapterProgression/` 그대로다(줄 끝 문자는 LF — 작업 트리가 아니라 `git show <커밋>:<경로>`로 꺼낸다. Windows 체크아웃은 CRLF다). 새 표기이고 대사 줄 116개 모두 LineId가 있다 |
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
 선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프(`rig-schemas.json`)는 들이지 않는다 — 이 툴은 리그를 세우지 않는다(덤프는 `ked-motion-tool-characterRig`의 것).
+
+**2026-11-29 반입(`b56ae409` → `da4e591d`)**: 런타임이 명세 표 · 줄 읽기를 걷었다(소유자 — 런타임은 커맨드를 표 한 줄과 함수 하나로 더하고, 툴을 위한 표는 툴이 갖는다). `Spec/` · `Read/` · `Tuning/CommandSpecsFileDto.cs`와 그 시험 셋(`StageCommandSpecTableTests` · `YarnLineReaderTests` · `LineTimetableTests`)을 `src/St.Spec` · `tests/St.Spec.Tests`로 옮겼다 — 이제 사본이 아니라 이 저장소의 것이다. 코어에서 바뀐 파일 7(`Reduce/YarnCommandTextExtractor.cs` — 바로 실행하는 명령을 명세 표가 아니라 제 목록 `ImmediateCommands`로 가린다, `StripComment` · `StripTags`가 public(줄 읽기가 다른 어셈블리에서 부른다) · `LineBeatSchedule.cs`와 `StageReducer*.cs` 다섯은 주석만)과 시험 사본 `StageReducerTests`(주석). 저쪽에만 남던 `StageCommandSpecTableParserTests`도 걷혔다 — 명세 표와 런타임 커맨드 표를 맞대는 시험은 이제 없다. 코어 사본과 `St.Spec`의 컴파일은 .NET 8에서 확인했다(경고 0). 전체 빌드 · 시험은 소유자 확인.
 
 **2026-11-28 반입(`27228323` → `b56ae409`)**: K9 S7 — `Spec/StageCommandSpecTable.Core.cs`(칸 스물여덟에 `Ranged`)와 시험 사본 `StageCommandSpecTableTests`. 그 사이의 `016190dc`(모션 파일 여럿 읽기)는 코어 밖이다. 617 통과.
 

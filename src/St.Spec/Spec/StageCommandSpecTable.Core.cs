@@ -4,12 +4,12 @@ namespace Ked.Presentation.Core
 {
     public sealed partial class StageCommandSpecTable
     {
-        // ── 이 저장소의 어휘 ─────────────────────────────────────────────────────
-        // 무대 파서의 표(Stage/Grammar/StageCommandParser.Table.cs)와 이름 · 인자 수 · 생략값이 같아야 한다 —
-        // 어긋나면 EditMode 시험(StageCommandSpecTableParserTests)이 실패한다. 파서 표에 커맨드를 더하면
-        // 여기에 종류와 인자 칸을 적어야 지나간다.
+        // ── 공개 런타임의 어휘 ───────────────────────────────────────────────────
+        // 런타임의 커맨드 표(ked-presentation-runtime Playback/YarnBridge/CommandBridge.Table.cs)와 이름 · 인자 수 · 생략값이 같아야 한다.
+        // 2026-11-29부터 이 표는 이 저장소(ked-story-tools)의 것이다 — 런타임에 커맨드가 생기거나 바뀌면 여기에 종류와 인자 칸을 적는다.
+        // 둘을 맞대 주던 런타임의 시험은 없다. 여기에 없는 커맨드는 툴에서 "명세 표에 없다"로 보인다.
         //
-        // 생략값은 파서 표의 글자 그대로다. 표에 생략값이 없는 칸은:
+        // 생략값은 런타임 커맨드 표의 글자 그대로다. 표에 생략값이 없는 칸은:
         //   Req   꼭 적는다
         //   Opt   적지 않아도 된다 — 핸들러가 제 값으로 간다(note에 적는다)
         //

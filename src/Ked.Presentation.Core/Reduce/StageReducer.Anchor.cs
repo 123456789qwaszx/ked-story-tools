@@ -35,7 +35,7 @@ namespace Ked.Presentation.Core
         /// <summary>
         /// 축 리셋 + 역할 앵커 — 런타임 SetAnchorCommandCharR(두 리셋 플래그 모두 켜짐) 그대로.
         /// cast가 쓴다: 런타임 파서가 cast를 배역 → pose → face → SetAnchor로 팬아웃한다
-        /// (StageCommandParser.CharRigSetup.EnqueueCastCharacterSpec).
+        /// (YarnCommandBridge.CharRigSetup.EnqueueCastCharacterSpec).
         /// </summary>
         private static void ApplyRoleAnchor(
             StageState state, in StageCommand cmd, string slotKey, StageReducerTuning tuning)

@@ -192,7 +192,7 @@ namespace Ked.Presentation.Core
         public readonly ArgKind Kind;
 
         /// <summary>
-        /// 파서 표(StageCommandParser.Table)의 생략값 — 글자 그대로. null이면 표에 생략값이 없다.
+        /// 런타임 커맨드 표(CommandBridge.Table.cs)의 생략값 — 글자 그대로. null이면 표에 생략값이 없다.
         /// 빈 문자열은 "비워 둔다"가 생략값이라는 뜻이다(이징 — 그 커맨드의 기본 이징으로 간다).
         /// </summary>
         public readonly string Default;

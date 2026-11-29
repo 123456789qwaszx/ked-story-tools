@@ -101,7 +101,7 @@ namespace Ked.Presentation.Core
 
     /// <summary>
     /// 대사 줄 하나의 앵커를 짓는다 — 글의 표지와 &lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt;을 이어 열리는 차례로 늘어놓는다(docs/PLAN_line-anchor.md §5).
-    /// **재생(InlineCommandTrack) · 접힘(YarnCommandTextExtractor) · 줄 읽기(YarnLineReader)가 같이 부른다** — 셋의 차례가 지어진 대로 같다.
+    /// **재생(InlineCommandTrack) · 접힘(YarnCommandTextExtractor) · 툴의 줄 읽기(ked-story-tools의 YarnLineReader)가 같이 부른다** — 셋의 차례가 지어진 대로 같다.
     /// </summary>
     public static class LineBeatSchedule
     {

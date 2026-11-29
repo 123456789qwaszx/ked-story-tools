@@ -217,8 +217,7 @@ namespace Ked.Presentation.Core
                     }
 
                     // 무대 명령이 아니다 — Yarn이 스스로 하거나 브리지가 쌓지 않고 바로 실행한다. 접을 것이 없다.
-                    if (IsYarnControl(command.Name) || IsYarnStatement(command.Name) ||
-                        StageCommandSpecTable.Default.IsImmediate(command.Name))
+                    if (IsYarnControl(command.Name) || IsYarnStatement(command.Name) || IsImmediate(command.Name))
                         continue;
 
                     pendingBare.Add(command);
@@ -275,6 +274,18 @@ namespace Ked.Presentation.Core
 
             return nodes;
         }
+
+        /// <summary>
+        /// 바로 실행하는 명령 — 무대 스펙으로 쌓지 않고 그 자리에서 한다. &lt;&lt;at&gt;&gt;을 붙이지 않는다.
+        /// 재생 쪽이 Yarn에 직접 등록하는 것과 같아야 한다(YarnCommandBridge.BindImmediate). 포크는 제 것을 더한다.
+        /// </summary>
+        public static readonly HashSet<string> ImmediateCommands = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "surface_layout",
+            "surface_reset",
+        };
+
+        public static bool IsImmediate(string name) => name != null && ImmediateCommands.Contains(name);
 
         /// <summary>대사 줄 앞의 at 없는 명령을 적는 말 — 추출기 · 줄 읽기 · 재생이 같은 말을 쓴다.</summary>
         public static string UnanchoredProblem(in StageCommand command)
@@ -547,13 +558,13 @@ namespace Ked.Presentation.Core
             return tokens;
         }
 
-        internal static string StripComment(string line)
+        public static string StripComment(string line)
         {
             int index = line.IndexOf("//", StringComparison.Ordinal);
             return index < 0 ? line : line.Substring(0, index);
         }
 
-        internal static string StripTags(string line, out string lineId)
+        public static string StripTags(string line, out string lineId)
         {
             lineId = null;
 

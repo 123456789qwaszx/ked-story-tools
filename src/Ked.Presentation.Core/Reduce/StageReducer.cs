@@ -227,8 +227,8 @@ namespace Ked.Presentation.Core
                 // 흔들림 — 접을 것이 없다(끝나면 0). 클립만 본다.
                 case "shot_shake": return ApplyShotShake(state, cmd, tuning, out reason);
 
-                // 배경 — 캐스팅하지 않은 슬롯. StageCommandParser.Background가 캐릭터 Spec으로 펼치는 것을 그대로 접는다.
-                // 인자 자리·생략값은 파서 표(StageCommandParser.Table)와 같다:
+                // 배경 — 캐스팅하지 않은 슬롯. YarnCommandBridge.Background가 캐릭터 Spec으로 펼치는 것을 그대로 접는다.
+                // 인자 자리·생략값은 파서 표(YarnCommandBridge의 표(CommandBridge.Table.cs))와 같다:
                 //   bg_spawn(rigKey, spriteKey, stage="stage00", layer="far") ·
                 //   bg_sprite(rigKey, spriteKey) · bg_fade_in/out(rigKey, dur) · bg_move(rigKey, x, y, dur) · bg_scale(rigKey, scale, dur).
                 // bg_size·bg_place·bg_slotNN은 케이스가 없다 — 지운 어휘다. 남은 대본은 Unhandled로 드러난다.

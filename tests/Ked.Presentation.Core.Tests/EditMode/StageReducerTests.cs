@@ -573,7 +573,7 @@ namespace Ked.Presentation.Tests
         [Test]
         public void cast는_배역_앵커를_입힌다()
         {
-            // 런타임 파서가 cast를 SetAnchor까지 팬아웃한다(StageCommandParser.CharRigSetup.EnqueueCastCharacterSpec).
+            // 런타임 파서가 cast를 SetAnchor까지 팬아웃한다(YarnCommandBridge.CharRigSetup.EnqueueCastCharacterSpec).
             // 인물은 이 앵커로 선다.
             StageState state = Fold(Cmd("slot", "c1"), Cmd("cast", "c1", "tyrant"));
 
