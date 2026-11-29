@@ -54,8 +54,8 @@ public sealed record SetGap(string LineId, string Anchor, string? Gap) : LineEdi
 public sealed record AcceptText(string LineId, string Line) : LineEdit(LineId);
 
 /// <summary>
-/// 박자 놓기(K8 · L5 — P4를 고쳤다) — 대사 줄의 박자 표시를 글의 다른 자리로 옮긴다. 글은 그대로, 표지만 움직인다.
-/// <paramref name="Line"/>은 표지를 옮긴 그 줄이다(<c>BeatPlacement.Move</c> — 줄 끝 문자 없이). 다시 볼 줄에서 놓으면 새 글 위에 놓는다 —
+/// 박자 놓기(K8 · L5 — P4를 고쳤다) — 대사 줄의 박자 표시를 옮기고 · 새로 놓고 · 빈 것을 걷는다(I8). 글은 그대로, 표지만 움직인다.
+/// <paramref name="Line"/>은 표지를 고친 그 줄이다(<c>BeatPlacement.Move</c> · <c>Add</c> · <c>Remove</c> — 줄 끝 문자 없이). 다시 볼 줄에서 놓으면 새 글 위에 놓는다 —
 /// 그 줄은 확인된 것이다(C7). 줄 ID가 다르거나 커맨드의 읽기가 달라지면 거절한다.
 /// </summary>
 public sealed record PlaceBeat(string LineId, string Line) : LineEdit(LineId);

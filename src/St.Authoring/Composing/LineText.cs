@@ -136,21 +136,59 @@ internal sealed partial class LineText
         }
 
         int target = BodyStart + position;
-        StringBuilder text = new(Text.Length);
+        List<(string Raw, int Position)> placed = Beats.Where((_, b) => b != index).Select(b => (b.Raw, b.Position)).ToList();
+        placed.Add((Beats[index].Raw, target));
+
+        return Rebuilt(placed, reread => reread.Beats.Count == Beats.Count && reread.Beats.Any(b => b.Raw == Beats[index].Raw && b.Position == target));
+    }
+
+    /// <summary>
+    /// 새 박자 표시를 놓은 줄(줄 끝 문자 없이) — 글은 그대로다(P4 · 2026-11-29). <paramref name="position"/>은 <see cref="WithBeatAt"/>과 같다.
+    /// 같은 자리에 박자가 이미 있으면 그 뒤에 선다. 이름이 박자 이름의 꼴이 아니거나 이 줄에 이미 있으면 · 글 첫머리 · 글 밖이면 null.
+    /// </summary>
+    public string? WithNewBeat(string name, int position)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        if (!LineBeatSchedule.IsValidBeatName(name) || Beats.Any(b => b.Name == name) || position < 1 || position > Body.Length)
+        {
+            return null;
+        }
+
+        int target = BodyStart + position;
+        string raw = $"[{LineBeatSchedule.MarkerName}={name}/]";
+        List<(string Raw, int Position)> placed = Beats.Select(b => (b.Raw, b.Position)).ToList();
+        placed.Add((raw, target));
+
+        return Rebuilt(placed, reread => reread.Beats.Count == Beats.Count + 1 && reread.Beats.Any(b => b.Name == name && b.Position == target));
+    }
+
+    /// <summary>박자 표시 하나를 뺀 줄(줄 끝 문자 없이) — 글은 그대로다. 글 첫머리의 박자는 빼지 않는다 — null.</summary>
+    public string? WithoutBeat(int index)
+    {
+        if (index < 0 || index >= Beats.Count || Beats[index].Position <= BodyStart)
+        {
+            return null;
+        }
+
+        List<(string Raw, int Position)> placed = Beats.Where((_, b) => b != index).Select(b => (b.Raw, b.Position)).ToList();
+        return Rebuilt(placed, reread => reread.Beats.Count == Beats.Count - 1);
+    }
+
+    // 표시를 뺀 글에 박자 표시를 그 자리마다 (주어진 차례로) 끼워 줄을 다시 짓는다. 표시 곁의 공백 하나는 읽을 때 먹힌다 —
+    // 다시 읽어 글이 같고 박자가 뜻한 대로일 때만 낸다(아니면 null).
+    private string? Rebuilt(IReadOnlyList<(string Raw, int Position)> placed, Func<LineText, bool> meant)
+    {
+        StringBuilder text = new(Text.Length + 16);
 
         for (int i = 0; i <= Plain.Length; i++)
         {
-            for (int b = 0; b < Beats.Count; b++)
+            foreach ((string raw, int at) in placed)
             {
-                if (b != index && Beats[b].Position == i)
+                if (at == i)
                 {
-                    text.Append(Beats[b].Raw);
+                    text.Append(raw);
                 }
-            }
-
-            if (i == target)
-            {
-                text.Append(Beats[index].Raw);
             }
 
             if (i < Plain.Length)
@@ -159,13 +197,10 @@ internal sealed partial class LineText
             }
         }
 
-        // 표시 곁의 공백 하나는 읽을 때 먹힌다 — 옮긴 뒤에도 글과 박자의 자리가 뜻한 대로인지 다시 읽어 본다.
-        string moved = Indent + text + Tail;
-        LineText reread = Parse(moved);
+        string line = Indent + text + Tail;
+        LineText reread = Parse(line);
 
-        return reread.Plain == Plain && reread.Beats.Count == Beats.Count && reread.Beats.Any(b => b.Raw == Beats[index].Raw && b.Position == target)
-            ? moved
-            : null;
+        return reread.Plain == Plain && meant(reread) ? line : null;
     }
 
     /// <summary>박자 표시를 더한 줄(줄 끝 문자 없이) — 글 첫머리(화자 다음)와 글 끝에. 글은 그대로다.</summary>

@@ -214,6 +214,52 @@ public class LayeredSessionTests
     }
 
     [Fact]
+    public void 새_박자를_놓고_빈_박자를_걷으면_연출_층과_게임에_들고_되돌리기_한_칸이다()
+    {
+        Story story = Make();
+        EditSession session = EditSession.Open(story.Staging);
+
+        // 박자가 글 첫머리의 in뿐인 줄 — 새 박자는 a다.
+        LibraryLine line = Lines(session).Single(l => l.Id == "ln_a1");
+        Assert.Equal("a", session.NextBeatName(line));
+        Assert.Empty(session.EmptyBeats(line));
+
+        // 다섯째 글자("여") 앞.
+        EditOutcome outcome = session.AddBeat(line, 5);
+        Assert.True(outcome.Changed, outcome.Error);
+
+        string added = "가람: [beat=in/]오늘부터 [beat=a/]여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n";
+        Assert.Contains(added, File.ReadAllText(story.StagingFile));
+        Assert.Contains(added, File.ReadAllText(story.GameFile));
+        Assert.Null(session.ComposeProblem);
+
+        // 커맨드가 아직 없으니 빈 박자다 — 줄 펼침에 앵커로 서서 더하기를 받는다.
+        line = Lines(session).Single(l => l.Id == "ln_a1");
+        Assert.Equal(new[] { "a" }, session.EmptyBeats(line));
+        Assert.Equal("b", session.NextBeatName(line));
+        Assert.Contains(LineOutline.Build(line.File.Script.Text, line.Read, CommandKinds.All.ToHashSet()).Steps, s => s.Anchor == "a");
+
+        // 걷으면 처음으로 — 연출 층과 게임이 바이트까지 같다.
+        BeatSpot a = session.BeatsOf(line)!.Beats.Single(b => b.Name == "a");
+        Assert.True(session.RemoveBeat(line, a.Index).Changed);
+        Assert.Equal(ComposeTests.Staging, File.ReadAllText(story.StagingFile));
+        Assert.Equal(ComposeTests.Staging, File.ReadAllText(story.GameFile));
+
+        // 되돌리기는 한 칸씩 — 걷은 것, 놓은 것.
+        Assert.True(session.Undo());
+        Assert.Contains(added, File.ReadAllText(story.StagingFile));
+        Assert.True(session.Undo());
+        Assert.Equal(ComposeTests.Staging, File.ReadAllText(story.StagingFile));
+
+        // 커맨드가 걸린 박자 · 글 첫머리의 박자는 걷지 않고 쓰지 않는다.
+        LibraryLine second = Lines(session).Single(l => l.Id == "ln_a2");
+        Assert.Empty(session.EmptyBeats(second));
+        Assert.Contains("걸려 있다", session.RemoveBeat(second, 0).Error);
+        Assert.Contains("글 첫머리", session.RemoveBeat(Lines(session).Single(l => l.Id == "ln_a1"), 0).Error);
+        Assert.Equal(ComposeTests.Staging, File.ReadAllText(story.StagingFile));
+    }
+
+    [Fact]
     public void 보관소의_연출을_새_줄로_옮기면_두_파일이_한_칸으로_되돌려진다()
     {
         Story story = Make();

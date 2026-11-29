@@ -270,6 +270,94 @@ public sealed class EditSession
             : EditOutcome.Refused(line.File.Script.Text, "그 자리에는 박자를 놓을 수 없다 — 글 첫머리의 박자는 옮기지 않고, 글 첫머리에는 놓지 않는다");
     }
 
+    /// <summary>
+    /// 이 줄에 새 박자를 놓으면 붙을 이름(§2.5 I8 — <see cref="BeatPlacement.NextName"/>). 줄 ID가 없거나 붙일 이름이 없으면 null.
+    /// </summary>
+    public string? NextBeatName(LibraryLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.Read.LineId is null ? null : BeatPlacement.NextName(BeatSource(line), Lead(line));
+    }
+
+    /// <summary>
+    /// 새 박자(§2.5 I8 — P4를 고쳤다) — 그 글자 앞에 새 박자 표시를 놓는다. 이름은 <see cref="NextBeatName"/>이다. 글은 그대로이고
+    /// 되돌리기 한 칸이다. <paramref name="position"/>은 <see cref="PlaceBeat"/>와 같다. 다시 볼 줄에서는 새 글 위에 놓는다 — 그 줄은 확인된다.
+    /// </summary>
+    public EditOutcome AddBeat(LibraryLine line, int position)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        if (line.Read.LineId is not { } lineId)
+        {
+            return EditOutcome.Refused(line.File.Script.Text, "LineId(#line:…)가 없는 줄이다 — 주소가 없어 고칠 수 없다");
+        }
+
+        if (BeatPlacement.NextName(BeatSource(line), Lead(line)) is null)
+        {
+            return EditOutcome.Refused(line.File.Script.Text, "이 줄에는 새 박자에 붙일 이름이 없다 — a ~ z가 모두 쓰였다");
+        }
+
+        return BeatPlacement.Add(BeatSource(line), Lead(line), position) is { } added
+            ? Apply(line.File.Script.Path, new PlaceBeat(lineId, added.Line))
+            : EditOutcome.Refused(line.File.Script.Text, "그 자리에는 새 박자를 놓을 수 없다 — 글 첫머리에는 놓지 않는다");
+    }
+
+    /// <summary>
+    /// 이 줄의 빈 박자 — 묶음의 <c>&lt;&lt;at&gt;&gt;</c> · <c>&lt;&lt;gap&gt;&gt;</c>이 하나도 가리키지 않는, 글 첫머리가 아닌 박자의 이름(§2.5 I8).
+    /// 줄 ID가 없으면 빈 목록.
+    /// </summary>
+    public IReadOnlySet<string> EmptyBeats(LibraryLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        if (BeatsOf(line) is not { } beats)
+        {
+            return new HashSet<string>();
+        }
+
+        string lead = Lead(line);
+        return beats.Beats.Where(b => b.Movable && !BeatPlacement.IsReferenced(lead, b.Name)).Select(b => b.Name).ToHashSet();
+    }
+
+    /// <summary>
+    /// 빈 박자 걷기(§2.5 I8) — 커맨드도 간격도 걸리지 않은 박자 표시를 뺀다. 글은 그대로이고 되돌리기 한 칸이다.
+    /// 무엇이든 걸린 박자는 걷지 않는다 — 커맨드를 먼저 뺀다. 다시 볼 줄에서는 새 글에서 뺀다 — 그 줄은 확인된다.
+    /// </summary>
+    public EditOutcome RemoveBeat(LibraryLine line, int beat)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+
+        if (line.Read.LineId is not { } lineId)
+        {
+            return EditOutcome.Refused(line.File.Script.Text, "LineId(#line:…)가 없는 줄이다 — 주소가 없어 고칠 수 없다");
+        }
+
+        string source = BeatSource(line);
+
+        if (BeatPlacement.Read(source).Beats.FirstOrDefault(b => b.Index == beat) is not { } spot)
+        {
+            return EditOutcome.Refused(line.File.Script.Text, "그런 박자가 없다");
+        }
+
+        if (!spot.Movable)
+        {
+            return EditOutcome.Refused(line.File.Script.Text, "글 첫머리의 박자는 걷지 않는다");
+        }
+
+        if (BeatPlacement.IsReferenced(Lead(line), spot.Name))
+        {
+            return EditOutcome.Refused(line.File.Script.Text, $"박자 {spot.Name}에는 커맨드나 간격이 걸려 있다 — 그것을 먼저 뺀다");
+        }
+
+        return BeatPlacement.Remove(source, beat) is { } removed
+            ? Apply(line.File.Script.Path, new PlaceBeat(lineId, removed))
+            : EditOutcome.Refused(line.File.Script.Text, "그 박자를 걷으면 글이 달라진다 — 쓰지 않았다");
+    }
+
+    // 그 줄의 커맨드 묶음의 원문 — 대사 줄은 들지 않는다.
+    private static string Lead(LibraryLine line)
+        => line.File.Script.Text.Substring(line.Read.Block.Start, line.Read.Block.Length);
+
     // 박자를 놓을 줄(줄 끝 문자 없이) — 다시 볼 줄이면 확인하면 설 줄(새 글), 아니면 연출 층의 그 줄.
     private string BeatSource(LibraryLine line)
         => StateOf(line)?.Review?.Accepted ?? RawLine(line.File.Script.Text, line.Read).TrimEnd('\n', '\r');

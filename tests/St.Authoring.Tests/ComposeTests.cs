@@ -336,6 +336,72 @@ public class ComposeTests
         Assert.Equal(new[] { 4, 7 }, markers.Select(m => m.Position));
     }
 
+    // ── 새 박자 · 빈 박자 걷기 (K8 I8) ─────────────────────────────────────
+
+    [Fact]
+    public void 새_박자는_그_글자_앞에_다음_빈_이름으로_서고_글은_그대로다()
+    {
+        const string line = "가람: 정말 잘 부탁드려요. #auto=2s #line:ln_a2\n";
+
+        Assert.Equal("a", BeatPlacement.NextName(line, string.Empty));
+        Assert.Equal(("가람: 정말 [beat=a/]잘 부탁드려요. #auto=2s #line:ln_a2\n", "a"), BeatPlacement.Add(line, string.Empty, 3));
+
+        // 글 끝에도 놓는다. 글 첫머리 · 글 밖에는 놓지 않는다.
+        Assert.Equal("가람: 정말 잘 부탁드려요.[beat=a/] #auto=2s #line:ln_a2\n", BeatPlacement.Add(line, string.Empty, 11)?.Line);
+        Assert.Null(BeatPlacement.Add(line, string.Empty, 0));
+        Assert.Null(BeatPlacement.Add(line, string.Empty, 12));
+
+        // 이미 있는 이름을 건너뛴다. 같은 자리에 박자가 있으면 그 뒤에 선다.
+        const string withA = "가람: 정말 [beat=a/]잘 부탁드려요. #line:ln_a2";
+        Assert.Equal(("가람: 정말 [beat=a/][beat=b/]잘 부탁드려요. #line:ln_a2", "b"), BeatPlacement.Add(withA, string.Empty, 3));
+
+        // 새 줄의 글은 코어가 읽어도 같다.
+        List<BeatMarker> markers = [];
+        Assert.Equal("가람: 정말 잘 부탁드려요.", YarnCommandTextExtractor.StripLineMarkers("가람: 정말 [beat=a/][beat=b/]잘 부탁드려요.", markers));
+        Assert.Equal(new[] { 7, 7 }, markers.Select(m => m.Position));
+    }
+
+    [Fact]
+    public void 새_박자의_이름은_묶음이_가리키는_이름도_건너뛴다()
+    {
+        const string line = "가람: [beat=in/]정말 [beat=a/]잘 부탁드려요. #line:ln_a2";
+
+        // 표지 없이 남은 <<at b …>> · <<gap c …>>가 새 박자에 걸리지 않게 — 주석 줄은 세지 않는다.
+        const string lead =
+            "<<at in fade_in s1 0.57s>> // card:E01\n" +
+            "<<at b face_swap s1 03 13fr>>\n" +
+            "<<gap c 0.4s>>\n" +
+            "// <<at d emoji s1 star>>\n";
+
+        Assert.Equal("d", BeatPlacement.NextName(line, lead));
+        Assert.True(BeatPlacement.IsReferenced(lead, "b"));
+        Assert.True(BeatPlacement.IsReferenced(lead, "c"));
+        Assert.False(BeatPlacement.IsReferenced(lead, "a"));
+        Assert.False(BeatPlacement.IsReferenced(lead, "d"));
+
+        // a ~ z가 모두 쓰였으면 이름이 없다.
+        string full = "가람: 하나" + string.Concat(Enumerable.Range('a', 26).Select(c => $"[beat={(char)c}/]")) + " #line:t1";
+        Assert.Null(BeatPlacement.NextName(full, string.Empty));
+        Assert.Null(BeatPlacement.Add(full, string.Empty, 1));
+    }
+
+    [Fact]
+    public void 박자를_걷으면_표지만_빠지고_글_첫머리의_박자는_걷지_않는다()
+    {
+        const string line = "가람: [beat=in/]하나 둘 [beat=a/]셋 #line:t1\n";
+
+        Assert.Equal("가람: [beat=in/]하나 둘 셋 #line:t1\n", BeatPlacement.Remove(line, 1));
+        Assert.Null(BeatPlacement.Remove(line, 0));
+        Assert.Null(BeatPlacement.Remove(line, 2));
+
+        // 공백 사이의 표시 — 읽을 때 먹힌 공백 하나는 걷은 뒤에도 보이는 글이 같다.
+        Assert.Equal("가람: 하나 둘 #line:t1", BeatPlacement.Remove("가람: 하나 [beat=a/] 둘 #line:t1", 0));
+
+        // 놓고 걷으면 처음과 바이트가 같다.
+        const string plain = "가람: 정말 잘 부탁드려요. #auto=2s #line:ln_a2\n";
+        Assert.Equal(plain, BeatPlacement.Remove(BeatPlacement.Add(plain, string.Empty, 3)!.Value.Line, 0));
+    }
+
     // ── 보관소 (K8 I6) ──────────────────────────────────────────────────────
 
     [Fact]
