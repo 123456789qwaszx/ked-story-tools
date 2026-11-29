@@ -55,6 +55,9 @@ public partial class MainWindow
         ShownChanges = [];
         ShownReview = null;
         ShownBeats = null;
+        ShownNewBeat = null;
+        ShownEmptyBeats = new HashSet<string>();
+        BeatLettersShown = false;
 
         if (_lines.SelectedItem is not LibraryLine line)
         {

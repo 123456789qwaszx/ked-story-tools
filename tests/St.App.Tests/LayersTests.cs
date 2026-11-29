@@ -195,10 +195,63 @@ public class LayersTests
             Assert.True(window.Undo());
             Assert.NotNull(window.ShownReview);
 
-            // 옮길 박자가 없는 줄에는 칸이 서지 않는다 — 글 첫머리의 박자는 옮기지 않는다.
+            // 옮길 박자가 없는 줄에는 「＋ 새 박자」 한 줄만 선다(I8) — 글 첫머리의 박자는 옮기지 않는다.
             Assert.True(window.SelectLine("ln_a1"));
-            Assert.Null(window.ShownBeats);
+            Assert.NotNull(window.ShownBeats);
+            Assert.False(window.BeatLettersShown);
+            Assert.Equal("a", window.ShownNewBeat);
             Assert.False(window.PickBeat("in"));
+        });
+    }
+
+    [Fact]
+    public void 새_박자를_골라_글자를_누르면_그_앞에_서고_그_앵커를_고르며_빈_박자는_걷는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open(out Story story);
+            Assert.True(window.SelectLine("ln_a1"));
+
+            // 박자가 글 첫머리의 in뿐인 줄 — 단추 한 줄. 누르면 글자 칸이 펴진다.
+            Assert.False(window.BeatLettersShown);
+            RenderShots.Save(window, "k8-i8-row");
+            Assert.True(window.PickNewBeat());
+            Assert.True(window.BeatLettersShown);
+            Assert.True(window.PickingNewBeat);
+            RenderShots.Save(window, "k8-i8-pick");
+
+            // 다섯째 글자("여") 앞 — 글 첫머리에는 놓지 않는다.
+            Assert.False(window.PlaceBeatAt(0));
+            Assert.True(window.PlaceBeatAt(5));
+            Assert.Contains("새 박자 a를 놓았다", window.StatusLine);
+
+            string added = "가람: [beat=in/]오늘부터 [beat=a/]여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n";
+            Assert.Contains(added, File.ReadAllText(story.StagingFile));
+            Assert.Contains(added, File.ReadAllText(story.GameFile));
+
+            // 놓은 박자를 고르고 그 앵커의 더하기를 연다. 커맨드가 아직 없으니 빈 박자다.
+            Assert.Equal("a", window.PickedBeat);
+            Assert.Equal("a", window.PickedAnchor);
+            Assert.Equal(new[] { "a" }, window.ShownEmptyBeats);
+            Assert.Equal("b", window.ShownNewBeat);
+            RenderShots.Save(window, "k8-i8-placed");
+
+            // 걷으면 처음으로 — 단추 한 줄로 돌아간다.
+            Assert.True(window.RemoveEmptyBeat("a"));
+            Assert.Contains("빈 박자 a를 걷었다", window.StatusLine);
+            Assert.Contains("가람: [beat=in/]오늘부터 여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n", File.ReadAllText(story.StagingFile));
+            Assert.False(window.BeatLettersShown);
+
+            // 되돌리기 한 칸씩.
+            Assert.True(window.Undo());
+            Assert.Contains(added, File.ReadAllText(story.StagingFile));
+            Assert.True(window.Undo());
+            Assert.DoesNotContain("[beat=a/]여기서", File.ReadAllText(story.StagingFile));
+
+            // 커맨드가 걸린 박자는 빈 박자가 아니고 걷지 않는다.
+            Assert.True(window.SelectLine("ln_a2"));
+            Assert.Empty(window.ShownEmptyBeats);
+            Assert.False(window.RemoveEmptyBeat("a"));
         });
     }
 
