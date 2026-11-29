@@ -34,6 +34,13 @@ public partial class MainWindow
     /// <summary>가운데에서 고른 스텝(앵커) — 오른쪽에서 그 간격을 고치고 거기에 더한다. 커맨드를 고르면 null이다.</summary>
     internal string? PickedAnchor { get; private set; }
 
+    /// <summary>가운데 아래에 "문제"로 선 줄 읽기의 알림 — 빈 박자의 알림은 박자 칸이 "비었다"로 보이므로 빠진다(I8).</summary>
+    internal IReadOnlyList<string> ShownProblems { get; private set; } = [];
+
+    // 빈 박자의 알림 — 코어가 그 박자에 at이 없다고 적은 것(LineBeatSchedule). 코어의 문구가 바뀌면 다시 보일 뿐이다(숨기지 못해도 해는 없다).
+    private bool IsEmptyBeatNote(string problem)
+        => ShownEmptyBeats.Any(name => problem == $"[beat={name}/]에 <<at {name} …>>가 없다 — 무시한다");
+
     /// <summary>고치기 전과 맞대어 보고 있는가.</summary>
     internal bool Comparing => _comparing;
 
@@ -58,6 +65,7 @@ public partial class MainWindow
         ShownNewBeat = null;
         ShownEmptyBeats = new HashSet<string>();
         BeatLettersShown = false;
+        ShownProblems = [];
 
         if (_lines.SelectedItem is not LibraryLine line)
         {
@@ -130,7 +138,9 @@ public partial class MainWindow
             _lineHost.Children.Add(BuildStep(step));
         }
 
-        foreach (string problem in line.Read.Problems)
+        ShownProblems = line.Read.Problems.Where(p => !IsEmptyBeatNote(p)).ToList();
+
+        foreach (string problem in ShownProblems)
         {
             _lineHost.Children.Add(new TextBlock { Text = $"문제 — {DirectorText.Clean(problem)}", Foreground = Palette.Warning, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         }

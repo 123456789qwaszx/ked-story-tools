@@ -234,6 +234,9 @@ public class LayersTests
             Assert.Equal("a", window.PickedAnchor);
             Assert.Equal(new[] { "a" }, window.ShownEmptyBeats);
             Assert.Equal("b", window.ShownNewBeat);
+
+            // 빈 박자의 알림은 "문제"로 서지 않는다 — 박자 칸의 "비었다"가 알린다.
+            Assert.Empty(window.ShownProblems);
             RenderShots.Save(window, "k8-i8-placed");
 
             // 걷으면 처음으로 — 단추 한 줄로 돌아간다.
