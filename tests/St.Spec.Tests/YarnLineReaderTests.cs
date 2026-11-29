@@ -356,7 +356,8 @@ namespace Ked.Presentation.Tests
                 "<<messenger_open>>",
                 "하린: 포크의 어휘. #line:fork");
 
-            LineRead plain = Read(yarn, "fork");
+            // 공개 몫만 담은 표(Core)로 읽는다 — 기본 표(Default)는 작업공간 포크의 어휘를 담고 있다(Spec/StageCommandSpecTable.Fork.cs).
+            LineRead plain = YarnLineReader.Read(yarn, "fork", "test.yarn", StageCommandSpecTable.Core);
 
             // 공개 표는 포크의 어휘를 모른다 — at 없는 messenger_open은 오류이고, 둘 다 표에 없다.
             Assert.That(plain.Step("start").Commands.Select(c => c.Name), Is.EqualTo(new[] { "cutin_panel" }));
