@@ -263,6 +263,55 @@ namespace Ked.Presentation.Core
             _slots.Add(slotKey);
         }
 
+        /// <summary>
+        /// 슬롯을 통째로 걷는다 — 리그의 노드 · 보임 · 부착 · 깊이 · 배역 · 이모지. 덮는 화면을 닫을 때 그 안의 슬롯이 이렇게 사라진다
+        /// (런타임은 리그를 부순다 — docs/PLAN_overlay-screens.md D6). 없는 슬롯이면 false.
+        /// </summary>
+        public bool RemoveSlot(string slotKey)
+        {
+            if (!HasSlot(slotKey))
+                return false;
+
+            string prefix = slotKey + "/";
+
+            List<string> alphaKeys = new();
+
+            foreach (string nodeKey in _alphas.Keys)
+            {
+                if (nodeKey.StartsWith(prefix, StringComparison.Ordinal))
+                    alphaKeys.Add(nodeKey);
+            }
+
+            for (int i = 0; i < alphaKeys.Count; i++)
+                _alphas.Remove(alphaKeys[i]);
+
+            Nodes.RemoveWithPrefix(prefix);
+
+            ClearCast(slotKey);
+            ClearEmojis(slotKey);
+
+            _attachments.Remove(slotKey);
+            _depthBySlot.Remove(slotKey);
+            _slots.Remove(slotKey);
+
+            return true;
+        }
+
+        /// <summary>그 자리(무대 키 · 덮는 화면의 이름)에 선 슬롯들. 키 순.</summary>
+        public List<string> SlotsOn(string stageKey)
+        {
+            List<string> slots = new();
+
+            foreach (KeyValuePair<string, SlotAttachment> pair in _attachments)
+            {
+                if (string.Equals(pair.Value.StageKey, stageKey, StringComparison.Ordinal))
+                    slots.Add(pair.Key);
+            }
+
+            slots.Sort(StringComparer.Ordinal);
+            return slots;
+        }
+
         // ── 배역·별칭 ────────────────────────────────────────────────
 
         /// <summary>cast — 캐릭터를 슬롯에 앉힌다. 재배역은 이전 관계를 정리하고 갈아탄다.</summary>

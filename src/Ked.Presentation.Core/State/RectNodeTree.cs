@@ -56,6 +56,29 @@ namespace Ked.Presentation.Core
 
         public bool Contains(string key) => key != null && _nodes.ContainsKey(key);
 
+        /// <summary>
+        /// 키가 prefix로 시작하는 노드를 모두 뺀다 — 슬롯 하나의 리그("슬롯/…")를 통째로 걷을 때 쓴다.
+        /// 밖에서 그 노드를 부모로 삼은 것이 없어야 한다(슬롯의 리그는 저 혼자 선다). 뺀 수를 돌려준다.
+        /// </summary>
+        public int RemoveWithPrefix(string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix))
+                return 0;
+
+            List<string> doomed = new();
+
+            foreach (string key in _nodes.Keys)
+            {
+                if (key.StartsWith(prefix, StringComparison.Ordinal))
+                    doomed.Add(key);
+            }
+
+            for (int i = 0; i < doomed.Count; i++)
+                _nodes.Remove(doomed[i]);
+
+            return doomed.Count;
+        }
+
         public RectNodeState GetState(string key) => Require(key).State;
 
         public bool TryGetState(string key, out RectNodeState state)

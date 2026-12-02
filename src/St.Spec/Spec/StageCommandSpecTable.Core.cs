@@ -174,6 +174,12 @@ namespace Ked.Presentation.Core
             yield return new("stage_mask", screen, "무대의 마스크를 움직인다",
                 new[] { Name("preset", "프리셋", "stage_mask"), Stage("stage01"), Duration("", note: "비우면 프리셋의 길이") });
             yield return new("stage_mask_reset", screen, "모든 무대의 마스크를 걷는다");
+            // 인서트 — 판 없는 덮는 화면(런타임 2026-12-03 — docs/PLAN_overlay-screens.md). 모션은 stage_mask와 같고,
+            // 닫는 쪽은 끝에 그 화면과 안에 선 슬롯을 부순다. 덮는 화면의 슬롯은 여는 줄 앞에서 세운다.
+            yield return new("insert_open", screen, "덮는 화면을 마스크 전환으로 연다(판 없이)",
+                new[] { Screen(), Name("preset", "전환", "stage_mask"), Duration("", note: "비우면 프리셋의 길이") });
+            yield return new("insert_close", screen, "덮는 화면을 마스크 전환으로 닫는다(안의 슬롯이 함께 사라진다)",
+                new[] { Screen(), Name("preset", "전환", "stage_mask"), Duration("", note: "비우면 프리셋의 길이") });
             // 어둡게 — 그 무대에 선 리그 전부(런타임 2026-12-02 — 층을 골라 어둡게 하던 것은 걷혔다. 하나만은 dim 슬롯).
             // 층 블러(stage_blur) · 초점 블러(depth_focus_*) · 앞뒤 순서(sibling_*)도 같은 날 걷혔다.
             yield return new("stage_dim", screen, "그 무대에 선 것을 모두 어둡게 한다",
@@ -182,22 +188,27 @@ namespace Ked.Presentation.Core
                 new[] { Duration("0.3s"), Ease() });
             yield return new("dim", screen, "그 슬롯을 어둡게 한다(검정을 곱한다) — 배경만 어둡게는 배경 슬롯에",
                 new[] { Slot(), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease() });
-            yield return new("cutin_open", screen, "덮는 무대를 판 모양으로 띄운다",
+            yield return new("cutin_open", screen, "덮는 화면을 판 모양으로 연다(슬롯은 이 줄 앞에서 세운다)",
                 new[]
                 {
                     Stage("stage01"), Name("panel", "판", "cutin_panel"), Ranged(X("0u"), -21f, 21f), Ranged(Y("0u"), -2f, 7f), Ranged(Scale("1"), 0.5f, 1.5f),
                     new CommandArgSpec("motion", "여는 모양", ArgKind.Token, optional: true,
                         choices: new[] { "cutin_pop_in", "cutin_flash_in" }, note: "적지 않으면 cutin_pop_in"),
                 });
-            yield return new("cutin_close", screen, "컷인을 닫는다",
+            yield return new("cutin_close", screen, "컷인을 닫는다(판과 안의 슬롯이 함께 사라진다)",
                 new[]
                 {
                     Stage("stage01"),
                     new CommandArgSpec("motion", "닫는 모양", ArgKind.Token, optional: true,
                         choices: new[] { "cutin_pop_out", "cutin_fade_out" }, note: "적지 않으면 cutin_pop_out"),
                 });
-            yield return new("popup", screen, "덮는 무대에 그림을 띄운다",
-                new[] { Stage("stage01"), Name("picture", "그림", "popup"), Ranged(X("0u"), -15f, 15f), Ranged(Y("0u"), -5f, 5f), Ranged(Scale("1"), 0.5f, 2f) });
+            // 팝업은 화면 위의 그림이다(런타임 2026-12-03) — 무대가 아니다. 첫 인자는 팝업의 이름이고, 끝 인자가 뒤를 어둡게 하는 세기다.
+            yield return new("popup", screen, "화면 위에 그림을 띄운다(뒤가 어두워진다)",
+                new[]
+                {
+                    Stage("stage01"), Name("picture", "그림", "popup"), Ranged(X("0u"), -15f, 15f), Ranged(Y("0u"), -5f, 5f), Ranged(Scale("1"), 0.5f, 2f),
+                    Ranged(new CommandArgSpec("dim", "뒤 어둡게", ArgKind.Number, optional: true, note: "비우면 프리셋(0.47) · 0이면 어둡게 하지 않는다"), 0f, 1f),
+                });
             yield return new("popup_close", screen, "그림 팝업을 닫는다",
                 new[] { Stage("stage01") });
             yield return new("screen_cover", screen, "화면을 덮는다(다 덮일 때까지 뒤 커맨드를 붙잡는다)",
@@ -274,6 +285,10 @@ namespace Ked.Presentation.Core
 
         private static CommandArgSpec Stage(string defaultToken)
             => new("stage", "무대", ArgKind.Name, defaultToken, catalog: "stage");
+
+        // 덮는 화면의 이름 — 대본이 짓는다. 본 무대(stage00)에는 쓰지 않아 생략값이 없다.
+        private static CommandArgSpec Screen()
+            => new("stage", "덮는 화면", ArgKind.Name, catalog: "stage");
 
         // 세울 때의 자리 라벨(far · back · mid · front · close) — 층은 걷혔고, 이 라벨은 그 슬롯의 처음 깊이다(런타임 2026-12-02).
         private static CommandArgSpec Layer(string defaultToken)

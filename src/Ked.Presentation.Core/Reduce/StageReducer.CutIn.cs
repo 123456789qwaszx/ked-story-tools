@@ -57,8 +57,33 @@ namespace Ked.Presentation.Core
             }
 
             state.SetCutIn(stageKey, cutIn.Closed());
+
+            // 닫으면 그 화면에 선 것이 함께 사라진다(docs/PLAN_overlay-screens.md D6) — 런타임은 닫는 모션 끝에 화면을 부순다.
+            RemoveSlotsOn(state, stageKey);
+
             reason = null;
             return true;
+        }
+
+        // insert_close(이름, 전환프리셋, 길이) — 판 없는 덮는 화면을 닫는다. 마스크의 모양은 폴드에 없다(stage_mask와 같다) —
+        // 접는 것은 "그 화면에 선 슬롯이 사라진다" 하나다. 여는 쪽(insert_open)은 마스크뿐이라 접을 것이 없다.
+        private static bool ApplyInsertClose(StageState state, in StageCommand cmd, out string reason)
+        {
+            if (!TryGetCutInStage(cmd, out string stageKey, out reason))
+                return false;
+
+            RemoveSlotsOn(state, stageKey);
+
+            reason = null;
+            return true;
+        }
+
+        private static void RemoveSlotsOn(StageState state, string stageKey)
+        {
+            System.Collections.Generic.List<string> slots = state.SlotsOn(stageKey);
+
+            for (int i = 0; i < slots.Count; i++)
+                state.RemoveSlot(slots[i]);
         }
 
         private static bool TryGetCutInStage(in StageCommand cmd, out string stageKey, out string reason)

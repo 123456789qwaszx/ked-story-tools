@@ -1167,6 +1167,51 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
+        public void 덮는_화면을_닫으면_그_안의_슬롯이_사라진다()
+        {
+            StageReducerTuning tuning = NewTuning();
+
+            StageState state = Fold(
+                tuning,
+                Cmd("slot", "c1"),
+                Cmd("slot", "c2", "win"),
+                Cmd("slot", "c3", "side"),
+                Cmd("cutin_open", "win", "pink_stars"),
+                Cmd("cutin_close", "win"));
+
+            Assert.That(state.Unhandled, Is.Empty);
+            Assert.That(state.HasSlot("c1"), Is.True, "본 무대의 슬롯은 남는다");
+            Assert.That(state.HasSlot("c2"), Is.False, "닫은 컷인의 슬롯은 사라진다");
+            Assert.That(state.HasSlot("c3"), Is.True, "다른 화면의 슬롯은 남는다");
+            Assert.That(state.TryGetAttachment("c2", out _), Is.False);
+
+            foreach (string key in state.Nodes.Keys)
+                Assert.That(key.StartsWith("c2/"), Is.False, $"노드 '{key}'가 남았다");
+
+            StageState closed = Fold(
+                tuning,
+                Cmd("slot", "c1"),
+                Cmd("slot", "c3", "side"),
+                Cmd("insert_open", "side", "o_side_r_in"),
+                Cmd("insert_close", "side", "o_side_r_out"));
+
+            Assert.That(closed.Unhandled, Is.Empty);
+            Assert.That(closed.HasSlot("c1"), Is.True);
+            Assert.That(closed.HasSlot("c3"), Is.False, "닫은 인서트의 슬롯은 사라진다");
+
+            // 닫은 뒤 다시 세우면 새 슬롯이다.
+            StageState again = Fold(
+                tuning,
+                Cmd("slot", "c3", "side"),
+                Cmd("insert_close", "side", "o_side_r_out"),
+                Cmd("slot", "c3", "side"));
+
+            Assert.That(again.HasSlot("c3"), Is.True);
+
+            Assert.That(Fold(tuning, Cmd("insert_close", "stage00", "o_side_r_out")).Unhandled, Has.Count.EqualTo(1), "본 무대는 닫지 않는다");
+        }
+
+        [Test]
         public void 슬롯을_다시_세우면_깊이도_기본값으로_돌아간다()
         {
             StageState state = Fold(
