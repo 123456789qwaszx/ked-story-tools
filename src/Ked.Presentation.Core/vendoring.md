@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `feat/depth-rig-tool` @ `8c89b42c`(2026-12-03 — 덮는 화면: 닫으면 그 화면의 슬롯을 걷는다 `StageState.RemoveSlot` · `insert_open` · `insert_close`. 바뀐 파일 4 · 시험 사본 `StageReducerTests`. 그 앞 `d9f05b89`) (슬롯의 깊이 — 아래 「2026-12-02 반입」. 그 앞 `da4e591d` — 명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
+| 원본 | `ked-presentation-runtime` `refactor/overlay-screens` @ `8c89b42c`(2026-12-03 — 덮는 화면: 닫으면 그 화면의 슬롯을 걷는다 `StageState.RemoveSlot` · `insert_open` · `insert_close`. 바뀐 파일 4 · 시험 사본 `StageReducerTests`. 그 앞 `feat/depth-rig-tool` `d9f05b89`) (슬롯의 깊이 — 아래 「2026-12-02 반입」. 그 앞 `da4e591d` — 명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
 | 반입일 | 2026-12-02 (그 앞 2026-11-29, 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
@@ -14,7 +14,7 @@
 | 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 같은 커밋의 `Assets/Dialogue/ChapterProgression/` 그대로다(줄 끝 문자는 LF — 작업 트리가 아니라 `git show <커밋>:<경로>`로 꺼낸다. Windows 체크아웃은 CRLF다). 새 표기이고 대사 줄 116개 모두 LineId가 있다 |
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
-선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프(`rig-schemas.json`)는 들이지 않는다 — 이 툴은 리그를 세우지 않는다(덤프는 `ked-motion-tool-characterRig`의 것).
+선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프는 2026-12-03부터 들인다(docs/PLAN.md §2.7 K10 — 줄마다 살아 있는 슬롯을 코어의 폴드로 세는데, 폴드가 슬롯을 세울 때 리그 스키마를 읽는다). 자리는 `src/St.Authoring/Defaults/ExportedTuning/`(`rig-schemas.json` · `base-resolution.json` · `export-report.json`)이고 손으로 고치지 않는다 — 코어를 들일 때 저쪽 `ExportedTuning/`의 것으로 통째 바꾼다. 지금 사본은 런타임 `8c89b42c`의 것이다(`git show 8c89b42c:ExportedTuning/<파일>` — 리그 스키마는 `79f6f187`(2026-11-23 · character 22노드) 뒤로 바뀌지 않았다).
 
 **2026-12-02 반입(`da4e591d` → `d9f05b89`)**: 런타임의 슬롯의 깊이(저쪽 `docs/PLAN_slot-depth.md`)와 그 사이의 일(DOTween 걷기 — `Ease/` 주석 · 에피소드 대본 읽기 `Script/` · 되감기)이 함께 들어왔다. 바뀐 파일 18 · 새 파일 4(`Ease/AnchorCurve.cs` · `Script/` 셋) · 걷힌 파일 1(`Tuning/StageLayerLabels.cs` — 층의 d 눈금). 깊이의 데이터는 앵커의 목록이 됐고(`DepthLevelTuningDto { anchors }`), 층의 눈금 · `SlotAttachment.LayerDepth` · 폴드의 곡선(`StageReducerTuning.LayerProfile`)이 걷혔다. 이 툴의 소비자(`St.Spec` · `St.Authoring` · `St.App` · `St.Cli`)는 그 가운데 어느 것도 쓰지 않았다 — 보수는 없다. 저쪽에 남는 시험 — 유니티를 쓰는 `DepthAnchorCurveTests` · `EaseFunctionsGoldenTests`, 런타임의 형식을 쓰는 `RollbackHistoryTests` · `RigDrawOrderTests`. 구문은 저쪽에서 확인했다 — **전체 빌드 · 시험은 소유자 확인**.
 
