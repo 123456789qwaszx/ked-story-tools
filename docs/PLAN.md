@@ -549,6 +549,8 @@ K7을 지으며 구현에서 고른 것 — 소유자가 권장대로 정했다(
 
 **L-1의 지금 (2026-12-03).** 내장 사본은 런타임 `refactor/overlay-screens` `8c89b42c`의 `ExportedTuning/`에서 떴다(`git show`로 — LF). 리그 스키마는 `79f6f187`(2026-11-23 · character 22노드, 초상은 숨은 채 선다) 뒤로 바뀌지 않아 characterRig의 내장본과 바이트까지 같다.
 
+**L-2의 지금 (2026-12-03) — 지었다.** `St.Authoring/Reading/SlotTimeline`(`SlotTimeline.Build(파일)` → `Before(줄)` → `StageSlots` — 자리별 묶음 `Places` · 쓴 글이 가리키는 슬롯 `Find` · 걷힌 슬롯 `Gone`)과 `BuiltinTuning`(내장 사본으로 지은 폴드의 튜닝). 파일의 커맨드를 모두 폴드에 넣고, 슬롯들의 모습이 달라진 자리만 든다. 폴드가 들지 않아 여기서 세는 것은 세운 줄과 배경의 이름뿐이다. 넣을 자리의 모습은 `Before(마지막 커맨드의 줄 + 1)`로 묻는다(L7). 시험 7(`SlotTimelineTests` — 자리별 묶음 · 줄 앞까지만 · 닫으면 사라짐 · 다시 연 화면 · 별칭과 캐릭터 키 · 넣을 자리 · 데모 대본). 화면은 아직 이것을 쓰지 않는다(L-3).
+
 ## 3. 그림
 
 ```

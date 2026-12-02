@@ -1,0 +1,145 @@
+using Ked.Presentation.Core;
+using St.Authoring.Reading;
+
+namespace St.Authoring.Tests;
+
+/// <summary>줄마다 살아 있는 슬롯을 자리별로 — 코어의 폴드로 센다(docs/PLAN.md §2.7).</summary>
+public class SlotTimelineTests
+{
+    // 지어낸 대본. 1행 title · 2행 --- 다음부터.
+    private const string Script =
+        "title: A\n---\n" +
+        "<<at in bg_spawn bg room>>\n" +                            // 3
+        "<<at in slot s1>>\n" +                                     // 4
+        "<<at in cast s1 nazuna a 06>>\n" +                         // 5
+        "<<at in fade_in s1>>\n" +                                  // 6
+        "<<at in actor hero s1>>\n" +                               // 7
+        "가: [beat=in/]하나 #line:t1\n\n" +                         // 8
+        "<<at start slot s3 win>>\n" +                              // 10
+        "<<at start cast s3 leafia a 05>>\n" +                      // 11
+        "<<at start cutin_open win o_sparkle -17u 1u 0.94>>\n" +    // 12
+        "나: 둘 #line:t2\n\n" +                                      // 13
+        "<<at start cutin_close win>>\n" +                          // 15
+        "다: 셋 #line:t3\n\n" +                                      // 16
+        "<<at start slot s3 win>>\n" +                              // 18
+        "<<at start bg_spawn pbg forest win>>\n" +                  // 19
+        "<<at start insert_open win o_side_r_in>>\n" +              // 20
+        "라: 넷 #line:t4\n\n" +                                      // 21
+        "<<at start insert_close win o_side_r_out>>\n" +            // 23
+        "마: 다섯 #line:t5\n===\n";                                  // 24
+
+    private static SlotTimeline Build()
+        => SlotTimeline.Build(YarnLineReader.ReadFile(Script, "a.yarn", StageCommandSpecTable.Default));
+
+    [Fact]
+    public void 본_무대가_앞에_덮는_화면은_이름_아래에_묶인다()
+    {
+        StageSlots slots = Build().Before(13);
+
+        Assert.Equal(3, slots.Count);
+        Assert.Equal(new[] { "stage00", "win" }, slots.Places.Select(p => p.Name).ToArray());
+        Assert.Equal(new[] { true, false }, slots.Places.Select(p => p.Main).ToArray());
+
+        // 본 무대 — 인물이 앞, 배경이 뒤. 인물은 fade_in으로 드러났고 배경은 아직 숨어 있다.
+        Assert.Equal(
+            new[] { new PlacedSlot("s1", "stage00", "nazuna", null, Visible: true, Line: 4), new PlacedSlot("bg", "stage00", null, "room", Visible: false, Line: 3) },
+            slots.Places[0].Slots.ToArray());
+        Assert.Equal("nazuna", slots.Places[0].Slots[0].Who);
+        Assert.Equal("배경 room", slots.Places[0].Slots[1].Who);
+
+        // 덮는 화면 — 세우고 cast했지만 fade_in을 빼먹었다(숨은 채다).
+        Assert.Equal(new[] { new PlacedSlot("s3", "win", "leafia", null, Visible: false, Line: 10) }, slots.Places[1].Slots.ToArray());
+    }
+
+    [Fact]
+    public void 그_줄_앞까지만_센다()
+    {
+        SlotTimeline timeline = Build();
+
+        Assert.Same(StageSlots.Empty, timeline.Before(3));
+        Assert.Equal(new[] { "bg" }, timeline.Before(4).Places.Single().Slots.Select(s => s.Key).ToArray());
+
+        // 10행의 slot 앞에는 덮는 화면이 없고, 바로 뒤에는 아직 아무도 세우지 않은 슬롯이 있다.
+        Assert.Null(timeline.Before(10).Find("s3"));
+        Assert.Equal(new PlacedSlot("s3", "win", null, null, Visible: false, Line: 10), timeline.Before(11).Find("s3"));
+        Assert.Null(timeline.Before(11).Find("s3")!.Who);
+    }
+
+    [Fact]
+    public void 덮는_화면을_닫으면_그_안의_슬롯이_사라진다()
+    {
+        SlotTimeline timeline = Build();
+
+        // 닫는 줄(15행) 앞에는 살아 있다.
+        Assert.NotNull(timeline.Before(15).Find("s3"));
+        Assert.Null(timeline.Before(15).Gone("s3"));
+
+        StageSlots after = timeline.Before(16);
+
+        Assert.Equal(new[] { "stage00" }, after.Places.Select(p => p.Name).ToArray());
+        Assert.Null(after.Find("s3"));
+        Assert.Equal(new GoneSlot("s3", "win", 15, "cutin_close win"), after.Gone("s3"));
+
+        // 본 무대의 것은 그대로다 — 걷힌 적이 없다.
+        Assert.NotNull(after.Find("s1"));
+        Assert.Null(after.Gone("s1"));
+    }
+
+    [Fact]
+    public void 다시_연_화면의_슬롯은_새로_선_것이다()
+    {
+        SlotTimeline timeline = Build();
+        StageSlots reopened = timeline.Before(21);
+
+        // 같은 키로 다시 세웠다 — 앞의 캐릭터는 남지 않고, 걷혔다는 말도 사라진다. 빈 슬롯이 배경보다 앞이다.
+        Assert.Equal(
+            new[] { new PlacedSlot("s3", "win", null, null, Visible: false, Line: 18), new PlacedSlot("pbg", "win", null, "forest", Visible: false, Line: 19) },
+            reopened.Places.Single(p => !p.Main).Slots.ToArray());
+        Assert.Null(reopened.Gone("s3"));
+
+        // 인서트를 닫아도 함께 사라진다.
+        StageSlots closed = timeline.Before(24);
+
+        Assert.Equal(new[] { "stage00" }, closed.Places.Select(p => p.Name).ToArray());
+        Assert.Equal(new GoneSlot("pbg", "win", 23, "insert_close win o_side_r_out"), closed.Gone("pbg"));
+        Assert.Equal(23, closed.Gone("s3")!.Line);
+    }
+
+    [Fact]
+    public void 별칭과_캐릭터_키도_그_슬롯을_가리킨다()
+    {
+        SlotTimeline timeline = Build();
+        StageSlots slots = timeline.Before(13);
+
+        Assert.Equal("s1", slots.Find("hero")!.Key);
+        Assert.Equal("s1", slots.Find("nazuna")!.Key);
+        Assert.Equal("s3", slots.Find(" leafia ")!.Key);
+
+        // 별칭을 붙이기 전(7행 앞)에는 그 별칭이 아무도 가리키지 않는다.
+        Assert.Null(timeline.Before(7).Find("hero"));
+
+        Assert.Null(slots.Find("s9"));
+        Assert.Null(slots.Find(" "));
+    }
+
+    [Fact]
+    public void 넣을_자리는_마지막_커맨드의_다음_줄로_묻는다()
+    {
+        SlotTimeline timeline = Build();
+
+        // 18행의 slot 바로 뒤에 cast를 넣는다면 — s3이 이미 서 있어야 한다.
+        Assert.Null(timeline.Before(18).Find("s3"));
+        Assert.Equal("win", timeline.Before(18 + 1).Find("s3")!.Place);
+    }
+
+    [Fact]
+    public void 데모_대본을_끝까지_접는다()
+    {
+        YarnFileRead file = YarnLineReader.ReadFile(Scripts.Demo, Scripts.DemoPath, StageCommandSpecTable.Default);
+
+        StageSlots end = SlotTimeline.Build(file).Before(int.MaxValue);
+
+        // 데모는 본 무대에 인물을 세운다 — 내장 리그 스키마로 폴드가 슬롯을 세웠다는 뜻이다.
+        Assert.Contains(end.Places, p => p.Main && p.Slots.Any(s => s.Character is not null));
+    }
+}
