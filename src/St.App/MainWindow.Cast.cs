@@ -96,8 +96,8 @@ public partial class MainWindow
 
     /// <summary>그 칸이 슬롯이면, 원문의 그 줄 앞에서 누가 서 있는지 풀어 주는 함수. 슬롯 칸이 아니면 null.</summary>
     private Func<string, string?>? SlotExplainer(CommandArgSpec spec, int line)
-        => spec.Kind == ArgKind.Slot ? slot => SlotCast.Describe(CastBefore(line), slot) : null;
+        => spec.Kind == ArgKind.Slot ? slot => SlotCast.Describe(CastBefore(line), SlotsBefore(line), slot) : null;
 
     /// <summary>슬롯 딱지 · 칸에 뜨는 글(테스트 손잡이) — 고른 줄에서 그 원문 줄 앞의 그 슬롯.</summary>
-    internal string? SlotTip(string slot, int line) => SlotCast.Describe(CastBefore(line), slot);
+    internal string? SlotTip(string slot, int line) => SlotCast.Describe(CastBefore(line), SlotsBefore(line), slot);
 }

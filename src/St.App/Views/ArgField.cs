@@ -394,7 +394,6 @@ internal static class ArgField
     // 자리의 이름이 서는 너비 — 딱지들의 왼쪽이 줄마다 맞는다.
     private const double PlaceTitleWidth = 52;
     private const string ElsewhereTitle = "이 줄에 없음";
-    private const string HiddenNote = "숨어 있다 — fade_in 전이거나 fade_out했다";
 
     /// <summary>슬롯 후보의 묶음 — 자리마다 한 줄. 테스트가 보이는 것과 누르는 것을 여기서 읽는다.</summary>
     private sealed class SlotPanel : StackPanel
@@ -420,7 +419,7 @@ internal static class ArgField
         bool foldable = slots.Groups.Count > 0 && slots.Elsewhere.Count > 0;
         bool expanded = !foldable;
 
-        Border Chip(string key, string? who, bool faint, string? note, List<string> keys)
+        Border Chip(string key, string? who, bool faint, List<string> keys)
         {
             bool current = key == (box.Text ?? string.Empty).Trim();
             StackPanel content = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -457,11 +456,9 @@ internal static class ArgField
                 Child = content,
             };
 
-            string? about = describe?.Invoke(key);
-
-            if ((note is null ? about : about is null ? note : $"{about}\n{note}") is { } tip)
+            if (describe?.Invoke(key) is { } about)
             {
-                ToolTip.SetTip(chip, tip);
+                ToolTip.SetTip(chip, about);
             }
 
             void Pick()
@@ -521,7 +518,7 @@ internal static class ArgField
             foreach (SlotChoiceGroup group in slots.Groups)
             {
                 List<string> keys = [];
-                Row(group.Title, keys, [.. group.Slots.Select(s => Chip(s.Key, s.Who ?? "빈 슬롯", !s.Visible, s.Visible ? null : HiddenNote, keys))]);
+                Row(group.Title, keys, [.. group.Slots.Select(s => Chip(s.Key, s.Who ?? "빈 슬롯", !s.Visible, keys))]);
             }
 
             if (slots.Elsewhere.Count == 0)
@@ -537,7 +534,7 @@ internal static class ArgField
             }
 
             List<string> elsewhere = [];
-            List<Control> chips = [.. slots.Elsewhere.Select(key => Chip(key, null, foldable, null, elsewhere))];
+            List<Control> chips = [.. slots.Elsewhere.Select(key => Chip(key, null, foldable, elsewhere))];
 
             if (foldable)
             {

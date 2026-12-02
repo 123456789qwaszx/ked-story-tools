@@ -304,12 +304,13 @@ public class EditingTests
 
             // 오른쪽의 슬롯 칸 — 이 커맨드(5행) 앞까지: 표정은 cast의 06이다.
             Assert.True(window.SelectCommand("t1/in/expression/0"));
-            Assert.Equal("s1 — nazuna · 포즈 a · 표정 06 (4행에서 세웠다)", window.FieldTip("슬롯"));
+            // 세웠지만 fade_in이 없는 대본이다 — 숨어 있다는 줄이 붙는다.
+            Assert.Equal("s1 — nazuna · 포즈 a · 표정 06 (4행에서 세웠다)\n숨어 있다 — fade_in 전이거나 fade_out했다", window.FieldTip("슬롯"));
 
             // 다음 줄에서는 앞 줄의 face가 셈에 든다.
             window.SelectLine("t2");
             window.SelectCommand("t2/start/expression/0");
-            Assert.Equal("s1 — nazuna · 포즈 a · 표정 07 (4행에서 세웠다)", window.FieldTip("슬롯"));
+            Assert.Equal("s1 — nazuna · 포즈 a · 표정 07 (4행에서 세웠다)\n숨어 있다 — fade_in 전이거나 fade_out했다", window.FieldTip("슬롯"));
 
             // 칸에 다른 슬롯을 적어 보면 그 슬롯을 말한다(고치기 전에도).
             Assert.StartsWith("s1 — nazuna", window.SlotTip("s1", 8));
