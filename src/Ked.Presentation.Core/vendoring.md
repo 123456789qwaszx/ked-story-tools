@@ -6,15 +6,17 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `dev` @ `da4e591d` (명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
-| 반입일 | 2026-11-29 (그 앞 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
+| 원본 | `ked-presentation-runtime` `feat/depth-rig-tool` @ `d9f05b89` (슬롯의 깊이 — 아래 「2026-12-02 반입」. 그 앞 `da4e591d` — 명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
+| 반입일 | 2026-12-02 (그 앞 2026-11-29, 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
-| 테스트 | 순수 테스트(코어의 타입만 쓰는 것) 31개를 `tests/Ked.Presentation.Core.Tests/EditMode/`로. 저쪽에 남는 것 — 파서 표의 원문을 읽는 `StageCommandSpecTableParserTests`, 코어 밖의 타입을 쓰는 `CastRegistrySlotOnlyTests` · `CharacterRigRegistryOutsideFoldTests`(`using`에는 드러나지 않는다 — 이름공간 없이 다른 어셈블리의 타입을 쓴다) |
+| 테스트 | 순수 테스트(코어의 타입만 쓰는 것) 30개를(2026-12-02 — `EpisodeScriptReaderTests`와 시험의 견본 곡선 `FiveLayerSamples`가 들어왔다) `tests/Ked.Presentation.Core.Tests/EditMode/`로. 저쪽에 남는 것 — 파서 표의 원문을 읽는 `StageCommandSpecTableParserTests`, 코어 밖의 타입을 쓰는 `CastRegistrySlotOnlyTests` · `CharacterRigRegistryOutsideFoldTests`(`using`에는 드러나지 않는다 — 이름공간 없이 다른 어셈블리의 타입을 쓴다) |
 | 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 같은 커밋의 `Assets/Dialogue/ChapterProgression/` 그대로다(줄 끝 문자는 LF — 작업 트리가 아니라 `git show <커밋>:<경로>`로 꺼낸다. Windows 체크아웃은 CRLF다). 새 표기이고 대사 줄 116개 모두 LineId가 있다 |
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
 선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프(`rig-schemas.json`)는 들이지 않는다 — 이 툴은 리그를 세우지 않는다(덤프는 `ked-motion-tool-characterRig`의 것).
+
+**2026-12-02 반입(`da4e591d` → `d9f05b89`)**: 런타임의 슬롯의 깊이(저쪽 `docs/PLAN_slot-depth.md`)와 그 사이의 일(DOTween 걷기 — `Ease/` 주석 · 에피소드 대본 읽기 `Script/` · 되감기)이 함께 들어왔다. 바뀐 파일 18 · 새 파일 4(`Ease/AnchorCurve.cs` · `Script/` 셋) · 걷힌 파일 1(`Tuning/StageLayerLabels.cs` — 층의 d 눈금). 깊이의 데이터는 앵커의 목록이 됐고(`DepthLevelTuningDto { anchors }`), 층의 눈금 · `SlotAttachment.LayerDepth` · 폴드의 곡선(`StageReducerTuning.LayerProfile`)이 걷혔다. 이 툴의 소비자(`St.Spec` · `St.Authoring` · `St.App` · `St.Cli`)는 그 가운데 어느 것도 쓰지 않았다 — 보수는 없다. 저쪽에 남는 시험 — 유니티를 쓰는 `DepthAnchorCurveTests` · `EaseFunctionsGoldenTests`, 런타임의 형식을 쓰는 `RollbackHistoryTests` · `RigDrawOrderTests`. 구문은 저쪽에서 확인했다 — **전체 빌드 · 시험은 소유자 확인**.
 
 **2026-11-29 반입(`b56ae409` → `da4e591d`)**: 런타임이 명세 표 · 줄 읽기를 걷었다(소유자 — 런타임은 커맨드를 표 한 줄과 함수 하나로 더하고, 툴을 위한 표는 툴이 갖는다). `Spec/` · `Read/` · `Tuning/CommandSpecsFileDto.cs`와 그 시험 셋(`StageCommandSpecTableTests` · `YarnLineReaderTests` · `LineTimetableTests`)을 `src/St.Spec` · `tests/St.Spec.Tests`로 옮겼다 — 이제 사본이 아니라 이 저장소의 것이다. 코어에서 바뀐 파일 7(`Reduce/YarnCommandTextExtractor.cs` — 바로 실행하는 명령을 명세 표가 아니라 제 목록 `ImmediateCommands`로 가린다, `StripComment` · `StripTags`가 public(줄 읽기가 다른 어셈블리에서 부른다) · `LineBeatSchedule.cs`와 `StageReducer*.cs` 다섯은 주석만)과 시험 사본 `StageReducerTests`(주석). 저쪽에만 남던 `StageCommandSpecTableParserTests`도 걷혔다 — 명세 표와 런타임 커맨드 표를 맞대는 시험은 이제 없다. 코어 사본과 `St.Spec`의 컴파일은 .NET 8에서 확인했다(경고 0). 전체 빌드 · 시험은 소유자 확인.
 

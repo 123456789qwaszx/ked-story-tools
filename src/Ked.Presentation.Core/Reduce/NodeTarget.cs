@@ -30,7 +30,7 @@ namespace Ked.Presentation.Core
     /// "재생 결과 = 정착 예약 = 정지 프레임"이 한 곳에서 갈라진다:
     ///
     ///   1. 장부 게시  : PlacementTargetLedger.Publish(target)
-    ///   2. 트윈 종점  : 호스트가 target.Value를 DOTween 종점으로 (트윈은 시간의 세계라 호스트 몫)
+    ///   2. 트윈 종점  : 호스트가 target.Value를 트윈 종점으로 (트윈은 시간의 세계라 호스트 몫)
     ///   3. 상태 폴드  : target.ApplyTo(tree) — 정지 프레임 계산
     /// </summary>
     public readonly struct NodeTarget

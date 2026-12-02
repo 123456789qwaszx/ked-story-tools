@@ -48,27 +48,25 @@ namespace Ked.Presentation.Core
         public override string ToString() => $"{Command} — {Reason}";
     }
 
-    // 슬롯 리그의 구조 부착 상태 — 어느 무대의 어느 깊이 층에 섰나. 스폰 때 한 번 정해진다 —
-    // 리그는 무대 · 층을 옮기지 않는다(char_to는 2026-11-06에 걷었다. 다른 자리에 서려면 fade_out 뒤 새 slot).
+    // 슬롯 리그의 구조 부착 상태 — 어느 무대에 섰나. 스폰 때 한 번 정해진다 —
+    // 리그는 무대를 옮기지 않는다(char_to는 2026-11-06에 걷었다. 다른 무대에 서려면 fade_out 뒤 새 slot).
     // 무대 키는 게임 데이터라 문자열로 담는다(어떤 무대가 있는지는 호스트가 정한다).
-    // 층은 깊이 값 d다. 라벨 → d는 StageLayerLabels의 눈금이고, 모르는 라벨은 mid로 간다 —
-    // 런타임 StageKeyParser와 같다(그쪽은 경고한다). 원문 라벨은 진단용으로 남긴다.
+    // 층은 없다(2026-12-02 — docs/PLAN_slot-depth.md): 깊이는 슬롯마다의 숫자이고(StageState.GetSlotDepth) 여기 담지 않는다.
+    // 세울 때 적은 자리 라벨은 처음 깊이를 정할 뿐이다(StageReducer.SpawnSlot) — 원문은 진단용으로 남긴다.
     public readonly struct SlotAttachment
     {
         public readonly string StageKey;
-        public readonly string LayerKey;
-        public readonly float LayerDepth;
+        public readonly string DepthLabel;
 
-        public SlotAttachment(string stageKey, string layerKey)
+        public SlotAttachment(string stageKey, string depthLabel)
         {
             string stage = (stageKey ?? "").Trim().ToLowerInvariant();
 
             StageKey = stage.Length == 0 ? StageRoles.MainStageKey : stage;
-            LayerKey = layerKey;
-            LayerDepth = StageLayerLabels.TryGetDepth(layerKey, out float depth) ? depth : StageLayerLabels.Mid;
+            DepthLabel = depthLabel;
         }
 
-        public override string ToString() => $"{StageKey}/{LayerKey}";
+        public override string ToString() => $"{StageKey}/{DepthLabel}";
     }
 
     /// <summary>
@@ -85,6 +83,11 @@ namespace Ked.Presentation.Core
 
         private readonly Dictionary<string, float> _alphas;
         private readonly Dictionary<string, SlotAttachment> _attachments;
+
+        // 깊이 축: 슬롯마다 깊이 숫자 하나(level 눈금 — DepthLevelLabels). 샷처럼 의도다 —
+        // 크기 · 카메라 반응 · 그리는 차례는 이 숫자에서 풀린다(docs/PLAN_slot-depth.md D1).
+        private readonly Dictionary<string, float> _depthBySlot;
+
         private readonly List<UnhandledCommand> _unhandled;
 
         /// <summary>스폰된 슬롯의 존재 기록. 리그 노드 키의 prefix가 된다.</summary>
@@ -130,6 +133,7 @@ namespace Ked.Presentation.Core
 
             _alphas = new Dictionary<string, float>(StringComparer.Ordinal);
             _attachments = new Dictionary<string, SlotAttachment>(StringComparer.Ordinal);
+            _depthBySlot = new Dictionary<string, float>(StringComparer.Ordinal);
             _unhandled = new List<UnhandledCommand>();
             _slots = new HashSet<string>(StringComparer.Ordinal);
             _slotByCharacter = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -148,6 +152,7 @@ namespace Ked.Presentation.Core
 
             _alphas = new Dictionary<string, float>(source._alphas, StringComparer.Ordinal);
             _attachments = new Dictionary<string, SlotAttachment>(source._attachments, StringComparer.Ordinal);
+            _depthBySlot = new Dictionary<string, float>(source._depthBySlot, StringComparer.Ordinal);
             _unhandled = new List<UnhandledCommand>(source._unhandled);
             _slots = new HashSet<string>(source._slots, StringComparer.Ordinal);
             _slotByCharacter = new Dictionary<string, string>(source._slotByCharacter, StringComparer.Ordinal);
@@ -410,6 +415,23 @@ namespace Ked.Presentation.Core
             _attachments[slotKey] = attachment;
         }
 
+        /// <summary>
+        /// 슬롯의 깊이(level 눈금). 스폰이 기본값을 남기고(인물 mid · 배경 far) depth 커맨드가 바꾼다.
+        /// 스폰을 거치지 않은 슬롯이면 폴드 배선의 잘못이다.
+        /// </summary>
+        public float GetSlotDepth(string slotKey)
+            => _depthBySlot.TryGetValue(slotKey, out float level)
+                ? level
+                : throw new InvalidOperationException($"슬롯 '{slotKey}'의 깊이가 없다 — 스폰(SpawnSlot)을 거치지 않은 슬롯이다.");
+
+        public void SetSlotDepth(string slotKey, float level)
+        {
+            if (string.IsNullOrEmpty(slotKey))
+                throw new ArgumentException("슬롯 키가 비어 있다.", nameof(slotKey));
+
+            _depthBySlot[slotKey] = level;
+        }
+
         /// <summary>리그가 하나라도 선 무대 키. 순서는 사전순(결정적).</summary>
         public List<string> AttachedStages()
         {
@@ -421,19 +443,6 @@ namespace Ked.Presentation.Core
             return new List<string>(stages);
         }
 
-        /// <summary>이 무대에서 리그가 선 깊이 층의 d. 오름차순(먼 층부터) — 무대 리그의 형제 순서와 같다.</summary>
-        public List<float> AttachedLayerDepths(string stageKey)
-        {
-            SortedSet<float> depths = new();
-
-            foreach (SlotAttachment attachment in _attachments.Values)
-            {
-                if (string.Equals(attachment.StageKey, stageKey, StringComparison.Ordinal))
-                    depths.Add(attachment.LayerDepth);
-            }
-
-            return new List<float>(depths);
-        }
 
         // ── 타깃 라우팅 ────────────────────────────────────────────
 

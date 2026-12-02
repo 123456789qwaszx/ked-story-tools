@@ -13,7 +13,7 @@ namespace Ked.Presentation.Tests
     {
         private const float Eps = 1e-4f;
 
-        private static readonly LayerProfileCurve Curve = LayerProfileCurve.Default;
+        private static readonly LayerProfileCurve Curve = FiveLayerSamples.Curve;
 
         private static void AssertVec2(Vec2 actual, Vec2 expected, string what)
         {
@@ -27,7 +27,7 @@ namespace Ked.Presentation.Tests
         public void Default_의도는_무대_전체가_항등이다()
         {
             // 중립의 정의: 식에 Default를 넣은 값. 카메라 배율 1 · 팬 0 · 층 오프셋 0 · 층 배율 1.
-            ShotLayout layout = ShotLayoutMath.Solve(ShotIntentState.Default, StageLayerLabels.Depths, Curve);
+            ShotLayout layout = ShotLayoutMath.Solve(ShotIntentState.Default, FiveLayerSamples.Depths, Curve);
 
             Assert.That(layout.Camera.ZoomScale, Is.EqualTo(1f).Within(Eps));
             AssertVec2(layout.Camera.Pan, Vec2.Zero, "pan");
@@ -35,8 +35,8 @@ namespace Ked.Presentation.Tests
 
             for (int i = 0; i < layout.Layers.Length; i++)
             {
-                AssertVec2(layout.Layers[i].OffsetInRigSpace, Vec2.Zero, $"{StageLayerLabels.Names[i]} 오프셋");
-                AssertVec2(layout.Layers[i].Scale, Vec2.One, $"{StageLayerLabels.Names[i]} 배율");
+                AssertVec2(layout.Layers[i].OffsetInRigSpace, Vec2.Zero, $"{FiveLayerSamples.Names[i]} 오프셋");
+                AssertVec2(layout.Layers[i].Scale, Vec2.One, $"{FiveLayerSamples.Names[i]} 배율");
             }
         }
 
@@ -64,7 +64,7 @@ namespace Ked.Presentation.Tests
         {
             ShotIntentState intent = new(6f, new Vec2(250f, 0f), new Vec2(100f, 40f));
 
-            LayerResponse mid = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Mid, Curve);
+            LayerResponse mid = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Mid, Curve);
 
             AssertVec2(mid.OffsetInRigSpace, Vec2.Zero, "Mid 오프셋");
             AssertVec2(mid.Scale, Vec2.One, "Mid 배율");
@@ -76,8 +76,8 @@ namespace Ked.Presentation.Tests
             // 초점이 0이면 산개 항은 0이라 팬 항만 남는다. Close +0.2 · Far −0.04 (종전 프로필).
             ShotIntentState intent = new(0f, new Vec2(250f, 0f), Vec2.Zero);
 
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
-            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Far, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
+            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Far, Curve);
 
             AssertVec2(close.OffsetInRigSpace, new Vec2(50f, 0f), "Close = 250 × 0.2");
             AssertVec2(far.OffsetInRigSpace, new Vec2(-10f, 0f), "Far = 250 × −0.04");
@@ -88,8 +88,8 @@ namespace Ked.Presentation.Tests
         {
             ShotIntentState intent = new(6f, Vec2.Zero, Vec2.Zero);   // cameraScale 1.3
 
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
-            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Far, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
+            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Far, Curve);
 
             float expectedClose = (float)Math.Pow(1.3, 0.16);
             float expectedFar = (float)Math.Pow(1.3, -0.15);
@@ -104,8 +104,8 @@ namespace Ked.Presentation.Tests
             // 층 기준위치가 0이므로 부호 = sign(0 − focus). 초점이 오른쪽(+100)이면 전부 왼쪽(−)으로.
             ShotIntentState intent = new(6f, Vec2.Zero, new Vec2(100f, 0f));   // zoomAmount 0.3
 
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
-            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Far, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
+            LayerResponse far = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Far, Curve);
 
             AssertVec2(close.OffsetInRigSpace, new Vec2(-1f * 16f * 0.3f, 0f), "Close = −1 × 16 × 0.3");
             AssertVec2(far.OffsetInRigSpace, new Vec2(-1f * -8f * 0.3f, 0f), "Far = −1 × −8 × 0.3");
@@ -117,7 +117,7 @@ namespace Ked.Presentation.Tests
             // 종전 Mathf.Approximately(fromFocus, 0) → 0. Y 산개 계수가 0이라 Y는 어차피 0이지만 X로 본다.
             ShotIntentState intent = new(6f, Vec2.Zero, new Vec2(0f, 100f));
 
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
 
             AssertVec2(close.OffsetInRigSpace, Vec2.Zero, "X 초점 0 → X 산개 0, Y 계수 0 → Y 산개 0");
         }
@@ -128,7 +128,7 @@ namespace Ked.Presentation.Tests
             // 줌 6 · 팬 250 · 초점 +100 — Close: 산개 −4.8 + 팬 50 = 45.2.
             ShotIntentState intent = new(6f, new Vec2(250f, 0f), new Vec2(100f, 0f));
 
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
 
             AssertVec2(close.OffsetInRigSpace, new Vec2(45.2f, 0f), "Close");
         }
@@ -140,7 +140,7 @@ namespace Ked.Presentation.Tests
         {
             // 줌 6(1.3) · 팬 (250, −30) · 초점 +100 — Close: 오프셋 (45.2, 0), 배율 1.3^0.16.
             ShotIntentState intent = new(6f, new Vec2(250f, -30f), new Vec2(100f, 0f));
-            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Close, Curve);
+            LayerResponse close = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Close, Curve);
             CameraPose camera = ShotLayoutMath.SolveCamera(in intent);
 
             Vec2 p = new(100f, 200f);
@@ -151,7 +151,7 @@ namespace Ked.Presentation.Tests
 
             // 중립에서는 항등이다.
             CameraPose camera0 = ShotLayoutMath.SolveCamera(ShotIntentState.Default);
-            LayerResponse mid0 = ShotLayoutMath.SolveLayer(ShotIntentState.Default, StageLayerLabels.Mid, Curve);
+            LayerResponse mid0 = ShotLayoutMath.SolveLayer(ShotIntentState.Default, FiveLayerSamples.Mid, Curve);
             AssertVec2(ShotLayoutMath.ProjectToRigSpace(p, in camera0, in mid0), p, "중립");
         }
 
@@ -169,7 +169,7 @@ namespace Ked.Presentation.Tests
             Vec2 desired = new(300f, -150f);
 
             foreach (LayerProfileCurve curve in new[] { Curve, both })
-            foreach (float depth in new[] { StageLayerLabels.Far, StageLayerLabels.Mid, StageLayerLabels.Close, 0.25f })
+            foreach (float depth in new[] { FiveLayerSamples.Far, FiveLayerSamples.Mid, FiveLayerSamples.Close, 0.25f })
             foreach (float zoom in new[] { 0f, 2.5f, -4f })
             {
                 ShotIntentState basis = new(zoom, Vec2.Zero, focus);
@@ -191,8 +191,8 @@ namespace Ked.Presentation.Tests
         [Test]
         public void 눈금_위에서는_종전_다섯_층_값_그대로다()
         {
-            LayerProfile far = Curve.Evaluate(StageLayerLabels.Far);
-            LayerProfile close = Curve.Evaluate(StageLayerLabels.Close);
+            LayerProfile far = Curve.Evaluate(FiveLayerSamples.Far);
+            LayerProfile close = Curve.Evaluate(FiveLayerSamples.Close);
 
             AssertVec2(far.FocusSpreadPerZoom, new Vec2(-8f, 0f), "Far spread");
             AssertVec2(far.PanResponse, new Vec2(-0.04f, 0f), "Far pan");
@@ -265,23 +265,6 @@ namespace Ked.Presentation.Tests
                 AssertVec2(b.PanResponse, a.PanResponse, $"d={d} pan");
                 Assert.That(b.ZoomScaleResponse, Is.EqualTo(a.ZoomScaleResponse).Within(Eps), $"d={d} zsr");
             }
-        }
-
-        // ── 라벨 ─────────────────────────────────────────────────────
-
-        [Test]
-        public void 라벨은_정본_다섯뿐이고_눈금은_멀리서_가까이로_오른다()
-        {
-            Assert.That(StageLayerLabels.TryGetDepth("far", out float far) && far == StageLayerLabels.Far);
-            Assert.That(StageLayerLabels.TryGetDepth("close", out float close) && close == StageLayerLabels.Close);
-            Assert.That(StageLayerLabels.TryGetDepth("near", out _), Is.False, "별칭은 두지 않는다");
-            Assert.That(StageLayerLabels.TryGetDepth("4", out _), Is.False, "숫자 색인도 두지 않는다");
-
-            for (int i = 1; i < StageLayerLabels.Depths.Length; i++)
-                Assert.That(StageLayerLabels.Depths[i], Is.GreaterThan(StageLayerLabels.Depths[i - 1]));
-
-            Assert.That(StageLayerLabels.NameOf(StageLayerLabels.Mid), Is.EqualTo("mid"));
-            Assert.That(StageLayerLabels.NameOf(0.25f), Is.EqualTo("0.25"));
         }
     }
 }

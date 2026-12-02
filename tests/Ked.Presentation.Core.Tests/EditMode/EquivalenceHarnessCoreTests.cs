@@ -770,7 +770,7 @@ namespace Ked.Presentation.Tests
 
             foreach (float d in depths)
             {
-                LayerResponse r = ShotLayoutMath.SolveLayer(in intent, d, LayerProfileCurve.Default);
+                LayerResponse r = ShotLayoutMath.SolveLayer(in intent, d, FiveLayerSamples.Curve);
                 view.Layers.Add(new StageViewSnapshot.LayerEntry(
                     stageKey, d, ShotLayoutMath.ProjectToRigSpace(Vec2.Zero, in camera, in r), r.Scale * camera.Scale, camera.Roll));
             }
@@ -782,10 +782,10 @@ namespace Ked.Presentation.Tests
         public void 무대_뷰는_접힌_샷_의도를_코어_식으로_푼_값과_비교한다()
         {
             ShotIntentState intent = new(6f, new Vec2(250f, -30f), new Vec2(100f, 0f));
-            StageViewSnapshot view = ViewSolvedFrom(in intent, "stage00", StageLayerLabels.Depths);
+            StageViewSnapshot view = ViewSolvedFrom(in intent, "stage00", FiveLayerSamples.Depths);
 
             StageStateComparer.Result result = new();
-            StageStateComparer.CompareStageView(in intent, view, LayerProfileCurve.Default, result);
+            StageStateComparer.CompareStageView(in intent, view, FiveLayerSamples.Curve, result);
 
             Assert.That(result.IsEquivalent, Is.True, string.Join("\n", result.Mismatches));
             Assert.That(result.ComparedLayers, Is.EqualTo(5));
@@ -799,8 +799,8 @@ namespace Ked.Presentation.Tests
 
             StageStateComparer.Result result = new();
             StageStateComparer.CompareStageView(
-                in folded, ViewSolvedFrom(in live, "stage00", new[] { StageLayerLabels.Far, StageLayerLabels.Close }),
-                LayerProfileCurve.Default, result);
+                in folded, ViewSolvedFrom(in live, "stage00", new[] { FiveLayerSamples.Far, FiveLayerSamples.Close }),
+                FiveLayerSamples.Curve, result);
 
             Assert.That(result.IsEquivalent, Is.False);
             Assert.That(result.Mismatches.Any(m => m.StartsWith("stage:stage00.cameraPan")), Is.True);
@@ -815,7 +815,7 @@ namespace Ked.Presentation.Tests
 
             StageStateComparer.Result same = new();
             StageStateComparer.CompareStageView(
-                in folded, ViewSolvedFrom(in folded, "stage00", StageLayerLabels.Depths), LayerProfileCurve.Default, same);
+                in folded, ViewSolvedFrom(in folded, "stage00", FiveLayerSamples.Depths), FiveLayerSamples.Curve, same);
 
             Assert.That(same.IsEquivalent, Is.True, string.Join("\n", same.Mismatches));
 
@@ -825,7 +825,7 @@ namespace Ked.Presentation.Tests
 
             StageStateComparer.Result tilted = new();
             StageStateComparer.CompareStageView(
-                in folded, ViewSolvedFrom(in level, "stage00", new[] { StageLayerLabels.Mid }), LayerProfileCurve.Default, tilted);
+                in folded, ViewSolvedFrom(in level, "stage00", new[] { FiveLayerSamples.Mid }), FiveLayerSamples.Curve, tilted);
 
             Assert.That(tilted.Mismatches.Any(m => m.StartsWith("stage:stage00.cameraRoll")), Is.True, string.Join("\n", tilted.Mismatches));
             Assert.That(tilted.Mismatches.Any(m => m.StartsWith("stage:stage00/layer:0.rotation")), Is.True, string.Join("\n", tilted.Mismatches));
@@ -842,7 +842,7 @@ namespace Ked.Presentation.Tests
                 "stage00", new CameraPose(Vec2.Zero, 1f, 350f, 1f, Vec2.Zero), Vec2.Zero, 0f));
 
             StageStateComparer.Result result = new();
-            StageStateComparer.CompareStageView(in folded, view, LayerProfileCurve.Default, result);
+            StageStateComparer.CompareStageView(in folded, view, FiveLayerSamples.Curve, result);
 
             Assert.That(result.IsEquivalent, Is.True, string.Join("\n", result.Mismatches));
         }
@@ -858,7 +858,7 @@ namespace Ked.Presentation.Tests
                 "stage00", ShotLayoutMath.SolveCamera(in folded), new Vec2(6f, 0f), 0f));
 
             StageStateComparer.Result result = new();
-            StageStateComparer.CompareStageView(in folded, view, LayerProfileCurve.Default, result);
+            StageStateComparer.CompareStageView(in folded, view, FiveLayerSamples.Curve, result);
 
             Assert.That(result.Mismatches.Count, Is.EqualTo(1), string.Join("\n", result.Mismatches));
             Assert.That(result.Mismatches[0], Does.StartWith("stage:stage00.cameraShake"));
@@ -872,15 +872,15 @@ namespace Ked.Presentation.Tests
 
             StageStateComparer.Result fixedOverlay = new();
             StageStateComparer.CompareStageView(
-                in folded, ViewSolvedFrom(ShotIntentState.Default, "stage01", StageLayerLabels.Depths),
-                LayerProfileCurve.Default, fixedOverlay);
+                in folded, ViewSolvedFrom(ShotIntentState.Default, "stage01", FiveLayerSamples.Depths),
+                FiveLayerSamples.Curve, fixedOverlay);
 
             Assert.That(fixedOverlay.IsEquivalent, Is.True, string.Join("\n", fixedOverlay.Mismatches));
 
             StageStateComparer.Result followingOverlay = new();
             StageStateComparer.CompareStageView(
-                in folded, ViewSolvedFrom(in folded, "stage01", StageLayerLabels.Depths),
-                LayerProfileCurve.Default, followingOverlay);
+                in folded, ViewSolvedFrom(in folded, "stage01", FiveLayerSamples.Depths),
+                FiveLayerSamples.Curve, followingOverlay);
 
             Assert.That(followingOverlay.IsEquivalent, Is.False);
             Assert.That(followingOverlay.Mismatches.Any(m => m.StartsWith("stage:stage01.cameraZoom")), Is.True);

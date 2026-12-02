@@ -139,6 +139,44 @@ namespace Ked.Presentation.Core
             return true;
         }
 
+        /// <summary>
+        /// depth (slot, 레벨 · 라벨) — 슬롯의 깊이 숫자를 바꾼다(docs/PLAN_slot-depth.md D1 · D4).
+        /// 깊이에서 풀리는 크기 · Y는 size와 같은 커브 한 장을 지난다. x배율 · keep_y는 받지 않는다(D5).
+        ///
+        /// 지금은 어느 슬롯이든 크기 · Y를 놓는다 — 배경 · 판 · 그림에서 그것을 끄는 것(D1의 "인물만")은
+        /// 깊이 시스템이 서는 2단계의 일이다.
+        /// </summary>
+        private static bool ApplyDepth(
+            StageState state, in StageCommand cmd, StageReducerTuning tuning, out string reason)
+        {
+            if (!TryGetSpawnedSlot(state, cmd, out string slotKey, out reason))
+                return false;
+
+            string depthToken = cmd.Arg(1);
+
+            if (!DepthLevelLabels.TryParseLevel(depthToken, out float level))
+            {
+                reason = $"depth 토큰 '{depthToken}'을 모른다 (숫자 레벨도, 라벨도 아니다)";
+                return false;
+            }
+
+            if (!NodeTargets.TrySetDepth(
+                    slotKey, depthToken, keepY: false, tuning.DepthLevel,
+                    out bool movesY, out NodeTarget depthOffsetTarget, out NodeTarget depthScaleTarget,
+                    out reason))
+            {
+                return false;
+            }
+
+            state.SetSlotDepth(slotKey, level);
+
+            if (movesY)
+                state.Apply(depthOffsetTarget);
+
+            state.Apply(depthScaleTarget);
+            return true;
+        }
+
         // ── 공용 ──────────────────────────────────────────────
 
         // x · y(단위 토큰). 생략하면 0u.

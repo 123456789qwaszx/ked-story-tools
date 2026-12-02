@@ -16,7 +16,7 @@ namespace Ked.Presentation.Tests
     {
         private const float Eps = 1e-3f;
 
-        private static readonly LayerProfileCurve Curve = LayerProfileCurve.Default;
+        private static readonly LayerProfileCurve Curve = FiveLayerSamples.Curve;
 
         private static readonly float[] Depths = { -1f, -0.75f, -0.5f, 0f, 0.25f, 0.5f, 1f };
 
@@ -186,7 +186,7 @@ namespace Ked.Presentation.Tests
             for (int i = 0; i < 200; i++)
             {
                 ShotIntentState intent = RandomIntent(random);
-                LayerResponse mid = ShotLayoutMath.SolveLayer(in intent, StageLayerLabels.Mid, Curve);
+                LayerResponse mid = ShotLayoutMath.SolveLayer(in intent, FiveLayerSamples.Mid, Curve);
 
                 AssertVec2(mid.LocalPosition, Vec2.Zero, $"{intent} 위치");
                 AssertVec2(mid.Scale, Vec2.One, $"{intent} 배율", 1e-6f);
@@ -202,8 +202,8 @@ namespace Ked.Presentation.Tests
 
             foreach (float n in new[] { -4f, 2f, 6f })
             {
-                Vec2 zoomed = Seen(new ShotIntentState(n, Vec2.Zero, Vec2.Zero), p, StageLayerLabels.Mid);
-                Vec2 dollied = Seen(new ShotIntentState(0f, Vec2.Zero, Vec2.Zero, Vec2.Zero, n, 0f), p, StageLayerLabels.Mid);
+                Vec2 zoomed = Seen(new ShotIntentState(n, Vec2.Zero, Vec2.Zero), p, FiveLayerSamples.Mid);
+                Vec2 dollied = Seen(new ShotIntentState(0f, Vec2.Zero, Vec2.Zero, Vec2.Zero, n, 0f), p, FiveLayerSamples.Mid);
 
                 AssertVec2(dollied, zoomed, $"n={n}");
             }
@@ -217,7 +217,7 @@ namespace Ked.Presentation.Tests
 
             float previous = 0f;
 
-            foreach (float d in StageLayerLabels.Depths)
+            foreach (float d in FiveLayerSamples.Depths)
             {
                 float total = camera.Scale * ShotLayoutMath.SolveLayer(in intent, d, Curve).Scale.X;
                 float expected = (float)Math.Pow(1.2, 1.0 + Curve.Evaluate(d).DollyScaleResponse);
@@ -240,9 +240,9 @@ namespace Ked.Presentation.Tests
             ShotIntentState intent = new(zoom, Vec2.Zero, Vec2.Zero, Vec2.Zero, dolly, 0f);
             Vec2 p = new(400f, 100f);
 
-            AssertVec2(Seen(in intent, p, StageLayerLabels.Mid), p, "mid는 제자리");
+            AssertVec2(Seen(in intent, p, FiveLayerSamples.Mid), p, "mid는 제자리");
 
-            Vec2 far = Seen(in intent, p, StageLayerLabels.Far);
+            Vec2 far = Seen(in intent, p, FiveLayerSamples.Far);
             Assert.That(far.X, Is.LessThan(p.X - 1f), "먼 층은 다가간 만큼 덜 커져서 줌 아웃에 진다 — 작아진다");
         }
 
@@ -261,7 +261,7 @@ namespace Ked.Presentation.Tests
             {
                 ShotIntentState intent = new(zoom, Vec2.Zero, Vec2.Zero, track, dolly, roll);
 
-                AssertVec2(Seen(in intent, track, StageLayerLabels.Mid), Vec2.Zero, $"zoom={zoom} dolly={dolly} roll={roll}");
+                AssertVec2(Seen(in intent, track, FiveLayerSamples.Mid), Vec2.Zero, $"zoom={zoom} dolly={dolly} roll={roll}");
             }
         }
 
@@ -271,7 +271,7 @@ namespace Ked.Presentation.Tests
             Vec2 track = new(200f, 50f);
             ShotIntentState intent = new(0f, Vec2.Zero, Vec2.Zero, track, 0f, 0f);
 
-            foreach (float d in StageLayerLabels.Depths)
+            foreach (float d in FiveLayerSamples.Depths)
             {
                 Vec2 response = Curve.Evaluate(d).TrackResponse;
                 Vec2 expected = new(-track.X * (1f + response.X), -track.Y * (1f + response.Y));
@@ -279,9 +279,9 @@ namespace Ked.Presentation.Tests
                 AssertVec2(Seen(in intent, Vec2.Zero, d), expected, $"d={d} — −track × (1 + trackResponse)");
             }
 
-            float far = Math.Abs(Seen(in intent, Vec2.Zero, StageLayerLabels.Far).X);
-            float mid = Math.Abs(Seen(in intent, Vec2.Zero, StageLayerLabels.Mid).X);
-            float close = Math.Abs(Seen(in intent, Vec2.Zero, StageLayerLabels.Close).X);
+            float far = Math.Abs(Seen(in intent, Vec2.Zero, FiveLayerSamples.Far).X);
+            float mid = Math.Abs(Seen(in intent, Vec2.Zero, FiveLayerSamples.Mid).X);
+            float close = Math.Abs(Seen(in intent, Vec2.Zero, FiveLayerSamples.Close).X);
 
             Assert.That(mid, Is.EqualTo(200f).Within(Eps), "mid는 트랙만큼");
             Assert.That(far, Is.LessThan(mid), "먼 층은 덜");
@@ -316,7 +316,7 @@ namespace Ked.Presentation.Tests
         {
             ShotIntentState intent = new(0f, Vec2.Zero, Vec2.Zero, Vec2.Zero, 0f, 90f);
 
-            AssertVec2(Seen(in intent, new Vec2(100f, 0f), StageLayerLabels.Mid), new Vec2(0f, 100f), "오른쪽 점이 위로 간다");
+            AssertVec2(Seen(in intent, new Vec2(100f, 0f), FiveLayerSamples.Mid), new Vec2(0f, 100f), "오른쪽 점이 위로 간다");
         }
 
         // ── 팬 역산 ──────────────────────────────────────────────────
@@ -416,7 +416,7 @@ namespace Ked.Presentation.Tests
         [Test]
         public void 기본_곡선의_mid는_트랙_달리에도_항등이다()
         {
-            LayerProfile mid = Curve.Evaluate(StageLayerLabels.Mid);
+            LayerProfile mid = Curve.Evaluate(FiveLayerSamples.Mid);
 
             AssertVec2(mid.TrackResponse, Vec2.Zero, "trackResponse");
             Assert.That(mid.DollyScaleResponse, Is.EqualTo(0f));

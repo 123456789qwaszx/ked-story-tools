@@ -45,29 +45,23 @@ namespace Ked.Presentation.Tests
             },
         };
 
-        /// <summary>presets/depth.json의 level 커브 실값 — 깊이의 유일한 진실.</summary>
+        /// <summary>
+        /// presets/depth.json의 앵커 — 깊이의 유일한 진실. 시험이 쓰는 깊이(0 · 5 · 10 · 12 · 14 · 16 · 20)마다 앵커를 둔다:
+        /// 값은 Y = 120 − 56 × 깊이, 배율은 0 ~ 10에서 0.86 + 0.052 × 깊이 · 10 ~ 20에서 1.38 + 0.082 × (깊이 − 10).
+        /// </summary>
         private static DepthLevelTuningDto DepthLevel() => new()
         {
-            yCurve = Curve((0f, 120f, 0f, -56f), (20f, -1000f, -56f, 0f)),
-            scaleCurve = Curve(
-                (0f, 0.86f, 0f, 0.052f),
-                (10f, 1.38f, 0.052f, 0.082f),
-                (20f, 2.2f, 0.082f, 0f)),
+            anchors = new List<DepthAnchorDto>
+            {
+                new() { depth = 0f, scale = 0.86f, y = 120f },
+                new() { depth = 5f, scale = 1.12f, y = -160f },
+                new() { depth = 10f, scale = 1.38f, y = -440f },
+                new() { depth = 12f, scale = 1.544f, y = -552f },
+                new() { depth = 14f, scale = 1.708f, y = -664f },
+                new() { depth = 16f, scale = 1.872f, y = -776f },
+                new() { depth = 20f, scale = 2.2f, y = -1000f },
+            },
         };
-
-        private static AnimationCurveDto Curve(
-            params (float time, float value, float inSlope, float outSlope)[] keys)
-        {
-            AnimationCurveDto dto = new();
-
-            foreach ((float time, float value, float inSlope, float outSlope) k in keys)
-                dto.m_Curve.Add(new KeyframeDto
-                {
-                    time = k.time, value = k.value, inSlope = k.inSlope, outSlope = k.outSlope,
-                });
-
-            return dto;
-        }
 
         // ── 합성 리그 (실제 부모 사슬) ───────────────────────────────
 
@@ -172,8 +166,8 @@ namespace Ked.Presentation.Tests
                 zoom,
                 FocusOf(state, slotKey, focusName, tuning),
                 desired,
-                state.GetAttachment(slotKey).LayerDepth,
-                tuning.ResolveLayerProfileCurve());
+                state.GetSlotDepth(slotKey),
+                LayerProfileCurve.DefaultByLevel);
 
             return focused;
         }
@@ -855,21 +849,21 @@ namespace Ked.Presentation.Tests
         [TestCase("back")]
         [TestCase("front")]
         [TestCase("close")]
-        public void 줌과_팬은_슬롯이_선_층의_반응까지_넣어_명중한다(string layer)
+        public void 줌과_팬은_슬롯의_깊이의_반응까지_넣어_명중한다(string layer)
         {
-            // 층 반응이 항등이 아닌 층. 정방향 식(SolveLayer → ProjectToRigSpace)으로 보이는 자리를 검산한다.
+            // 처음 깊이가 mid가 아닌 슬롯(far는 반응이 항등이 아니다). 정방향 식(SolveLayer → ProjectToRigSpace)으로 보이는 자리를 검산한다.
             StageReducerTuning tuning = NewTuning();
 
             StageState placed = Place(Fold(tuning, Cmd("slot", "c1", "stage00", layer)), "c1", "bust", "left", tuning);
             StageState state = FocusTo(placed, "c1", "bust", "center", 2.5f, tuning);
 
-            float depth = state.GetAttachment("c1").LayerDepth;
+            float depth = state.GetSlotDepth("c1");
             Vec2 focus = FocusOf(state, "c1", "bust", tuning);
             Assert.That(state.Shot.FocusPointInRigSpace.X, Is.EqualTo(focus.X).Within(Eps), "논리 focus = 무대 위 자리");
             Assert.That(state.Shot.FocusPointInRigSpace.Y, Is.EqualTo(focus.Y).Within(Eps), "논리 focus = 무대 위 자리");
 
             CameraPose camera = ShotLayoutMath.SolveCamera(state.Shot);
-            LayerResponse response = ShotLayoutMath.SolveLayer(state.Shot, depth, LayerProfileCurve.Default);
+            LayerResponse response = ShotLayoutMath.SolveLayer(state.Shot, depth, LayerProfileCurve.DefaultByLevel);
             Vec2 seen = ShotLayoutMath.ProjectToRigSpace(focus, in camera, in response);
 
             Assert.That(seen.X, Is.EqualTo(0f).Within(Eps), $"{layer} center에 명중 — seen={seen}");

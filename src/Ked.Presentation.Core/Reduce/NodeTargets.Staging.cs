@@ -12,7 +12,7 @@ namespace Ked.Presentation.Core
     // - 출력은 NodeTarget — 호스트는 게시·트윈 종점으로 쓰고, 리듀서는 트리에 접는다.
     // - 무대 상태를 읽고 실패 사유를 낼 수 있는 것은 Try로 시작한다(TrySetDepth 등).
     //
-    // 경계(호스트에 남는 것): CommandBase(코루틴 호스트)·ResolveRefs·DOKill·
+    // 경계(호스트에 남는 것): CommandBase(코루틴 호스트)·ResolveRefs·앞 트윈 확정·
     // 트윈 실행·Commit의 트랜스폼 쓰기·HasClaimedTarget 수명 관리.
     // 전문: Documentation~/target-boundary.md
     // ─────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ namespace Ked.Presentation.Core
     /// <summary>
     /// popup · popup_close — 덮는 무대의 그림 팝업 끝 상태(docs/PLAN_popup.md §7).
     ///
-    /// 런타임(파서가 그 무대의 close 층에 그림 리그로 푼다 — YarnCommandBridge.Popup)과 같은 규칙으로 접는다:
+    /// 런타임(파서가 그 무대의 close 층에 그림 리그로 푼다 — StageCommandBridge.Popup)과 같은 규칙으로 접는다:
     ///   · 본 무대(stage00)에는 쓰지 않는다 — 런타임은 경고하고 건너뛰고, 여기서는 Unhandled로 소리를 낸다.
     ///   · 열지 않은 무대를 닫으면 런타임은 경고하고 건너뛴다(그림 리그가 없다) — 여기서도 Unhandled.
     ///   · 열린 팝업에 다시 popup을 쓰면 그림 · 자리 · 배율만 바뀐다(열림 그대로).

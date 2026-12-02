@@ -19,7 +19,7 @@
    ┌────────────────┼────────────────┐
    ↓                ↓                ↓
 ① 장부 게시      ② 트윈 종점      ③ 상태 폴드
-Ledger.Publish   DOTween 종점     target.ApplyTo(tree)
+Ledger.Publish   트윈 종점        target.ApplyTo(tree)
 (정착 예약)      (재생)           (정지 프레임)
 ```
 
@@ -35,7 +35,7 @@ Ledger.Publish   DOTween 종점     target.ApplyTo(tree)
 | 출력 타입 (`NodeTarget`) | **코어** | 게시·트윈 종점·폴드가 같은 값을 봐야 한다 |
 | `CommandBase` · 코루틴 · `WaitForCompletion` | 호스트 | MonoBehaviour 호스트를 문다 |
 | `ResolveRefs` (roleKey → RectTransform) | 호스트 | 유니티 참조 해석이다 |
-| `DOKill` · 트윈 생성/가속 (`OnStepLifetimeFinished`) | 호스트 | 시간의 세계다 |
+| 앞 트윈 확정(`CommandTweens.Complete`) · 트윈 생성/가속 (`OnStepLifetimeFinished`) | 호스트 | 시간의 세계다 |
 | Commit의 트랜스폼 쓰기 · Ledger `Clear` | 호스트 | 유니티에 쓰는 일이다 |
 | `HasClaimedTarget` 수명 관리 | 호스트 | 실행 수명의 일부다 |
 
@@ -68,7 +68,7 @@ public static partial class NodeTargets         // Reduce/NodeTargets.*.cs
 ```csharp
 protected override void ClaimTarget()
 {
-    _rect.DOKill(true);                                    // 호스트: 시간의 세계
+    CommandTweens.Complete(_rect);                         // 호스트: 시간의 세계
     _startPos = _rect.anchoredPosition;                    // 호스트: 현재 상태 읽기
 
     NodeTarget target = RigTargets.MoveBy(_rect, _spec, _startPos);     // ── 코어 ── (변환은 RigTargets가)
@@ -135,7 +135,7 @@ sizeDelta(Overlay) · 마스크(StageMaskMotion).
 ## 두 가지 주의 (표본 정독에서 드러난 것)
 
 **1. 이관 단위는 `ClaimTarget` 메서드가 아니라 "dest를 계산하는 자리"다.**
-`ScaleToCommandCharR.ClaimTarget`은 `DOKill`만 하고, 계산은 `CaptureTweenEndpoints` →
+`ScaleToCommandCharR.ClaimTarget`은 앞 트윈 확정(당시 `DOKill`)만 하고, 계산은 `CaptureTweenEndpoints` →
 `ResolveTargetScale`에, 게시는 `PublishSettledTarget`에 따로 있다.
 메서드 이름으로 찾으면 놓친다.
 
@@ -219,7 +219,7 @@ yarn 4묶음 기준. "이관 안 함"은 **조용히 버린 것이 아니라 판
 |---|---|---|
 | `left` · `right` · `up` · `down` · `move_reset` | `MoveByCommandSpecCharR` | placement 목표 계산이 이미 덮는다 (`move_by`는 2026-11-23에 걷었다) |
 | `rotate_by` · `rotate_reset` | `RotateToCommandSpecCharR` | `NodeTargets.RotateTo` |
-| `sibling_front` · `sibling_back` | — | **이관 안 함** (아래) |
+| `sibling_front` · `sibling_back` | — | **어휘에서 걷었다 (2026-12-02)** — 그리는 차례는 슬롯의 깊이가 정한다(docs/PLAN_slot-depth.md D12 · D15) |
 | `char_to` | — | **어휘에서 걷었다 (2026-11-06)** — 리그는 무대 · 층을 옮기지 않는다. 다른 자리는 fade_out 뒤 새 slot([stage-rig.md](../../Runtime/StageRig/Documentation~/stage-rig.md) §2.4). 무대를 이름에 박은 `char_to_s0/s1/s2`는 그 전 2026-11-03에 걷었다 |
 
 **구조 커맨드(`sibling_front` · `sibling_back`, 그리고 걷기 전의 `char_to`)를 이관하지 않는 이유: 변환부가 항등이다.**
@@ -227,7 +227,7 @@ yarn 4묶음 기준. "이관 안 함"은 **조용히 버린 것이 아니라 판
 `SetSiblingIndex`)뿐이라 **코어로 옮길 계산이 없다.**
 이 구조 축(리그가 어느 스테이지/레이어에 어떤 순서로 붙는가) 중 **부착은 데이터 모델에 들어갔다** —
 `StageState`의 `SlotAttachment`(무대 키 · 층 라벨 · 깊이 d)를 slot · bg_spawn이 스폰 때 한 번 접는다.
-층 d는 2026-11-05부터 하네스의 층 판정과 `ShotIntents.FocusTo`의 팬 역산이 읽는다. 형제 순서(`sibling_*`)는 아직 모델 밖이다.
+층 d는 2026-11-05부터 하네스의 층 판정과 `ShotIntents.FocusTo`의 팬 역산이 읽는다. 형제 순서(`sibling_*`)는 2026-12-02에 걷었다 — 그리는 차례는 슬롯의 깊이에서 나온다.
 
 ### 이관 대상이 아닌 부류 — 절차적 커맨드
 
@@ -255,7 +255,7 @@ CharacterPortrait_SwayPivot.localEulerAngles  접힘=(0,0,0) vs 캡처=(0,0,7.53
 |---|---|---|
 | 시간 커맨드 (`pause` · `1fr`~`48fr`) | 19 | **접을 것이 없다** → 무해하게 접도록 고쳤다 |
 | 절차적 연기 (`tap`·`sway*`·`jolt`·`dip`·`idle_*`) | 38 | **이관 대상 아님** — 끝값이 정의되지 않는다 |
-| 화면 효과 (`screen_vignette/noise/flash`, 그리고 층 블러 — 지금 `stage_blur`) | 36 | 무대 상태 모델 밖 (포스트 이펙트 축). 단 `stage_blur`는 이후 리그마다 거는 셰이더 블러가 되어 `char_visual_*`과 같은 머티리얼 축이다(2026-11-03 주). 2026-11-17에 더한 화면 덮개(`screen_cover` · `screen_cover_clear`)와 층의 어둡기 판(`stage_dim` · `stage_dim_reset`)도 같은 경계로 접지 않는다(docs/PLAN_screen-cover.md §6) — 접는다면 화면 효과 전체를 함께 정한다 |
+| 화면 효과 (`screen_vignette/noise/flash`) | 36 | 무대 상태 모델 밖 (포스트 이펙트 축). 층 블러(`stage_blur`) · 초점 블러(`depth_focus_on`)는 2026-12-02에 걷었다 — 블러는 리그마다 `char_visual_*`로 건다. 2026-11-17에 더한 화면 덮개(`screen_cover` · `screen_cover_clear`)와 층의 어둡기 판(`stage_dim` · `stage_dim_reset`)도 같은 경계로 접지 않는다(docs/PLAN_screen-cover.md §6) — 접는다면 화면 효과 전체를 함께 정한다 |
 | 배경 (`bg_*`) | 19 | **이관 완료 (2026-10-29)** — 배경은 캐스팅하지 않은 캐릭터 슬롯이 됐다. 아래 참조 |
 | 캐릭터 비주얼 (`char_visual_*`) | 14 | 무대 상태 모델 밖 (머티리얼 축) |
 | 오디오 (`bgm` · `stop_bgm` · `sfx`) | 14 | 무대 상태 모델 밖 |
@@ -313,7 +313,6 @@ fade·move·scale을 **같은 노드, 같은 목표 계산**으로 접는다. �
 
 ### 백로그
 
-- 구조 축 상태 모델의 형제 순서(`sibling_*`). 부착(stage/layer)은 `SlotAttachment`로 들어갔다
 - `SetPortraitSprite` (초상 축)
 - 화면 지점 비율표(`ScreenPointRatios`) — 게임별 값이므로 코어 코드가 아니라 **tuning 데이터**가 맞다. U12 덤프 추가 후보.
 - SO 저작 전용 스펙 — yarn 4묶음 밖. 필요하면 같은 규약으로. (`RotateByCommandCharR`는 대본이 낸 적이 없어 2026-11-06에 지웠다 — `rotate_by`는 `RotateToCommandCharR`의 상대 모드다.)

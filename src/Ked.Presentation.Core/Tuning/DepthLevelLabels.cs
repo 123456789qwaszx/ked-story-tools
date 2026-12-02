@@ -30,6 +30,31 @@ namespace Ked.Presentation.Core
         public const float Exp2 = Mid;
 
         /// <summary>
+        /// 깊이 토큰 → 레벨 — 숫자("14")이거나 라벨("mid"). depth 커맨드가 받는 꼴이다.
+        /// x배율("x1.04")은 깊이가 아니라서 받지 않는다(docs/PLAN_slot-depth.md D5).
+        /// </summary>
+        public static bool TryParseLevel(string token, out float level)
+            => NumberToken.TryParseFloat(token, out level) || TryGetLevel(token, out level);
+
+        /// <summary>
+        /// 슬롯을 세울 때의 자리 라벨(slot · bg_spawn의 far · back · mid · front · close) → 처음 깊이.
+        /// 층이 있던 때의 정본 다섯만 받는다 — 별칭 · 숫자는 받지 않는다. 모르는 라벨이면 false(level은 mid).
+        /// 런타임 StageKeyParser.ParseSlotDepth와 폴드(StageReducer.SpawnSlot)가 같은 표를 본다.
+        /// </summary>
+        public static bool TryGetLevelOfSlotLabel(string token, out float level)
+        {
+            switch ((token ?? "").Trim().ToLowerInvariant())
+            {
+                case "far": level = Far; return true;
+                case "back": level = Back; return true;
+                case "mid": level = Mid; return true;
+                case "front": level = Front; return true;
+                case "close": level = Close; return true;
+                default: level = Mid; return false;
+            }
+        }
+
+        /// <summary>
         /// 라벨 토큰 → 레벨. 별칭 목록은 런타임 CharacterDepthPresetParser와 같아야 한다 —
         /// 한쪽만 알면 그 토큰에서 재생과 폴드가 갈린다.
         /// </summary>

@@ -11,11 +11,11 @@ namespace Ked.Presentation.Core
     // 수식은 DOTween 소스(EaseManager.cs · Bounce.cs · Flash.cs)를 식 단위로
     // 옮긴 것이다 — 모양을 다듬으면 등가가 깨질 수 있어 일부러 원문 형태를
     // 유지한다(compound assignment 포함). 등가의 심판은 EditMode 테스트
-    // EaseFunctionsDOTweenParityTests다: DOTween을 참조할 수 있는 유일한
-    // 자리에서 전 항목 × 257샘플 오차 < 1e-4를 고정한다.
+    // EaseFunctionsGoldenTests다: DOTween에서 뽑아 굳혀 둔 골든 값
+    // (ExportedTuning/ease-golden.json)과 전 항목 × 257샘플 오차 < 1e-4를 고정한다.
     //
-    // 호스트 트윈 경로(SetEase)는 이 함수를 쓰지 않는다 — DOTween이 그대로
-    // 시간의 세계를 진다. 첫 고객은 VnTool 프리뷰(시간 재현)다.
+    // 호스트의 트윈(EasedTween)과 VnTool 프리뷰가 이 함수 하나를 쓴다 —
+    // 런타임은 DOTween을 걷었다(docs/PLAN_remove-dotween.md).
     // ─────────────────────────────────────────────────────────────────
     public static class EaseFunctions
     {

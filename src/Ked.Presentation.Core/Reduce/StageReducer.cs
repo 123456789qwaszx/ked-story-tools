@@ -22,14 +22,7 @@ namespace Ked.Presentation.Core
         /// </summary>
         public RoleAnchorTuningBodyDto RoleAnchors;
 
-        /// <summary>
-        /// presets/depth.json의 프리셋 표. **size 폴드는 더 이상 읽지 않는다** —
-        /// 라벨은 level 커브 위의 눈금이 됐다(DepthLevelLabels). 기존 로더가 계속
-        /// 컴파일되도록 필드만 남겨 둔다. 사본 동기화 후 지워도 된다.
-        /// </summary>
-        public DepthPresetSetDto DepthPresets;
-
-        /// <summary>presets/depth.json의 "level" 커브 — 숫자 레벨(size c1 5) 폴드. 없으면 그 커맨드만 Unhandled.</summary>
+        /// <summary>presets/depth.json — 깊이의 앵커(깊이 → 배율 · Y). depth · size 폴드가 읽는다. 없으면 그 커맨드만 Unhandled.</summary>
         public DepthLevelTuningDto DepthLevel;
 
         /// <summary>presets/focus-tuning.json — 초점의 오프셋. 폴드는 읽지 않는다 — 초점을 무대 지점에 놓는 값을 푸는 도구의 계산(NodeTargets.TrySolveFocusPlacement)이 쓴다.</summary>
@@ -52,17 +45,6 @@ namespace Ked.Presentation.Core
 
         /// <summary>background-dimensions.json — 배경(bg_*) 사이징의 그림 크기. 없으면 그 축만 Unhandled.</summary>
         public BackgroundDimensionsFileDto BackgroundDimensions;
-
-        /// <summary>
-        /// presets/layer-profile.json — 깊이 층이 샷에 반응하는 곡선(ShotLayoutMath). 없으면(null) 코어 기본
-        /// 표본(LayerProfileCurve.Default = 종전 다섯 층 값)을 쓴다. 층 반응은 상태에 저장하지 않고
-        /// 샷 의도 + 부착된 층 d에서 푼다(StageState.AttachedLayerDepths, StageStateComparer.CompareStageView).
-        /// </summary>
-        public LayerProfileFileDto LayerProfile;
-
-        /// <summary>LayerProfile이 있으면 그 곡선, 없으면 코어 기본(= 런타임 조립이 쓰는 값).</summary>
-        public LayerProfileCurve ResolveLayerProfileCurve()
-            => LayerProfile != null ? LayerProfileCurve.FromDto(LayerProfile) : LayerProfileCurve.Default;
     }
 
     /// <summary>
@@ -194,6 +176,10 @@ namespace Ked.Presentation.Core
                 case "size": return ApplySize(state, cmd, tuning, cmd.Arg(1), SizeToken.IsKeepY(cmd.Arg(2)), out reason);
                 case "size_reset": return ApplySize(state, cmd, tuning, "mid", keepY: false, out reason);
 
+                // depth — 슬롯의 깊이 숫자(level 눈금). 크기 · Y는 size와 같은 커브에서 풀린다(docs/PLAN_slot-depth.md).
+                // 파서 표: depth(role, 레벨·라벨, duration="13fr", ease).
+                case "depth": return ApplyDepth(state, cmd, tuning, out reason);
+
                 // move_by · slide_in · slide_out은 걷었다(docs/PLAN_move-axes.md M4 · M9) — 케이스가 없다. 남은 대본은 Unhandled로 드러난다.
                 // 들고 나는 움직임은 left · right · up · down으로 적는다(§4.2).
 
@@ -227,8 +213,8 @@ namespace Ked.Presentation.Core
                 // 흔들림 — 접을 것이 없다(끝나면 0). 클립만 본다.
                 case "shot_shake": return ApplyShotShake(state, cmd, tuning, out reason);
 
-                // 배경 — 캐스팅하지 않은 슬롯. YarnCommandBridge.Background가 캐릭터 Spec으로 펼치는 것을 그대로 접는다.
-                // 인자 자리·생략값은 파서 표(YarnCommandBridge의 표(CommandBridge.Table.cs))와 같다:
+                // 배경 — 캐스팅하지 않은 슬롯. StageCommandBridge.Background가 캐릭터 Spec으로 펼치는 것을 그대로 접는다.
+                // 인자 자리·생략값은 파서 표(StageCommandBridge의 표(CommandBridge.Table.cs))와 같다:
                 //   bg_spawn(rigKey, spriteKey, stage="stage00", layer="far") ·
                 //   bg_sprite(rigKey, spriteKey) · bg_fade_in/out(rigKey, dur) · bg_move(rigKey, x, y, dur) · bg_scale(rigKey, scale, dur).
                 // bg_size·bg_place·bg_slotNN은 케이스가 없다 — 지운 어휘다. 남은 대본은 Unhandled로 드러난다.

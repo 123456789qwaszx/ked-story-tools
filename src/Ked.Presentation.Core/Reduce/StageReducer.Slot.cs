@@ -61,6 +61,11 @@ namespace Ked.Presentation.Core
 
             state.SetAttachment(slotKey, new SlotAttachment(stageKey, layerKey));
 
+            // 처음 깊이 — 세울 때 적은 자리 라벨의 눈금이다(생략값은 인물 mid · 배경 far). 모르는 라벨은 mid.
+            // 다시 세운 슬롯도 여기로 돌아간다(새 리그다). 런타임 SetupCharRigCommand와 같은 값이다.
+            DepthLevelLabels.TryGetLevelOfSlotLabel(layerKey, out float initialDepth);
+            state.SetSlotDepth(slotKey, initialDepth);
+
             // 초기 가시성: 덤프의 CanvasGroup alpha.
             // 초상·오버레이·이모지 루트는 0으로 태어난다 — 기본값 1로 두면
             // fade_in 전 구간이 전부 어긋난다(첫 리포트의 최대 불일치 클래스였다).
@@ -115,7 +120,7 @@ namespace Ked.Presentation.Core
         ///
         /// 브리지는 이걸 넷으로 팬아웃한다: 배역 → pose(변형) → face(표정+사이징) → SetAnchor(축 리셋 + 역할 앵커).
         /// 그 순서를 그대로 따른다 — 배역이 변형을 비우므로 pose가 먼저여야 한다.
-        /// (YarnCommandBridge.CharRigSetup.EnqueueCastCharacterSpec)
+        /// (StageCommandBridge.CharRigSetup.EnqueueCastCharacterSpec)
         /// </summary>
         private static bool ApplyCast(
             StageState state, in StageCommand cmd, StageReducerTuning tuning, out string reason)

@@ -17,7 +17,7 @@ namespace Ked.Presentation.Tests
         private static readonly ShotIntentState From =
             new(2f, new Vec2(30f, -10f), new Vec2(100f, 200f));
 
-        private static readonly LayerProfileCurve Curve = LayerProfileCurve.Default;
+        private static readonly LayerProfileCurve Curve = FiveLayerSamples.Curve;
 
         private static void AssertVec2(Vec2 actual, Vec2 expected, string what, float eps = Eps)
         {
@@ -145,8 +145,8 @@ namespace Ked.Presentation.Tests
 
         private static readonly float[] Depths =
         {
-            StageLayerLabels.Far, StageLayerLabels.Back, StageLayerLabels.Mid,
-            StageLayerLabels.Front, StageLayerLabels.Close, 0.25f, -0.8f,
+            FiveLayerSamples.Far, FiveLayerSamples.Back, FiveLayerSamples.Mid,
+            FiveLayerSamples.Front, FiveLayerSamples.Close, 0.25f, -0.8f,
         };
 
         [Test]
@@ -175,7 +175,7 @@ namespace Ked.Presentation.Tests
             // 층 산개의 기준이 되는 점이다. 카메라를 벗길 것이 없다 — 입력이 이미 무대 좌표다.
             Vec2 focus = new(250f, 380f);
 
-            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 6f, focus, Vec2.Zero, StageLayerLabels.Close, Curve);
+            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 6f, focus, Vec2.Zero, FiveLayerSamples.Close, Curve);
 
             AssertVec2(to.FocusPointInRigSpace, focus, "논리 focus");
         }
@@ -188,7 +188,7 @@ namespace Ked.Presentation.Tests
             Vec2 desired = new(-460.8f, 0f);
             float scale = ShotIntentMath.EvaluateCameraScale(6f);
 
-            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 6f, focus, desired, StageLayerLabels.Mid, Curve);
+            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 6f, focus, desired, FiveLayerSamples.Mid, Curve);
 
             AssertVec2(to.PanInRigSpace, desired - focus * scale, "mid 팬");
         }
@@ -201,7 +201,7 @@ namespace Ked.Presentation.Tests
             float scale = ShotIntentMath.EvaluateCameraScale(2.5f);
             Vec2 cameraOnly = Vec2.Zero - focus * scale;
 
-            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 2.5f, focus, Vec2.Zero, StageLayerLabels.Close, Curve);
+            ShotIntentState to = ShotIntents.FocusTo(ShotIntentState.Default, 2.5f, focus, Vec2.Zero, FiveLayerSamples.Close, Curve);
 
             Assert.That(Math.Abs(to.PanInRigSpace.X - cameraOnly.X), Is.GreaterThan(1f), $"close 팬={to.PanInRigSpace} 카메라만={cameraOnly}");
         }
@@ -238,8 +238,8 @@ namespace Ked.Presentation.Tests
             ShotIntentState b = new(7f, new Vec2(-300f, 80f), new Vec2(40f, 40f), new Vec2(100f, 0f), 2f, 5f);
 
             Assert.That(
-                ShotIntents.FocusTo(a, 3f, focus, desired, StageLayerLabels.Front, Curve).ToString(),
-                Is.EqualTo(ShotIntents.FocusTo(b, 3f, focus, desired, StageLayerLabels.Front, Curve).ToString()));
+                ShotIntents.FocusTo(a, 3f, focus, desired, FiveLayerSamples.Front, Curve).ToString(),
+                Is.EqualTo(ShotIntents.FocusTo(b, 3f, focus, desired, FiveLayerSamples.Front, Curve).ToString()));
         }
 
         [Test]
@@ -249,8 +249,8 @@ namespace Ked.Presentation.Tests
             Vec2 focus = new(120f, 90f);
             Vec2 desired = new(50f, -20f);
 
-            ShotIntentState a = ShotIntents.FocusTo(ShotIntentState.Default, 3f, focus, desired, StageLayerLabels.Front, Curve);
-            ShotIntentState b = ShotIntents.FocusTo(ShotIntentState.Default, 3f, focus, desired, StageLayerLabels.Front, Curve);
+            ShotIntentState a = ShotIntents.FocusTo(ShotIntentState.Default, 3f, focus, desired, FiveLayerSamples.Front, Curve);
+            ShotIntentState b = ShotIntents.FocusTo(ShotIntentState.Default, 3f, focus, desired, FiveLayerSamples.Front, Curve);
 
             Assert.That(b.Zoom, Is.EqualTo(a.Zoom));
             AssertVec2(b.PanInRigSpace, a.PanInRigSpace, "pan");

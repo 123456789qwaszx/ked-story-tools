@@ -13,120 +13,83 @@ namespace Ked.Presentation.Core
     [Serializable]
     public sealed class DepthTuningFileDto
     {
-        public DepthTuningBodyDto MonoBehaviour;
+        public DepthLevelTuningDto MonoBehaviour;
     }
 
-    [Serializable]
-    public sealed class DepthTuningBodyDto
-    {
-        public DepthPresetSetDto presets;
-        /// <summary>
-        /// 숫자 레벨(size c1 5)이 쓰는 커브. 프리셋 표와는 **다른 데이터**다 —
-        /// 라벨(far·mid…)은 이 커브 위의 점이 아니라 손으로 튜닝한 별도 값이다.
-        /// </summary>
-        public DepthLevelTuningDto level;
-    }
-
-    [Serializable]
-    public sealed class DepthPresetSetDto
-    {
-        public DepthPresetDto far;
-        public DepthPresetDto back;
-        public DepthPresetDto mid;
-        public DepthPresetDto front;
-        public DepthPresetDto close;
-        public DepthPresetDto exp1;
-        public DepthPresetDto exp2;
-
-        /// <summary>프리셋 토큰 → 값. 모르는 토큰이면 false — 비슷한 이름으로 잇지 않는다.</summary>
-        public bool TryGet(string presetKey, out DepthPresetDto preset)
-        {
-            switch ((presetKey ?? "").Trim().ToLowerInvariant())
-            {
-                case "far": preset = far; return preset != null;
-                case "back": preset = back; return preset != null;
-                case "mid": preset = mid; return preset != null;
-                case "front": preset = front; return preset != null;
-                case "close": preset = close; return preset != null;
-                case "exp1": preset = exp1; return preset != null;
-                case "exp2": preset = exp2; return preset != null;
-                default: preset = null; return false;
-            }
-        }
-    }
-
-    [Serializable]
-    public sealed class DepthPresetDto
-    {
-        public Float2Dto depthY;
-        public float depthScale;
-    }
-
-
-    // ── 레벨 커브 (presets/depth.json 의 "level") ─────────────────────
+    // ── 깊이의 앵커 (presets/depth.json) ──────────────────────────────
     //
-    // Unity AnimationCurve의 직렬화 모양 그대로다: { "m_Curve": [ {time,value,inSlope,outSlope}, … ] }.
-    // m_PreInfinity/m_PostInfinity(WrapMode)는 **읽지 않는다** — 런타임이 그걸 쓰지 않고
-    // 직접 외삽하기 때문이다(CharacterDepthLevelTuningSet.EvaluateUnclamped).
-    // 흉내 내면 재생과 갈린다.
+    // 깊이 → 크기 · Y는 앵커의 목록 하나다: "깊이 얼마일 때 배율 · Y는 이것". 그 사이는 AnchorCurve가 잇는다
+    // (접선을 저장하지 않는다 — 유니티 AnimationCurve가 아니다). 라벨(far · mid …)은 이 곡선 위의 눈금이다(DepthLevelLabels).
+    // 런타임 CharacterDepthTuningSO.ResolveLevel과 같은 함수 · 같은 하한을 지난다.
 
     [Serializable]
     public sealed class DepthLevelTuningDto
     {
-        public AnimationCurveDto yCurve;
-        public AnimationCurveDto scaleCurve;
+        public List<DepthAnchorDto> anchors = new();
 
         public bool TryResolve(float level, out float depthY, out float depthScale)
         {
             depthY = 0f;
             depthScale = 0f;
 
-            CurveKey[] yKeys = yCurve?.ToKeys();
-            CurveKey[] scaleKeys = scaleCurve?.ToKeys();
-
-            if (yKeys == null || yKeys.Length == 0 || scaleKeys == null || scaleKeys.Length == 0)
+            if (anchors == null || anchors.Count == 0)
                 return false;
 
-            depthY = CurveFunctions.EvaluateUnclamped(yKeys, level);
+            DepthAnchors.Sorted(anchors, a => a.depth, a => a.scale, a => a.y, out float[] depths, out float[] scales, out float[] ys);
 
-            // 런타임과 같은 하한(Mathf.Max(0.0001f, …)).
-            float rawScale = CurveFunctions.EvaluateUnclamped(scaleKeys, level);
-            depthScale = rawScale < 0.0001f ? 0.0001f : rawScale;
+            depthY = AnchorCurve.Evaluate(depths, ys, level);
+            depthScale = DepthAnchors.ClampScale(AnchorCurve.Evaluate(depths, scales, level));
 
             return true;
         }
     }
 
     [Serializable]
-    public sealed class AnimationCurveDto
+    public sealed class DepthAnchorDto
     {
-        public List<KeyframeDto> m_Curve = new();
+        /// <summary>깊이(level 눈금 — 설계 구간 0 ~ 20).</summary>
+        public float depth;
 
-        public CurveKey[] ToKeys()
+        /// <summary>그 깊이에서의 배율.</summary>
+        public float scale;
+
+        /// <summary>그 깊이에서의 Y(px — 위가 +).</summary>
+        public float y;
+    }
+
+    /// <summary>앵커 목록을 곡선에 넘길 꼴(깊이 오름차순의 배열 셋)로 편다 — 폴드와 런타임이 같은 차례 · 같은 하한을 쓴다.</summary>
+    public static class DepthAnchors
+    {
+        /// <summary>배율의 하한 — 0 이하로 내려가 그림이 뒤집히지 않게.</summary>
+        public const float MinScale = 0.0001f;
+
+        public static float ClampScale(float scale) => scale < MinScale ? MinScale : scale;
+
+        /// <summary>깊이 오름차순으로 편다. 같은 깊이의 앵커는 뒤의 것이 이긴다(목록의 차례).</summary>
+        public static void Sorted<T>(
+            IReadOnlyList<T> anchors, Func<T, float> depthOf, Func<T, float> scaleOf, Func<T, float> yOf,
+            out float[] depths, out float[] scales, out float[] ys)
         {
-            if (m_Curve == null || m_Curve.Count == 0)
-                return null;
+            SortedDictionary<float, T> byDepth = new();
 
-            CurveKey[] keys = new CurveKey[m_Curve.Count];
+            for (int i = 0; i < anchors.Count; i++)
+                byDepth[depthOf(anchors[i])] = anchors[i];
 
-            for (int i = 0; i < m_Curve.Count; i++)
+            depths = new float[byDepth.Count];
+            scales = new float[byDepth.Count];
+            ys = new float[byDepth.Count];
+
+            int k = 0;
+            foreach (KeyValuePair<float, T> pair in byDepth)
             {
-                KeyframeDto k = m_Curve[i];
-                keys[i] = new CurveKey(k.time, k.value, k.inSlope, k.outSlope);
+                depths[k] = pair.Key;
+                scales[k] = scaleOf(pair.Value);
+                ys[k] = yOf(pair.Value);
+                k++;
             }
-
-            return keys;
         }
     }
 
-    [Serializable]
-    public sealed class KeyframeDto
-    {
-        public float time;
-        public float value;
-        public float inSlope;
-        public float outSlope;
-    }
     [Serializable]
     public sealed class FocusTuningFileDto
     {

@@ -152,7 +152,7 @@ namespace Ked.Presentation.Tests
             // 브리지 기본값: stage00 / mid.
             Assert.That(state.TryGetAttachment("c1", out SlotAttachment attachment), Is.True);
             Assert.That(attachment.StageKey, Is.EqualTo("stage00"));
-            Assert.That(attachment.LayerKey, Is.EqualTo("mid"));
+            Assert.That(attachment.DepthLabel, Is.EqualTo("mid"));
 
             Assert.That(state.Unhandled, Is.Empty);
         }
@@ -164,7 +164,7 @@ namespace Ked.Presentation.Tests
 
             state.TryGetAttachment("c1", out SlotAttachment attachment);
             Assert.That(attachment.StageKey, Is.EqualTo("stage01"));
-            Assert.That(attachment.LayerKey, Is.EqualTo("front"));
+            Assert.That(attachment.DepthLabel, Is.EqualTo("front"));
         }
 
         [Test]
@@ -573,7 +573,7 @@ namespace Ked.Presentation.Tests
         [Test]
         public void cast는_배역_앵커를_입힌다()
         {
-            // 런타임 파서가 cast를 SetAnchor까지 팬아웃한다(YarnCommandBridge.CharRigSetup.EnqueueCastCharacterSpec).
+            // 런타임 파서가 cast를 SetAnchor까지 팬아웃한다(StageCommandBridge.CharRigSetup.EnqueueCastCharacterSpec).
             // 인물은 이 앵커로 선다.
             StageState state = Fold(Cmd("slot", "c1"), Cmd("cast", "c1", "tyrant"));
 
@@ -1085,6 +1085,141 @@ namespace Ked.Presentation.Tests
 
             StageState noTuning = Fold(NewTuning(), Cmd("slot", "c1"), Cmd("motion", "c1", "bad"));
             StringAssert.Contains("motions.json", noTuning.Unhandled[0].Reason);
+        }
+
+        // ── 슬롯의 깊이 (docs/PLAN_slot-depth.md) ────────────────────
+
+        // 직선 둘 — 값이 손으로 세어진다: Y = −10 × 레벨, 배율 = 1 + 0.1 × 레벨.
+        private static StageReducerTuning NewTuningWithDepthLevel()
+        {
+            StageReducerTuning tuning = NewTuning();
+
+            // 앵커 둘이면 직선이다.
+            tuning.DepthLevel = new DepthLevelTuningDto
+            {
+                anchors = new List<DepthAnchorDto>
+                {
+                    new() { depth = 0f, scale = 1f, y = 0f },
+                    new() { depth = 20f, scale = 3f, y = -200f },
+                },
+            };
+
+            return tuning;
+        }
+
+        [Test]
+        public void 스폰은_깊이의_기본값을_남긴다_인물은_mid_배경은_far()
+        {
+            StageState state = Fold(Cmd("slot", "c1"), Cmd("bg_spawn", "bg", "room"));
+
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+            Assert.That(state.GetSlotDepth("bg"), Is.EqualTo(DepthLevelLabels.Far));
+        }
+
+        [Test]
+        public void 스폰의_자리_라벨은_처음_깊이다()
+        {
+            // 층은 걷었다 — slot · bg_spawn의 자리 라벨(far…close)은 슬롯의 처음 깊이(level 눈금)를 정한다. 런타임 SetupCharRigCommand와 같은 값.
+            StageState state = Fold(
+                Cmd("slot", "c1", "stage00", "front"),
+                Cmd("slot", "c2", "stage00", "far"),
+                Cmd("slot", "c3", "stage00", "nowhere"),
+                Cmd("bg_spawn", "bg", "room", "stage00", "back"));
+
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Front));
+            Assert.That(state.GetSlotDepth("c2"), Is.EqualTo(DepthLevelLabels.Far));
+            Assert.That(state.GetSlotDepth("c3"), Is.EqualTo(DepthLevelLabels.Mid), "모르는 라벨은 mid");
+            Assert.That(state.GetSlotDepth("bg"), Is.EqualTo(DepthLevelLabels.Back));
+        }
+
+        [Test]
+        public void depth는_깊이_숫자를_바꾸고_size와_같은_크기를_놓는다()
+        {
+            StageReducerTuning tuning = NewTuningWithDepthLevel();
+
+            StageState byDepth = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "16"));
+            StageState bySize = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "16"));
+
+            Assert.That(byDepth.Unhandled, Is.Empty);
+            Assert.That(byDepth.GetSlotDepth("c1"), Is.EqualTo(16f));
+
+            Assert.That(PositionOf(byDepth, "CharacterPortrait_DepthOffset"), Is.EqualTo(PositionOf(bySize, "CharacterPortrait_DepthOffset")));
+            Assert.That(PositionOf(byDepth, "CharacterPortrait_DepthOffset").Y, Is.EqualTo(-160f).Within(Eps));
+
+            // size는 깊이 숫자를 바꾸지 않는다 — 걷히기 전까지 두 축은 따로다.
+            Assert.That(bySize.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+        }
+
+        [Test]
+        public void depth는_라벨도_받고_x배율은_받지_않는다()
+        {
+            StageReducerTuning tuning = NewTuningWithDepthLevel();
+
+            StageState labeled = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "close"));
+
+            Assert.That(labeled.Unhandled, Is.Empty);
+            Assert.That(labeled.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Close));
+
+            StageState scaled = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "x1.04"));
+
+            Assert.That(scaled.Unhandled, Has.Count.EqualTo(1));
+            Assert.That(scaled.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+        }
+
+        [Test]
+        public void 슬롯을_다시_세우면_깊이도_기본값으로_돌아간다()
+        {
+            StageState state = Fold(
+                NewTuningWithDepthLevel(),
+                Cmd("slot", "c1"),
+                Cmd("depth", "c1", "20"),
+                Cmd("slot", "c1"));
+
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+        }
+
+        [Test]
+        public void level_눈금의_반응_곡선은_인물_범위에서_평평하고_배경_끝은_far_층의_값이다()
+        {
+            LayerProfileCurve curve = LayerProfileCurve.DefaultByLevel;
+            LayerProfile far = FiveLayerSamples.Curve.Evaluate(FiveLayerSamples.Far);
+
+            Assert.That(curve.Evaluate(DepthLevelLabels.Far).PanResponse, Is.EqualTo(far.PanResponse));
+            Assert.That(curve.Evaluate(DepthLevelLabels.Far).DollyScaleResponse, Is.EqualTo(far.DollyScaleResponse));
+
+            foreach (float level in new[] { DepthLevelLabels.Back, DepthLevelLabels.Mid, DepthLevelLabels.Front, DepthLevelLabels.Close, 25f })
+            {
+                LayerProfile profile = curve.Evaluate(level);
+
+                Assert.That(profile.PanResponse, Is.EqualTo(Vec2.Zero), $"level {level}");
+                Assert.That(profile.TrackResponse, Is.EqualTo(Vec2.Zero), $"level {level}");
+                Assert.That(profile.ZoomScaleResponse, Is.EqualTo(0f), $"level {level}");
+                Assert.That(profile.DollyScaleResponse, Is.EqualTo(0f), $"level {level}");
+            }
+        }
+
+        [Test]
+        public void 세기_0은_어느_깊이나_같은_반응이고_세기_1은_곡선_그대로다()
+        {
+            LayerProfileCurve curve = LayerProfileCurve.DefaultByLevel;
+
+            LayerProfile off = curve.WithStrength(0f).Evaluate(DepthLevelLabels.Far);
+
+            Assert.That(off.PanResponse, Is.EqualTo(Vec2.Zero));
+            Assert.That(off.TrackResponse, Is.EqualTo(Vec2.Zero));
+            Assert.That(off.FocusSpreadPerZoom, Is.EqualTo(Vec2.Zero));
+            Assert.That(off.ZoomScaleResponse, Is.EqualTo(0f));
+            Assert.That(off.DollyScaleResponse, Is.EqualTo(0f));
+
+            LayerProfile same = curve.WithStrength(1f).Evaluate(DepthLevelLabels.Far);
+            LayerProfile original = curve.Evaluate(DepthLevelLabels.Far);
+
+            Assert.That(same.PanResponse, Is.EqualTo(original.PanResponse));
+            Assert.That(same.DollyScaleResponse, Is.EqualTo(original.DollyScaleResponse));
+
+            LayerProfile half = curve.WithStrength(0.5f).Evaluate(DepthLevelLabels.Far);
+
+            Assert.That(half.TrackResponse.X, Is.EqualTo(original.TrackResponse.X * 0.5f).Within(Eps));
         }
     }
 }

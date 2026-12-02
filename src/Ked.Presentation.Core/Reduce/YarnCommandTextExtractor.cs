@@ -38,6 +38,49 @@ namespace Ked.Presentation.Core
         /// 스텝마다의 대사 조각은 LineBeatSchedule.Segment(Body, Anchors, i). 꼬리 그룹이면 null.
         /// </summary>
         public string Body;
+
+        /// <summary>화자 이름 — 줄 머리의 "이름:". 화자가 없으면 빈 글. 꼬리 그룹이면 null.</summary>
+        public string Speaker;
+
+        /// <summary>줄의 꼬리표 — '#'을 뺀 글, 쓴 순서(#auto=3.00s → "auto=3.00s"). #line:은 여기 없다 — LineId가 든다.</summary>
+        public readonly List<string> Tags = new();
+
+        /// <summary>어디에 썼나(파일:행). 꼬리 그룹이면 null.</summary>
+        public string Source;
+    }
+
+    /// <summary>노드 안의 칸 하나의 갈래 — 쓴 차례대로 늘어선다(YarnNodeGroups.Steps).</summary>
+    public enum YarnNodeStepKind
+    {
+        /// <summary>대사 줄 — Line이 그 줄이다.</summary>
+        Line = 0,
+
+        /// <summary>&lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt;이 아닌 커맨드 — 흐름(if · detour …) · Yarn의 문 · 바로 실행하는 명령 · at 없는 무대 명령.</summary>
+        Command = 1,
+
+        /// <summary>선택지(-&gt;).</summary>
+        Option = 2,
+    }
+
+    /// <summary>
+    /// 노드 안의 칸 하나. 줄의 명령(&lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt;)은 칸이 아니다 — 그 줄의 앵커에 들어 있다.
+    /// 대본을 굽는 쪽(EpisodeScriptReader)이 이 차례를 읽어 받을 것과 받지 않을 것을 가른다.
+    /// </summary>
+    public sealed class YarnNodeStep
+    {
+        public YarnNodeStepKind Kind;
+
+        /// <summary>대사 줄(Kind가 Line일 때).</summary>
+        public YarnLineGroup Line;
+
+        /// <summary>커맨드(Kind가 Command일 때). 읽지 못한 커맨드는 Name이 null이다.</summary>
+        public StageCommand Command;
+
+        /// <summary>쓴 그대로의 한 줄(주석 · 앞뒤 공백 제외) — 조건의 식처럼 낱말로 쪼개면 잃는 것을 여기서 읽는다.</summary>
+        public string Raw;
+
+        /// <summary>어디에 썼나(파일:행).</summary>
+        public string Source;
     }
 
     /// <summary>노드 하나의 라인 그룹들. 한 파일에 여러 노드가 있다(Setup + Story).</summary>
@@ -45,6 +88,12 @@ namespace Ked.Presentation.Core
     {
         public string NodeName;
         public readonly List<YarnLineGroup> Groups = new();
+
+        /// <summary>노드 안의 칸 — 쓴 차례대로(대사 줄 · at 아닌 커맨드 · 선택지). 대본을 굽는 쪽이 읽는다.</summary>
+        public readonly List<YarnNodeStep> Steps = new();
+
+        /// <summary>노드가 끝났는데 붙을 대사 줄이 없던 &lt;&lt;at&gt;&gt;의 수 — 대본의 오류다(재생은 실행하지 않고 버린다).</summary>
+        public int StrayAtCount;
     }
 
     /// <summary>
@@ -143,6 +192,8 @@ namespace Ked.Presentation.Core
                     node.Groups.Add(tail);
                 }
 
+                node.StrayAtCount = pendingAt.Count;
+
                 nodes.Add(node);
                 node = null;
                 ResetPending();
@@ -186,6 +237,14 @@ namespace Ked.Presentation.Core
                     if (!TryParseCommand(line, $"{sourceName}:{i + 1}", out StageCommand command))
                     {
                         warnings?.Add($"{sourceName}:{i + 1} 커맨드를 읽지 못했다: {line}");
+
+                        node?.Steps.Add(new YarnNodeStep
+                        {
+                            Kind = YarnNodeStepKind.Command,
+                            Raw = line,
+                            Source = $"{sourceName}:{i + 1}",
+                        });
+
                         continue;
                     }
 
@@ -209,6 +268,15 @@ namespace Ked.Presentation.Core
                         continue;
                     }
 
+                    // <<at>> · <<gap>>이 아닌 커맨드는 칸이다 — 굽는 쪽이 받을지 가른다.
+                    node?.Steps.Add(new YarnNodeStep
+                    {
+                        Kind = YarnNodeStepKind.Command,
+                        Command = command,
+                        Raw = line,
+                        Source = command.Source,
+                    });
+
                     if (IsFlowControl(command.Name))
                     {
                         warnings?.Add(
@@ -228,11 +296,20 @@ namespace Ked.Presentation.Core
                 if (line.StartsWith("->", StringComparison.Ordinal))
                 {
                     warnings?.Add($"{sourceName}:{i + 1} 옵션(->)은 다루지 않는다 — 선형 파일 전용.");
+
+                    node?.Steps.Add(new YarnNodeStep
+                    {
+                        Kind = YarnNodeStepKind.Option,
+                        Raw = line,
+                        Source = $"{sourceName}:{i + 1}",
+                    });
+
                     continue;
                 }
 
                 // 대사 라인 = 경계. 쌓인 <<at>> · <<gap>>이 이 줄의 앵커로 나뉜다 — 재생과 같은 함수가 정한다.
-                string text = StripTags(line, out string lineId);
+                List<string> tags = new();
+                string text = StripTags(line, out string lineId, tags);
                 string lineSource = $"{sourceName}:{i + 1}";
 
                 // 줄의 명령은 <<at>>이다 — at 없는 명령은 오류이고 실행하지 않는다(재생과 같다).
@@ -245,10 +322,13 @@ namespace Ked.Presentation.Core
                 YarnLineGroup group = new();
                 group.LineText = StripLineMarkers(text, markers);
                 group.LineId = lineId;
+                group.Tags.AddRange(tags);
+                group.Source = lineSource;
 
                 // 표지의 자리를 화자 이름을 뺀 글의 자리로 옮긴다 — 재생과 같은 자리다. 자리 0이 앞 앵커다(A5).
-                int bodyStart = CharacterPrefixLength(group.LineText);
+                int bodyStart = CharacterPrefix(group.LineText, out string speaker);
                 group.Body = group.LineText.Substring(bodyStart);
+                group.Speaker = speaker;
 
                 for (int m = 0; m < markers.Count; m++)
                     markers[m] = new BeatMarker(markers[m].Name, Math.Max(0, markers[m].Position - bodyStart));
@@ -266,6 +346,15 @@ namespace Ked.Presentation.Core
                     warnings?.Add($"{lineSource} {problem}");
 
                 node?.Groups.Add(group);
+
+                node?.Steps.Add(new YarnNodeStep
+                {
+                    Kind = YarnNodeStepKind.Line,
+                    Line = group,
+                    Raw = line,
+                    Source = lineSource,
+                });
+
                 ResetPending();
             }
 
@@ -277,7 +366,7 @@ namespace Ked.Presentation.Core
 
         /// <summary>
         /// 바로 실행하는 명령 — 무대 스펙으로 쌓지 않고 그 자리에서 한다. &lt;&lt;at&gt;&gt;을 붙이지 않는다.
-        /// 재생 쪽이 Yarn에 직접 등록하는 것과 같아야 한다(YarnCommandBridge.BindImmediate). 포크는 제 것을 더한다.
+        /// 재생 쪽이 Yarn에 직접 등록하는 것과 같아야 한다(StageCommandBridge.BindImmediate). 포크는 제 것을 더한다.
         /// </summary>
         public static readonly HashSet<string> ImmediateCommands = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -341,8 +430,13 @@ namespace Ked.Presentation.Core
         /// Yarn이 줄 머리의 "이름:"을 화자로 떼는 것을 따른다 — 재생의 표지 자리는 화자를 뺀 글의 자리다.
         /// \: 는 화자 표시가 아니고, ':' 앞에 마크업이 오면 화자가 없는 것으로 본다. plain은 표지를 뺀 글이다.
         /// </summary>
-        public static int CharacterPrefixLength(string plain)
+        public static int CharacterPrefixLength(string plain) => CharacterPrefix(plain, out _);
+
+        /// <summary>CharacterPrefixLength와 같은 길이를 돌려주고, 화자 이름(':' 앞의 글 — 앞뒤 공백 제외)을 함께 낸다. 화자가 없으면 빈 글.</summary>
+        public static int CharacterPrefix(string plain, out string name)
         {
+            name = string.Empty;
+
             if (string.IsNullOrEmpty(plain))
                 return 0;
 
@@ -370,6 +464,7 @@ namespace Ked.Presentation.Core
                 while (end < plain.Length && char.IsWhiteSpace(plain[end]))
                     end++;
 
+                name = plain.Substring(0, i).Trim();
                 return end;
             }
 
@@ -564,7 +659,10 @@ namespace Ked.Presentation.Core
             return index < 0 ? line : line.Substring(0, index);
         }
 
-        public static string StripTags(string line, out string lineId)
+        public static string StripTags(string line, out string lineId) => StripTags(line, out lineId, null);
+
+        /// <summary>줄 끝의 꼬리표를 떼고 글을 돌려준다. tags를 주면 #line:이 아닌 꼬리표를 쓴 순서로 뒤에 붙인다('#'을 뺀 글).</summary>
+        public static string StripTags(string line, out string lineId, List<string> tags)
         {
             lineId = null;
 
@@ -573,10 +671,10 @@ namespace Ked.Presentation.Core
             if (hash < 0)
                 return line.Trim();
 
-            string tags = line.Substring(hash);
+            string tail = line.Substring(hash);
             string text = line.Substring(0, hash).Trim();
 
-            foreach (string tag in tags.Split('#'))
+            foreach (string tag in tail.Split('#'))
             {
                 string t = tag.Trim();
 
@@ -584,6 +682,8 @@ namespace Ked.Presentation.Core
                 // (#line:abc 태그 → ID "line:abc"). 접두사를 벗기면 조회가 빗나간다.
                 if (t.StartsWith("line:", StringComparison.Ordinal))
                     lineId = t;
+                else if (t.Length > 0)
+                    tags?.Add(t);
             }
 
             return text;

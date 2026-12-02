@@ -9,7 +9,7 @@ namespace Ked.Presentation.Core
     /// 초상 DB가 아니라 background-dimensions.json. 사이징은 초상과 같은 원본 픽셀 크기 그대로 가운데
     /// (NodeTargets.SourcePixelsSizing). 화면보다 큰 배경은 화면 밖까지 걸친다(2026-11-09).
     ///
-    /// 파서(YarnCommandBridge.Background)와의 대응(PLAN_background-as-slot "명령 대응표"):
+    /// 파서(StageCommandBridge.Background)와의 대응(PLAN_background-as-slot "명령 대응표"):
     ///   bg_spawn             → SetupCharRig(stage00 · far 생략값, 배경) + 스프라이트 → 여기: SpawnSlot + 배역 풀기 + 사이징 (숨은 채)
     ///   bg_sprite            → 스프라이트 키 Spec(SourcePixels)              → 사이징
     ///   bg_fade_in/out       → FadeIn/Out(CharacterPortraitSprite_Root)       → ApplyFade (디스패치에서 직접)
@@ -29,7 +29,7 @@ namespace Ked.Presentation.Core
         /// 거짓말이 된다. cast와 같은 규율로 못 접은 축만 기록한다.
         ///
         /// **배역 있는 슬롯을 덮으면 배역을 푼다.** 배경은 캐스팅하지 않은 슬롯이라는 정의를 지키려는 것이다 —
-        /// 배역이 남으면 `fade_in harin`이 배경을 페이드하고, 배역 기반 축(depth_focus_on)이 배경을 초점면에 넣는다.
+        /// 배역이 남으면 `fade_in harin`이 배경을 페이드한다.
         /// 런타임 SetupCharRigCommand(asBackground)도 같은 자리에서 배역을 풀고 경고를 남긴다.
         /// 그림만 바꾸려면 `bg_sprite`를 쓴다. 같은 키로 `bg_spawn`을 다시 부르면 SpawnSlot의 재선언 규칙을 탄다 —
         /// 새 리그가 숨은 채 서므로(노드·α가 스키마로) 다시 `bg_fade_in`해야 보인다.
