@@ -547,17 +547,17 @@ K7을 지으며 구현에서 고른 것 — 소유자가 권장대로 정했다(
 | 종류 | 커맨드 | 수 |
 |---|---|---|
 | 카메라 | `shot_zoom` · `shot_pan` · `shot_focus` · `shot_track` · `shot_dolly` · `shot_roll` · `shot_reset` · `shot_reset_all` · `shot_shake` | 9 |
-| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `size` · `size_reset` · `mirror` · `sibling_front` · `sibling_back` · `char_visual` · `char_visual_*` 일곱 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 28 |
+| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `size` · `size_reset` · `depth` · `mirror` · `char_visual` · `char_visual_*` 일곱 · `dim` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `sibling_front` · `sibling_back`이 걷히고 `depth` · `dim`이 들었다 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 28 |
 | 표정 (D13) | `face` · `face_swap` | 2 |
 | 연기 | `pose` · `motion` · `char_move_to` · `char_scale_to` · `char_rotate_to` (D13 앞에는 표정 · 이모지의 넷도 여기였다) | 5 |
 | 이모지 (D13) | `emoji` · `emoji_off` | 2 |
-| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_blur` · `stage_dim`(각 `_reset`) · `depth_focus_on` · `depth_focus_clear` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` | 25 |
+| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯`) | 21 |
 | 세우기 | `slot` · `cast` · `actor` · `bg_spawn` · `portrait` · `portrait_close` | 6 |
 | 소리 | `bgm` · `stop_bgm` · `sfx` · `stop_all_sfx` · `voice` · `stop_voice` | 6 |
 | 시간 | `pause` | 1 |
 
 - 예외로 적은 것: `fade_in` · `fade_out` · `fade`(누가 무대에 있는가 — 자리와 구도) · `mirror`(노드는 초상이지만 보는 방향은 구도) · `size`(초상 소속이지만 그 사람의 크기는 구도) · `char_visual_*`(D3).
-- 확인할 것: `portrait` · `portrait_close`를 세우기에 둔 것(줄의 앵커 Q2가 장면 세우기로 꼽았다) · `depth_focus_*`를 화면에 둔 것.
+- 확인할 것: `portrait` · `portrait_close`를 세우기에 둔 것(줄의 앵커 Q2가 장면 세우기로 꼽았다).
 
 ### 4.2 줄 읽기 — 런타임 코어 (K2)
 

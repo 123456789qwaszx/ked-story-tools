@@ -16,6 +16,8 @@ namespace Ked.Presentation.Core
         // 종류의 기준은 리그다(ked-story-tools docs/PLAN.md §4.1). 리그와 어긋나게 둔 것:
         //   fade_in · fade_out · fade   노드는 초상이지만 "누가 무대에 있는가"는 자리와 구도
         //   mirror · size · size_reset  노드는 초상이지만 보는 방향 · 그 사람의 크기는 자리와 구도
+        //   depth                       슬롯의 깊이(크기 · Y · 그리는 차례 · 카메라 반응) — 그 사람이 선 자리라 자리와 구도
+        //   dim                         그 슬롯을 어둡게 — char_visual*과 같은 자리(D3). 무대 전부(stage_dim)는 화면
         //   char_visual*                듣는 사람을 어둡게 — 자리와 구도(소유자 D3)
         //   bg_*                        캐스팅하지 않은 슬롯이지만 배경은 화면(bg_spawn은 세우기)
         //   face · face_swap            초상의 연기 축이지만 얼굴은 표정 — 연출가가 따로 고친다(D13)
@@ -38,7 +40,7 @@ namespace Ked.Presentation.Core
             // ── 세우기 ──
             yield return new("actor", setup, "슬롯에 별칭을 붙인다",
                 new[] { Req("alias", "별칭", ArgKind.Slot), Req("slot", "슬롯", ArgKind.Slot) });
-            yield return new("slot", setup, "슬롯을 무대의 층에 세운다",
+            yield return new("slot", setup, "슬롯을 무대에 세운다(처음 깊이는 mid)",
                 new[] { Slot(), Stage("stage00"), Layer("mid") });
             yield return new("cast", setup, "슬롯에 캐릭터를 세운다",
                 new[] { Slot(), Name("character", "캐릭터", "character"), Name("pose", "포즈", "pose", "a"), Name("face", "표정", "face", "1") });
@@ -120,14 +122,13 @@ namespace Ked.Presentation.Core
                         note: "이 낱말을 적으면 배율만 놓는다. 적지 않으면 이 칸은 없고 다음 칸(길이)이 온다"),
                     Duration("13fr"), Ease(),
                 });
+            // 깊이 — 런타임 2026-12-02(docs/PLAN_slot-depth.md). 층은 걷혔고 깊이는 슬롯마다 숫자 하나다. size(배율을 직접)는 당분간 함께 선다.
+            yield return new("depth", placement, "그 사람의 깊이 — 크기 · Y · 앞뒤 차례가 따라온다",
+                new[] { Slot(), Req("level", "깊이", ArgKind.Level), Duration("13fr"), Ease() });
             yield return new("size_reset", placement, "크기를 mid로 되돌린다",
                 new[] { Slot(), Duration("0", note: "초로만 적는다 — fr · s를 붙이지 않는다"), Ease() });
             yield return new("mirror", placement, "보는 방향을 뒤집는다",
                 new[] { Slot(), Word("direction", "방향", "", "left", "right", "toggle") });
-            yield return new("sibling_front", placement, "같은 층에서 맨 앞으로",
-                new[] { Slot() });
-            yield return new("sibling_back", placement, "같은 층에서 맨 뒤로",
-                new[] { Slot() });
             yield return new("char_visual", placement, "캐릭터 비주얼 프리셋을 건다",
                 new[] { Slot(), Name("preset", "효과", "char_visual"), Ranged(Number("intensity", "세기", "1"), 0f, 1f), Duration("8fr") });
             yield return new("char_visual_focus", placement, "말하는 사람을 밝게", CharVisual("13fr"));
@@ -138,6 +139,8 @@ namespace Ked.Presentation.Core
             yield return new("char_visual_outer_rim", placement, "바깥 테두리 빛", CharVisual("8fr"));
             yield return new("char_visual_clear", placement, "캐릭터 비주얼을 걷는다",
                 new[] { Slot(), Duration("8fr") });
+            yield return new("dim", placement, "그 슬롯을 어둡게 한다(검정을 곱한다) — 배경만 어둡게는 배경 슬롯에",
+                new[] { Slot(), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease() });
 
             // ── 카메라 ── 값 인자(줌 · x · y · 도)에는 생략값이 없다 — 빠지면 그 줄은 실행하지 않는다.
             yield return new("shot_zoom", camera, "렌즈의 줌",
@@ -173,17 +176,12 @@ namespace Ked.Presentation.Core
             yield return new("stage_mask", screen, "무대의 마스크를 움직인다",
                 new[] { Name("preset", "프리셋", "stage_mask"), Stage("stage01"), Duration("", note: "비우면 프리셋의 길이") });
             yield return new("stage_mask_reset", screen, "모든 무대의 마스크를 걷는다");
-            yield return new("stage_blur", screen, "무대의 층을 흐린다",
-                new[] { Layer("mid"), Ranged(Number("amount", "양", "1"), 0f, 1f), Stage("stage00") });
-            yield return new("stage_blur_reset", screen, "층의 흐림을 모두 걷는다");
-            yield return new("stage_dim", screen, "무대의 층을 어둡게 한다",
-                new[] { Layer("all", note: "all은 그 무대 전체"), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease(), Stage("stage00") });
-            yield return new("stage_dim_reset", screen, "어둡게 한 것을 모두 걷는다",
+            // 어둡게 — 그 무대에 선 리그 전부(런타임 2026-12-02 — 층을 골라 어둡게 하던 것은 걷혔다. 하나만은 dim 슬롯).
+            // 층 블러(stage_blur) · 초점 블러(depth_focus_*) · 앞뒤 순서(sibling_*)도 같은 날 걷혔다.
+            yield return new("stage_dim", screen, "그 무대에 선 것을 모두 어둡게 한다",
+                new[] { Word("scope", "범위", "all", "all"), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease(), Stage("stage00") });
+            yield return new("stage_dim_reset", screen, "어둡게 한 것을 모두 걷는다(무대 · 슬롯)",
                 new[] { Duration("0.3s"), Ease() });
-            yield return new("depth_focus_on", screen, "그 슬롯에 초점 — 나머지는 깊이 차이만큼 흐려진다",
-                new[] { Slot(), Number("max_blur", "최대 흐림", "1"), Duration("0.4s") });
-            yield return new("depth_focus_clear", screen, "깊이의 초점 블러를 걷는다",
-                new[] { Duration("0.4s") });
             yield return new("cutin_open", screen, "덮는 무대를 판 모양으로 띄운다",
                 new[]
                 {
@@ -277,8 +275,9 @@ namespace Ked.Presentation.Core
         private static CommandArgSpec Stage(string defaultToken)
             => new("stage", "무대", ArgKind.Name, defaultToken, catalog: "stage");
 
-        private static CommandArgSpec Layer(string defaultToken, string note = null)
-            => new("layer", "층", ArgKind.Name, defaultToken, catalog: "layer", note: note);
+        // 세울 때의 자리 라벨(far · back · mid · front · close) — 층은 걷혔고, 이 라벨은 그 슬롯의 처음 깊이다(런타임 2026-12-02).
+        private static CommandArgSpec Layer(string defaultToken)
+            => new("layer", "처음 깊이", ArgKind.Name, defaultToken, catalog: "layer");
 
         private static CommandArgSpec Word(string name, string label, string defaultToken, params string[] choices)
             => new(name, label, ArgKind.Token, defaultToken, choices: choices);
