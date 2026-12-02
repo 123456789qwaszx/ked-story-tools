@@ -551,6 +551,8 @@ K7을 지으며 구현에서 고른 것 — 소유자가 권장대로 정했다(
 
 **L-2의 지금 (2026-12-03) — 지었다.** `St.Authoring/Reading/SlotTimeline`(`SlotTimeline.Build(파일)` → `Before(줄)` → `StageSlots` — 자리별 묶음 `Places` · 쓴 글이 가리키는 슬롯 `Find` · 걷힌 슬롯 `Gone`)과 `BuiltinTuning`(내장 사본으로 지은 폴드의 튜닝). 파일의 커맨드를 모두 폴드에 넣고, 슬롯들의 모습이 달라진 자리만 든다. 폴드가 들지 않아 여기서 세는 것은 세운 줄과 배경의 이름뿐이다. 넣을 자리의 모습은 `Before(마지막 커맨드의 줄 + 1)`로 묻는다(L7). 시험 7(`SlotTimelineTests` — 자리별 묶음 · 줄 앞까지만 · 닫으면 사라짐 · 다시 연 화면 · 별칭과 캐릭터 키 · 넣을 자리 · 데모 대본). 화면은 아직 이것을 쓰지 않는다(L-3).
 
+**L-3의 지금 (2026-12-03) — 지었다.** 도메인 `St.Authoring/Reading/SlotChoices`(`StageSlots` + 그 대본의 후보 → 자리별 묶음 `Groups`과 그 줄에 없는 것 `Elsewhere`. 대본이 쓰던 별칭은 그 슬롯 곁에 선다). 화면 `Views/ArgField`의 `SlotChips`(자리마다 한 줄 — 이름 · 딱지. 딱지는 "누구" + 흐린 슬롯 키, 숨은 슬롯은 흐리게, 없는 것은 「… 이 줄에 없는 슬롯 N개」로 접힘. 살아 있는 것이 하나도 없으면 접지 않고 늘어놓는다) · `MainWindow.Cast`(`SlotsBefore` — 파일이 바뀔 때만 다시 접는다 · `SlotChoicesFor` — 새 이름을 짓는 칸은 뺀다(L6) · `LineAfterAnchor` — 더하기의 시점(L7). 더하기의 풀이 글도 같은 시점으로 옮겼다) · 더하기에서 앵커를 바꾸면 슬롯의 후보를 다시 센다. 시험 도메인 1 · 화면 5(`SlotChoiceTests` — 그림 `k10-slots-open` · `-folded` · `-unfolded` · `-add`). 쓰는 법은 `docs/USER-GUIDE.md`. 세우기 종류(`slot` · `cast` · `bg_spawn` · `actor`)는 연출가의 종류가 아니라 가운데에 뜨지 않는다 — L6의 칸이 화면에 서는 길은 그 커맨드가 든 카드를 넣을 때뿐이다. 남긴 것: 카드 한 장이 `slot`과 그 슬롯을 쓰는 커맨드를 함께 넣을 때, 넣기 전의 칸에서는 그 슬롯이 "이 줄에 없음"으로 보인다(아직 파일에 없다).
+
 ## 3. 그림
 
 ```

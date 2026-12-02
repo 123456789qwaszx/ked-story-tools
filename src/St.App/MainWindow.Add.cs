@@ -46,6 +46,13 @@ public partial class MainWindow
     /// <summary>넣으려고 채우고 있는 커맨드 — 어휘면 하나, 카드면 그 묶음의 것 전부.</summary>
     internal List<PendingCommand> Pending { get; } = [];
 
+    // 채우고 있는 커맨드마다의 칸 — Pending과 같은 차례. 오른쪽을 다시 지을 때마다 새로 선다.
+    private readonly List<FormGrid> _pendingFields = [];
+
+    /// <summary>채우고 있는 커맨드의 그 이름의 슬롯 칸에 보이는 후보 — 자리의 이름과 그 아래 딱지가 적는 글.</summary>
+    internal IReadOnlyList<(string Title, IReadOnlyList<string> Keys)> PendingSlotGroups(int command, string label)
+        => command < _pendingFields.Count && _pendingFields[command].Cell(label) is { } cell ? ArgField.SlotGroups(cell) : [];
+
     /// <summary>카드가 함께 두는 간격(앵커 · 길이).</summary>
     internal List<(string Anchor, string Duration)> PendingGaps { get; } = [];
 
@@ -211,6 +218,7 @@ public partial class MainWindow
         }
 
         IReadOnlyList<string> anchors = ShownOutline!.Steps.Select(s => s.Anchor).ToList();
+        _pendingFields.Clear();
 
         for (int i = 0; i < Pending.Count; i++)
         {
@@ -292,6 +300,7 @@ public partial class MainWindow
         };
 
         FormGrid fields = new();
+        _pendingFields.Add(fields);
 
         ComboBox anchor = new() { ItemsSource = anchors, SelectedItem = pending.Anchor, HorizontalAlignment = HorizontalAlignment.Stretch };
         anchor.SelectionChanged += (_, _) =>
@@ -299,9 +308,18 @@ public partial class MainWindow
             if (build == _inspectorBuild && anchor.SelectedItem is string picked)
             {
                 pending.Anchor = picked;
+
+                // 슬롯의 후보는 넣을 자리에 살아 있는 것이다 — 앵커가 바뀌면 다시 센다.
+                if (pending.Spec.Args.Any(a => a.Kind == ArgKind.Slot))
+                {
+                    RefreshInspector();
+                }
             }
         };
         fields.Add("앵커", anchor);
+
+        // 넣을 자리 — 그 앵커의 마지막 커맨드 뒤다. 슬롯의 후보와 풀이를 거기서 센다.
+        int at = LineAfterAnchor(pending.Anchor);
 
         for (int i = 0; i < pending.Spec.Args.Count; i++)
         {
@@ -311,7 +329,7 @@ public partial class MainWindow
             // 넣기 전이라 파일은 그대로다 — 적는 대로 채우던 것에 담긴다. 다시 지은 뒤에 오는 옛 칸의 글은 버린다.
             Control editor = ArgField.Create(
                 spec, pending.Values[i],
-                new ArgFieldOptions(Live: true, Candidates: Candidates(spec), Fill: pending.Placeholders[i], Describe: SlotExplainer(spec, ShownOutline?.Line.Line ?? 0)),
+                new ArgFieldOptions(Live: true, Candidates: Candidates(spec), Fill: pending.Placeholders[i], Describe: SlotExplainer(spec, at), Slots: SlotChoicesFor(pending.Spec.Name, spec, at)),
                 value =>
                 {
                     if (build == _inspectorBuild)

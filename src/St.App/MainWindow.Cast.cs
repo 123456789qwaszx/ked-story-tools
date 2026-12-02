@@ -30,6 +30,70 @@ public partial class MainWindow
         return cached.Cast;
     }
 
+    // 자리별로 살아 있는 슬롯 — 파일이 바뀔 때만 다시 접는다(코어의 폴드 — docs/PLAN.md §2.7).
+    private (string Path, int Revision, SlotTimeline Timeline)? _slots;
+
+    /// <summary>원문의 그 줄(1부터) 앞에서 자리별로 살아 있는 슬롯. 줄을 고르지 않았으면 빈 것.</summary>
+    private StageSlots SlotsBefore(int line)
+    {
+        if (_session is null || _lines.SelectedItem is not LibraryLine shown)
+        {
+            return StageSlots.Empty;
+        }
+
+        string path = shown.File.Script.Path;
+
+        if (_slots is not { } cached || cached.Path != path || cached.Revision != _session.Revision)
+        {
+            _slots = cached = (path, _session.Revision, SlotTimeline.Build(shown.File.Read));
+        }
+
+        return cached.Timeline.Before(line);
+    }
+
+    /// <summary>
+    /// 슬롯 칸의 후보를 자리별로 — 원문의 그 줄 앞에서 살아 있는 것은 선 자리 아래에, 없는 것은 따로.
+    /// 슬롯 칸이 아니거나 새 이름을 짓는 칸(<c>slot</c> · <c>bg_spawn</c>의 슬롯, <c>actor</c>의 별칭)이면 null — 그 칸은 대본에 쓰인 값을 그대로 늘어놓는다.
+    /// </summary>
+    private SlotChoices? SlotChoicesFor(string command, CommandArgSpec spec, int line)
+    {
+        if (spec.Kind != ArgKind.Slot || command is "slot" or "bg_spawn" || (command == "actor" && spec.Name == "alias"))
+        {
+            return null;
+        }
+
+        return SlotChoices.For(SlotsBefore(line), Candidates(spec));
+    }
+
+    /// <summary>
+    /// 고른 줄의 그 앵커에 커맨드를 넣으면 서는 자리(원문의 줄, 1부터) — 그 앵커까지의 마지막 커맨드 바로 뒤다.
+    /// 방금 적은 <c>slot</c> 다음에 넣는 <c>cast</c>의 칸에서 그 슬롯이 보여야 한다. 앞에 커맨드가 없으면 이 줄의 묶음 앞이다.
+    /// </summary>
+    private int LineAfterAnchor(string anchor)
+    {
+        if (ShownOutline?.Line is not { } line)
+        {
+            return 0;
+        }
+
+        int last = 0;
+
+        foreach (LineReadStep step in line.Steps)
+        {
+            foreach (LineReadCommand command in step.Commands)
+            {
+                last = Math.Max(last, command.Line);
+            }
+
+            if (step.Name == anchor)
+            {
+                break;
+            }
+        }
+
+        return last > 0 ? last + 1 : line.Block.IsEmpty ? line.Line : line.Block.FirstLine;
+    }
+
     /// <summary>그 칸이 슬롯이면, 원문의 그 줄 앞에서 누가 서 있는지 풀어 주는 함수. 슬롯 칸이 아니면 null.</summary>
     private Func<string, string?>? SlotExplainer(CommandArgSpec spec, int line)
         => spec.Kind == ArgKind.Slot ? slot => SlotCast.Describe(CastBefore(line), slot) : null;

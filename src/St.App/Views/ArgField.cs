@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Ked.Presentation.Core;
 using St.Authoring.Editing;
+using St.Authoring.Reading;
 
 namespace St.App.Views;
 
@@ -14,8 +15,10 @@ namespace St.App.Views;
 /// <param name="Candidates">값의 후보 — 누르는 딱지로 선다.</param>
 /// <param name="Fill">카드의 채울 자리 이름(표정 · 인물 …). 빈 칸에 흐리게 보인다.</param>
 /// <param name="Describe">값에 대한 풀이 — 슬롯 칸이면 거기 누가 서 있는가. 칸과 후보 딱지에 마우스를 올리면 뜬다. 풀 것이 없으면 null을 돌려준다.</param>
+/// <param name="Slots">슬롯 칸의 후보를 자리별로 묶은 것 — 주면 <paramref name="Candidates"/> 대신 이것이 선다(본 무대 · 덮는 화면의 이름 아래에, "누구"를 앞세워).</param>
 internal sealed record ArgFieldOptions(
-    bool Enabled = true, bool Live = false, IReadOnlyList<string>? Candidates = null, string? Fill = null, Func<string, string?>? Describe = null);
+    bool Enabled = true, bool Live = false, IReadOnlyList<string>? Candidates = null, string? Fill = null, Func<string, string?>? Describe = null,
+    SlotChoices? Slots = null);
 
 /// <summary>
 /// 커맨드의 인자 칸 하나를 화면의 칸으로 — 갈래가 모양을 정한다(docs/PLAN.md §4.5 · §4.6):
@@ -145,11 +148,19 @@ internal static class ArgField
 
     /// <summary>칸에 딸린 후보 딱지의 수(펴고 접는 딱지는 빼고). 후보가 없는 칸이면 0.</summary>
     public static int CandidateCount(Control cell)
-        => Chips(cell)?.Children.Count(c => !Equals(c.Tag, MoreTag)) ?? 0;
+        => SlotsOf(cell) is { } slots
+            ? slots.Shown.Sum(g => g.Keys.Count)
+            : Chips(cell)?.Children.Count(c => !Equals(c.Tag, MoreTag)) ?? 0;
 
     /// <summary>후보를 모두 펴거나 다시 접는다 — 끝의 딱지를 누른 것과 같다. 펼 것이 없으면 false.</summary>
     public static bool ToggleCandidates(Control cell)
     {
+        if (SlotsOf(cell) is { } slots)
+        {
+            slots.Toggle?.Invoke();
+            return slots.Toggle is not null;
+        }
+
         if (Chips(cell) is not { Tag: Action toggle } chips || chips.Children.All(c => !Equals(c.Tag, MoreTag)))
         {
             return false;
@@ -159,7 +170,25 @@ internal static class ArgField
         return true;
     }
 
+    /// <summary>슬롯 칸에 보이는 후보 — 자리의 이름과 그 아래 딱지가 적는 글, 위에서부터(테스트 손잡이). 자리별 후보가 없는 칸이면 빈 목록.</summary>
+    public static IReadOnlyList<(string Title, IReadOnlyList<string> Keys)> SlotGroups(Control cell)
+        => SlotsOf(cell) is { } slots ? [.. slots.Shown.Select(g => (g.Title, (IReadOnlyList<string>)[.. g.Keys]))] : [];
+
+    /// <summary>슬롯 후보의 딱지를 누른 것과 같다(테스트 손잡이). 보이는 딱지에 그 글이 없으면 false.</summary>
+    public static bool PickSlot(Control cell, string key)
+    {
+        if (SlotsOf(cell) is not { } slots || !slots.Picks.TryGetValue(key, out Action? pick))
+        {
+            return false;
+        }
+
+        pick();
+        return true;
+    }
+
     private static WrapPanel? Chips(Control cell) => (cell as Panel)?.Children.OfType<WrapPanel>().FirstOrDefault();
+
+    private static SlotPanel? SlotsOf(Control cell) => (cell as Panel)?.Children.OfType<SlotPanel>().FirstOrDefault();
 
     // 글 칸에 Enter를 친 것과 같다 — 칸이 제 손으로 알린다.
     private static void Commit(TextBox box) => box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
@@ -294,6 +323,12 @@ internal static class ArgField
             return WithSlider(spec, box, range, Send);
         }
 
+        // 슬롯 칸 — 후보가 자리별로 선다.
+        if (options.Enabled && options.Slots is { } slots && (slots.Groups.Count > 0 || slots.Elsewhere.Count > 0))
+        {
+            return new StackPanel { Spacing = 3, Children = { box, SlotChips(box, slots, options.Describe, Send) } };
+        }
+
         if (!options.Enabled || options.Candidates is not { Count: > 0 } candidates)
         {
             return box;
@@ -354,6 +389,180 @@ internal static class ArgField
         Fill();
 
         return new StackPanel { Spacing = 3, Children = { box, chips } };
+    }
+
+    // 자리의 이름이 서는 너비 — 딱지들의 왼쪽이 줄마다 맞는다.
+    private const double PlaceTitleWidth = 52;
+    private const string ElsewhereTitle = "이 줄에 없음";
+    private const string HiddenNote = "숨어 있다 — fade_in 전이거나 fade_out했다";
+
+    /// <summary>슬롯 후보의 묶음 — 자리마다 한 줄. 테스트가 보이는 것과 누르는 것을 여기서 읽는다.</summary>
+    private sealed class SlotPanel : StackPanel
+    {
+        /// <summary>보이는 줄 — 자리의 이름과 딱지가 적는 글.</summary>
+        public List<(string Title, List<string> Keys)> Shown { get; } = [];
+
+        /// <summary>딱지가 적는 글 → 누르면 하는 일.</summary>
+        public Dictionary<string, Action> Picks { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>"이 줄에 없는 슬롯"을 펴고 접는다. 접을 것이 없으면 null.</summary>
+        public Action? Toggle { get; set; }
+    }
+
+    /// <summary>
+    /// 슬롯 칸의 후보(docs/PLAN.md §2.7 L3 ~ L5) — 그 줄에 살아 있는 슬롯이 선 자리(본 무대 · 덮는 화면의 이름) 아래에 선다.
+    /// 딱지는 "누구"를 앞세우고 슬롯 키를 뒤에 흐리게 단다. 숨은 슬롯은 흐리다. 그 줄에 없는 슬롯은 접혀 있다 —
+    /// 살아 있는 것이 하나도 없으면(무대를 세우는 줄 앞이다) 접지 않고 그대로 늘어놓는다.
+    /// </summary>
+    private static SlotPanel SlotChips(TextBox box, SlotChoices slots, Func<string, string?>? describe, Action send)
+    {
+        SlotPanel panel = new() { Spacing = 2 };
+        bool foldable = slots.Groups.Count > 0 && slots.Elsewhere.Count > 0;
+        bool expanded = !foldable;
+
+        Border Chip(string key, string? who, bool faint, string? note, List<string> keys)
+        {
+            bool current = key == (box.Text ?? string.Empty).Trim();
+            StackPanel content = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
+
+            if (who is not null)
+            {
+                TextBlock name = new() { Text = who, FontSize = 12 };
+
+                if (faint)
+                {
+                    name.Foreground = Palette.Faint;
+                }
+
+                content.Children.Add(name);
+            }
+
+            content.Children.Add(new TextBlock
+            {
+                Text = key,
+                FontSize = who is null ? 12 : 11,
+                FontFamily = Palette.Mono,
+                Foreground = who is null && !faint ? Palette.Dim : Palette.Faint,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+
+            Border chip = new()
+            {
+                Background = current ? Palette.Picked : Palette.Raised,
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 1),
+                Margin = new Thickness(0, 0, 4, 3),
+                VerticalAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Child = content,
+            };
+
+            string? about = describe?.Invoke(key);
+
+            if ((note is null ? about : about is null ? note : $"{about}\n{note}") is { } tip)
+            {
+                ToolTip.SetTip(chip, tip);
+            }
+
+            void Pick()
+            {
+                box.Text = key;
+                send();
+            }
+
+            chip.PointerPressed += (_, _) => Pick();
+            panel.Picks[key] = Pick;
+            keys.Add(key);
+            return chip;
+        }
+
+        void Row(string title, List<string> keys, IEnumerable<Control> chips)
+        {
+            WrapPanel wrap = new();
+            wrap.Children.AddRange(chips);
+
+            TextBlock caption = new()
+            {
+                Text = title,
+                Width = PlaceTitleWidth,
+                FontSize = 11,
+                Foreground = Palette.Faint,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 2, 6, 0),
+            };
+            ToolTip.SetTip(caption, title);
+            DockPanel.SetDock(caption, Dock.Left);
+
+            panel.Children.Add(new DockPanel { Children = { caption, wrap } });
+            panel.Shown.Add((title, keys));
+        }
+
+        Border More(string text, string tip)
+        {
+            Border more = Palette.Chip(text, Palette.Faint, Brushes.Transparent);
+            more.Tag = MoreTag;
+            more.Margin = new Thickness(0, 0, 4, 3);
+            more.Cursor = new Cursor(StandardCursorType.Hand);
+            ToolTip.SetTip(more, tip);
+            more.PointerPressed += (_, e) =>
+            {
+                Toggle();
+                e.Handled = true;
+            };
+            return more;
+        }
+
+        void Fill()
+        {
+            panel.Children.Clear();
+            panel.Shown.Clear();
+            panel.Picks.Clear();
+
+            foreach (SlotChoiceGroup group in slots.Groups)
+            {
+                List<string> keys = [];
+                Row(group.Title, keys, [.. group.Slots.Select(s => Chip(s.Key, s.Who ?? "빈 슬롯", !s.Visible, s.Visible ? null : HiddenNote, keys))]);
+            }
+
+            if (slots.Elsewhere.Count == 0)
+            {
+                return;
+            }
+
+            if (!expanded)
+            {
+                WrapPanel folded = new() { Children = { More($"… 이 줄에 없는 슬롯 {slots.Elsewhere.Count}개", "아직 세우지 않았거나 닫혀 사라진 슬롯을 편다") } };
+                panel.Children.Add(folded);
+                return;
+            }
+
+            List<string> elsewhere = [];
+            List<Control> chips = [.. slots.Elsewhere.Select(key => Chip(key, null, foldable, null, elsewhere))];
+
+            if (foldable)
+            {
+                chips.Add(More("접기", "이 줄에 살아 있는 슬롯만 보인다"));
+                Row(ElsewhereTitle, elsewhere, chips);
+            }
+            else
+            {
+                // 살아 있는 슬롯이 없다 — 자리의 이름 없이 대본에 쓰인 슬롯을 그대로 늘어놓는다.
+                WrapPanel flat = new();
+                flat.Children.AddRange(chips);
+                panel.Children.Add(flat);
+                panel.Shown.Add((string.Empty, elsewhere));
+            }
+        }
+
+        void Toggle()
+        {
+            expanded = !expanded;
+            Fill();
+        }
+
+        panel.Toggle = foldable ? Toggle : null;
+        Fill();
+        return panel;
     }
 
     private static Control ChoiceField(CommandArgSpec spec, string written, ArgFieldOptions options, Action<string?> commit)

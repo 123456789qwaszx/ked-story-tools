@@ -119,7 +119,7 @@ public partial class MainWindow
         {
             Control editor = ArgField.Create(
                 arg.Spec, arg.Written ? arg.Value : string.Empty,
-                new ArgFieldOptions(editable, Candidates: Candidates(arg.Spec), Describe: SlotExplainer(arg.Spec, command.Source)),
+                new ArgFieldOptions(editable, Candidates: Candidates(arg.Spec), Describe: SlotExplainer(arg.Spec, command.Source), Slots: SlotChoicesFor(command.Name, arg.Spec, command.Source)),
                 value => Commit(build, new SetValue(command.Address, arg.Name, value)));
 
             fields.Add(arg.Label, editor, arg.Spec.Note, arg.Spec);
@@ -433,6 +433,14 @@ public partial class MainWindow
     /// <summary>그 칸의 후보를 모두 펴거나 다시 접는다. 펼 것이 없으면 false.</summary>
     internal bool ToggleFieldCandidates(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell && ArgField.ToggleCandidates(cell);
+
+    /// <summary>오른쪽의 그 이름의 슬롯 칸에 보이는 후보 — 자리의 이름과 그 아래 딱지가 적는 글. 자리별 후보가 없는 칸이면 빈 목록.</summary>
+    internal IReadOnlyList<(string Title, IReadOnlyList<string> Keys)> FieldSlotGroups(string label)
+        => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.SlotGroups(cell) : [];
+
+    /// <summary>오른쪽의 그 이름의 슬롯 칸에서 후보 딱지를 누른다. 보이는 딱지에 그 글이 없으면 false.</summary>
+    internal bool PickFieldSlot(string label, string key)
+        => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell && ArgField.PickSlot(cell, key);
 
     /// <summary>오른쪽의 그 이름의 칸에 마우스를 올리면 뜨는 글. 없으면 null.</summary>
     internal string? FieldTip(string label)

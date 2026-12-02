@@ -133,6 +133,38 @@ public class SlotTimelineTests
     }
 
     [Fact]
+    public void 칸의_후보는_살아_있는_것을_자리_아래에_없는_것을_따로_둔다()
+    {
+        SlotTimeline timeline = Build();
+
+        // 대본에 많이 쓰인 차례의 후보 — 슬롯 키와 별칭.
+        string[] candidates = ["s3", "s1", "win", "hero", "bg", "pbg"];
+
+        SlotChoices open = SlotChoices.For(timeline.Before(13), candidates);
+
+        Assert.Equal(new[] { "본 무대", "win" }, open.Groups.Select(g => g.Title).ToArray());
+
+        // 본 무대 — 슬롯 곁에 대본이 쓰던 별칭이 선다. 배경은 아직 숨어 있다.
+        Assert.Equal(
+            new[] { new SlotChoice("s1", "nazuna", true), new SlotChoice("hero", "nazuna", true), new SlotChoice("bg", "배경 room", false) },
+            open.Groups[0].Slots.ToArray());
+        Assert.Equal(new[] { new SlotChoice("s3", "leafia", false) }, open.Groups[1].Slots.ToArray());
+
+        // 그 줄에 없는 것 — 아직 세우지 않은 슬롯. 슬롯이 아닌 글(화면의 이름)도 여기 남는다.
+        Assert.Equal(new[] { "win", "pbg" }, open.Elsewhere.ToArray());
+
+        // 닫힌 뒤에는 덮는 화면의 슬롯이 없는 쪽으로 간다.
+        SlotChoices closed = SlotChoices.For(timeline.Before(16), candidates);
+
+        Assert.Equal(new[] { "본 무대" }, closed.Groups.Select(g => g.Title).ToArray());
+        Assert.Equal(new[] { "s3", "win", "pbg" }, closed.Elsewhere.ToArray());
+
+        // 아무것도 서지 않은 자리 — 후보가 그대로 남는다.
+        Assert.Empty(SlotChoices.For(StageSlots.Empty, candidates).Groups);
+        Assert.Equal(candidates, SlotChoices.For(StageSlots.Empty, candidates).Elsewhere.ToArray());
+    }
+
+    [Fact]
     public void 데모_대본을_끝까지_접는다()
     {
         YarnFileRead file = YarnLineReader.ReadFile(Scripts.Demo, Scripts.DemoPath, StageCommandSpecTable.Default);
