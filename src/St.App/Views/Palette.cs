@@ -18,6 +18,9 @@ internal static class Palette
     public static readonly IBrush Edited = Brush.Parse("#6FCF97");
     public static readonly IBrush Picked = Brush.Parse("#334A90D9");
 
+    /// <summary>덮는 화면 — 그 이름의 꼬리표 · 슬롯 후보의 자리 이름(§2.8 M1). 화면 종류의 색과 같다.</summary>
+    public static readonly IBrush Overlay = Brush.Parse("#C58AF9");
+
     public static readonly FontFamily Mono = new("Cascadia Mono,Consolas,Menlo,monospace");
 
     /// <summary>종류의 색. 연출가의 종류가 아닌 것(세우기 · 소리 · 시간)은 회색이다.</summary>
@@ -31,6 +34,67 @@ internal static class Palette
         CommandKind.Screen => Brush.Parse("#C58AF9"),
         _ => Faint,
     };
+
+    /// <summary>
+    /// 슬롯 딱지(§2.8 M1 · M2) — 칸의 이름 · 누구 · 흐린 슬롯 키 · 덮는 화면의 꼬리표. 숨은 슬롯은 "누구"가 흐리고,
+    /// 사라진 슬롯을 부르면 경고색이다.
+    /// </summary>
+    public static Border SlotChip(string label, St.Authoring.Reading.SlotBadge badge)
+    {
+        StackPanel content = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
+
+        content.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = badge.Gone ? Warning : Dim, VerticalAlignment = VerticalAlignment.Center });
+
+        if (badge.Who is not null)
+        {
+            TextBlock who = new() { Text = badge.Who, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+
+            if (!badge.Visible)
+            {
+                who.Foreground = Faint;
+            }
+
+            content.Children.Add(who);
+        }
+
+        content.Children.Add(new TextBlock
+        {
+            Text = badge.Key,
+            FontFamily = Mono,
+            FontSize = badge.Who is null ? 12 : 11,
+            Foreground = badge.Gone ? Warning : badge.Who is null ? Dim : Faint,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+
+        if (badge.Overlay is not null)
+        {
+            content.Children.Add(new Border
+            {
+                BorderBrush = badge.Gone ? Warning : Overlay,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(4, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = badge.Overlay, FontSize = 11, Foreground = badge.Gone ? Warning : Overlay },
+            });
+        }
+
+        if (badge.Gone)
+        {
+            content.Children.Add(new TextBlock { Text = "사라짐", FontSize = 11, Foreground = Warning, VerticalAlignment = VerticalAlignment.Center });
+        }
+
+        return new Border
+        {
+            Background = Raised,
+            BorderBrush = badge.Gone ? Warning : null,
+            BorderThickness = new Thickness(badge.Gone ? 1 : 0),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = content,
+        };
+    }
 
     /// <summary>둥근 딱지 — 값 · 간격 · 앵커 이름.</summary>
     public static Border Chip(string text, IBrush? foreground = null, IBrush? background = null, FontFamily? font = null)

@@ -165,32 +165,54 @@ public class SlotTimelineTests
     }
 
     [Fact]
-    public void 화면의_글은_자리와_사라진_까닭을_말한다()
+    public void 화면의_글은_줄을_나눠_자리와_사라진_까닭을_말한다()
     {
         YarnFileRead file = YarnLineReader.ReadFile(Script, "a.yarn", StageCommandSpecTable.Default);
         SlotTimeline timeline = SlotTimeline.Build(file);
         string? At(int line, string slot) => SlotCast.Describe(SlotCast.Before(file, line), timeline.Before(line), slot);
+        const string hidden = "\n" + SlotCast.HiddenNote;
 
-        // 본 무대 — 자리를 따로 말하지 않는다. 별칭도 그 슬롯을 말한다.
-        Assert.Equal("s1 — nazuna · 포즈 a · 표정 06 (5행에서 세웠다)", At(13, "s1"));
-        Assert.Equal("hero(= s1) — nazuna · 포즈 a · 표정 06 (5행에서 세웠다)", At(13, "hero"));
+        // 첫 줄은 슬롯과 자리, 다음 줄은 누구인지. 별칭도 그 슬롯을 말한다.
+        Assert.Equal("s1 — 본 무대\nnazuna · 포즈 a · 표정 06 (5행에서 세웠다)", At(13, "s1"));
+        Assert.Equal("hero(= s1) — 본 무대\nnazuna · 포즈 a · 표정 06 (5행에서 세웠다)", At(13, "hero"));
 
-        // 숨은 것은 그렇다는 줄이 붙는다 — 배경은 bg_fade_in 전이다.
-        Assert.Equal("bg — 배경 room (3행에서 세웠다)\n숨어 있다 — fade_in 전이거나 fade_out했다", At(13, "bg"));
+        // 숨은 것은 그 아래에 줄이 붙는다 — 배경은 bg_fade_in 전이다.
+        Assert.Equal("bg — 본 무대\n배경 room (3행에서 세웠다)" + hidden, At(13, "bg"));
 
         // 덮는 화면 — 그 이름을 말한다. cast 전에는 빈 슬롯이다.
-        Assert.Equal("s3 — 빈 슬롯 · 덮는 화면 win (10행에서 세웠다)\n" + SlotCast.HiddenNote, At(11, "s3"));
-        Assert.Equal("s3 — leafia · 포즈 a · 표정 05 · 덮는 화면 win (11행에서 세웠다)\n" + SlotCast.HiddenNote, At(13, "s3"));
+        Assert.Equal("s3 — 덮는 화면 win\n빈 슬롯 (10행에서 세웠다)" + hidden, At(11, "s3"));
+        Assert.Equal("s3 — 덮는 화면 win\nleafia · 포즈 a · 표정 05 (11행에서 세웠다)" + hidden, At(13, "s3"));
 
         // 닫혀 사라졌다 — 어느 줄의 무엇이 닫았는가.
-        Assert.Equal("s3 — 15행의 cutin_close win에서 닫혀 사라졌다(덮는 화면 win에 서 있었다). 다시 쓰려면 다시 세운다", At(16, "s3"));
+        Assert.Equal("s3 — 사라졌다\n15행의 cutin_close win에서 함께 사라졌다(덮는 화면 win에 서 있었다)\n다시 쓰려면 다시 세운다", At(16, "s3"));
 
         // 같은 키로 다시 섰다 — 옛 사람을 말하지 않는다.
-        Assert.Equal("s3 — 빈 슬롯 · 덮는 화면 win (18행에서 세웠다)\n" + SlotCast.HiddenNote, At(21, "s3"));
+        Assert.Equal("s3 — 덮는 화면 win\n빈 슬롯 (18행에서 세웠다)" + hidden, At(21, "s3"));
 
-        // 폴드가 모르는 슬롯은 앞에서 센 것만으로 말한다.
+        // 폴드가 모르는 슬롯은 앞에서 센 것만으로 한 줄로 말한다.
         Assert.StartsWith("s9 — 이 앞에서 세운 캐릭터가 없다", At(13, "s9"));
         Assert.Null(At(13, " "));
+    }
+
+    [Fact]
+    public void 가운데의_딱지는_누구와_덮는_화면을_앞세운다()
+    {
+        SlotTimeline timeline = Build();
+
+        Assert.Equal("nazuna s1", SlotBadge.For(timeline.Before(13), "s1")!.ToString());
+        Assert.Equal("nazuna hero", SlotBadge.For(timeline.Before(13), "hero")!.ToString());
+        Assert.Equal("배경 room bg (숨음)", SlotBadge.For(timeline.Before(13), "bg")!.ToString());
+        Assert.Equal("leafia s3 ▸win (숨음)", SlotBadge.For(timeline.Before(13), "s3")!.ToString());
+        Assert.Equal("빈 슬롯 s3 ▸win (숨음)", SlotBadge.For(timeline.Before(11), "s3")!.ToString());
+
+        // 닫혀 사라진 슬롯을 부른다 — 누구는 없고, 서 있던 화면과 사라졌다는 표시.
+        SlotBadge gone = SlotBadge.For(timeline.Before(16), "s3")!;
+        Assert.True(gone.Gone);
+        Assert.Equal("s3 ▸win (사라짐)", gone.ToString());
+
+        // 폴드가 모르는 슬롯 — 딱지를 짓지 않는다(지금 그대로 보인다).
+        Assert.Null(SlotBadge.For(timeline.Before(13), "s9"));
+        Assert.Null(SlotBadge.For(timeline.Before(13), " "));
     }
 
     [Fact]

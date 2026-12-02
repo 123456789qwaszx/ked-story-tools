@@ -8,13 +8,14 @@ namespace St.Authoring.Reading;
 /// <param name="Background">배경 슬롯인가(<c>bg_spawn</c>) — 그러면 Character가 배경의 이름이다.</param>
 public sealed record CastInfo(string Slot, string Character, string Pose, string Face, int Line, bool Background = false)
 {
-    /// <summary>화면의 한 줄 — "s1 — nazuna · 포즈 a · 표정 06 (12행에서 세웠다)". 덮는 화면에 섰으면 그 이름이 든다 — "… · 덮는 화면 win (12행에서 세웠다)".</summary>
-    /// <param name="overlay">선 덮는 화면의 이름. 본 무대이거나 자리를 모르면 null.</param>
-    public string Describe(string written, string? overlay = null)
+    /// <summary>누구인가 — "nazuna · 포즈 a · 표정 06" · "배경 room".</summary>
+    public string Who => Background ? $"배경 {Character}" : $"{Character} · 포즈 {Pose} · 표정 {Face}";
+
+    /// <summary>화면의 한 줄 — "s1 — nazuna · 포즈 a · 표정 06 (12행에서 세웠다)".</summary>
+    public string Describe(string written)
     {
         string head = written == Slot ? Slot : $"{written}(= {Slot})";
-        string who = Background ? $"배경 {Character}" : $"{Character} · 포즈 {Pose} · 표정 {Face}";
-        return $"{head} — {who}{SlotCast.Place(overlay)} ({Line}행에서 세웠다)";
+        return $"{head} — {Who} ({Line}행에서 세웠다)";
     }
 }
 
@@ -111,9 +112,10 @@ public static class SlotCast
     public const string HiddenNote = "숨어 있다 — fade_in 전이거나 fade_out했다";
 
     /// <summary>
-    /// 슬롯 칸에 띄울 글에 자리를 더한 것(docs/PLAN.md §2.7 L8) — 덮는 화면에 섰으면 그 이름을, 숨어 있으면 그렇다는 줄을,
-    /// 덮는 화면을 닫아 사라졌으면 어느 줄의 무엇이 닫았는지를 말한다. 살아 있는지는 폴드(<paramref name="stage"/>)가 안다 —
-    /// 폴드가 모르는 슬롯(슬롯을 세우지 않고 쓴 대본 · 대사창의 초상)은 <paramref name="cast"/>만으로 말한다.
+    /// 슬롯 칸에 띄울 글에 자리를 더한 것(docs/PLAN.md §2.7 L8 · §2.8 M1) — 줄을 나눈다: 첫 줄은 슬롯과 자리(본 무대 · 덮는 화면의 이름),
+    /// 다음 줄은 누구인지와 세운 줄, 숨어 있으면 그 아래에 그렇다는 줄. 덮는 화면을 닫아 사라졌으면 어느 줄의 무엇이 닫았는지를 말한다.
+    /// 살아 있는지는 폴드(<paramref name="stage"/>)가 안다 — 폴드가 모르는 슬롯(슬롯을 세우지 않고 쓴 대본 · 대사창의 초상)은
+    /// <paramref name="cast"/>만으로 한 줄로 말한다.
     /// </summary>
     public static string? Describe(IReadOnlyDictionary<string, CastInfo> cast, StageSlots stage, string slot)
     {
@@ -132,22 +134,18 @@ public static class SlotCast
         {
             // 별칭으로 적었으면 그 별칭이 가리키던 슬롯이 걷혔는지 본다.
             return (stage.Gone(key) ?? (info is null ? null : stage.Gone(info.Slot))) is { } gone
-                ? $"{key} — {gone.Line}행의 {gone.Command}에서 닫혀 사라졌다(덮는 화면 {gone.Place}에 서 있었다). 다시 쓰려면 다시 세운다"
+                ? $"{key} — 사라졌다\n{gone.Line}행의 {gone.Command}에서 함께 사라졌다(덮는 화면 {gone.Place}에 서 있었다)\n다시 쓰려면 다시 세운다"
                 : Describe(cast, key);
         }
 
-        string? overlay = alive.Place == StageRoles.MainStageKey ? null : alive.Place;
-        string hidden = alive.Visible ? string.Empty : $"\n{HiddenNote}";
+        string head = key == alive.Key ? key : $"{key}(= {alive.Key})";
+        string place = alive.Place == StageRoles.MainStageKey ? SlotChoices.MainTitle : $"덮는 화면 {alive.Place}";
 
         // 앞에서 센 캐릭터가 지금 선 것과 같을 때만 포즈 · 표정까지 말한다 — 닫혔다가 같은 키로 다시 선 슬롯에 옛 사람을 말하지 않는다.
-        if (info is not null && info.Slot == alive.Key && info.Character == (info.Background ? alive.Background : alive.Character))
-        {
-            return info.Describe(key, overlay) + hidden;
-        }
+        string who = info is not null && info.Slot == alive.Key && info.Character == (info.Background ? alive.Background : alive.Character)
+            ? $"{info.Who} ({info.Line}행에서 세웠다)"
+            : $"{alive.Who ?? "빈 슬롯"} ({alive.Line}행에서 세웠다)";
 
-        string head = key == alive.Key ? key : $"{key}(= {alive.Key})";
-        return $"{head} — {alive.Who ?? "빈 슬롯"}{Place(overlay)} ({alive.Line}행에서 세웠다){hidden}";
+        return $"{head} — {place}\n{who}{(alive.Visible ? string.Empty : $"\n{HiddenNote}")}";
     }
-
-    internal static string Place(string? overlay) => overlay is null ? string.Empty : $" · 덮는 화면 {overlay}";
 }

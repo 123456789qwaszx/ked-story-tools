@@ -1,4 +1,5 @@
 using Ked.Presentation.Core;
+using St.Authoring.Editing;
 using St.Authoring.Reading;
 
 namespace St.App;
@@ -63,6 +64,22 @@ public partial class MainWindow
         }
 
         return SlotChoices.For(SlotsBefore(line), Candidates(spec));
+    }
+
+    /// <summary>가운데의 슬롯 딱지(§2.8 M2) — 원문의 그 줄 앞에서 그 슬롯이 어떤가. 슬롯 칸이 아니거나 폴드가 그 슬롯을 모르면 null.</summary>
+    private SlotBadge? SlotBadgeOf(CommandArgSpec spec, int line, string value)
+        => spec.Kind == ArgKind.Slot ? SlotBadge.For(SlotsBefore(line), value) : null;
+
+    /// <summary>가운데에 보이는 그 커맨드의 슬롯 딱지(테스트 손잡이) — 칸의 차례. 커맨드가 보이지 않으면 빈 목록.</summary>
+    internal IReadOnlyList<SlotBadge> SlotBadgesOf(string address)
+    {
+        if (!CommandAddress.TryParse(address, out CommandAddress parsed, out _)
+            || ShownOutline?.Steps.SelectMany(s => s.Commands).FirstOrDefault(c => c.Address == parsed) is not { } command)
+        {
+            return [];
+        }
+
+        return [.. command.Args.Where(a => a.Value.Length > 0).Select(a => SlotBadgeOf(a.Spec, command.Source, a.Value)).OfType<SlotBadge>()];
     }
 
     /// <summary>

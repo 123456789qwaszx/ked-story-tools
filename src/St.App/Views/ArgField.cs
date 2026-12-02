@@ -473,7 +473,7 @@ internal static class ArgField
             return chip;
         }
 
-        void Row(string title, List<string> keys, IEnumerable<Control> chips)
+        void Row(string title, List<string> keys, IEnumerable<Control> chips, IBrush? titleBrush = null)
         {
             WrapPanel wrap = new();
             wrap.Children.AddRange(chips);
@@ -483,7 +483,7 @@ internal static class ArgField
                 Text = title,
                 Width = PlaceTitleWidth,
                 FontSize = 11,
-                Foreground = Palette.Faint,
+                Foreground = titleBrush ?? Palette.Faint,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 Margin = new Thickness(0, 2, 6, 0),
             };
@@ -518,7 +518,8 @@ internal static class ArgField
             foreach (SlotChoiceGroup group in slots.Groups)
             {
                 List<string> keys = [];
-                Row(group.Title, keys, [.. group.Slots.Select(s => Chip(s.Key, s.Who ?? "빈 슬롯", !s.Visible, keys))]);
+                // 덮는 화면의 이름은 그 색으로 — 가운데의 꼬리표와 같다(§2.8 M1).
+                Row(group.Title, keys, [.. group.Slots.Select(s => Chip(s.Key, s.Who ?? "빈 슬롯", !s.Visible, keys))], group.Main ? null : Palette.Overlay);
             }
 
             if (slots.Elsewhere.Count == 0)

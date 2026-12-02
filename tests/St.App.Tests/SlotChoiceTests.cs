@@ -100,6 +100,43 @@ public class SlotChoiceTests
     }
 
     [Fact]
+    public void 가운데의_슬롯_딱지는_누구와_덮는_화면을_앞세운다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _) = Open("t2");
+
+            // 컷인 안의 face — 덮는 화면 win의 꼬리표가 붙고, fade_in이 없어 숨어 있다.
+            Assert.Equal(new[] { "leafia s3 ▸win (숨음)" }, window.SlotBadgesOf("t2/start/expression/0").Select(b => b.ToString()).ToArray());
+            RenderShots.Save(window, "k11-slot-badge");
+
+            // 컷인을 닫은 뒤의 face s1 — 본 무대라 꼬리표가 없다.
+            window.SelectLine("t3");
+            Assert.Equal(new[] { "nazuna s1" }, window.SlotBadgesOf("t3/start/expression/0").Select(b => b.ToString()).ToArray());
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 사라진_슬롯을_부르면_가운데의_딱지가_그렇다고_말한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open("t3");
+
+            // 컷인을 닫은 뒤의 face를 s3으로 고친다 — s3은 함께 사라졌다.
+            Assert.True(window.SelectCommand("t3/start/expression/0"));
+            Assert.True(window.EditField("슬롯", "s3"));
+            Assert.Contains("<<at start face s3 07>>", File.ReadAllText(path));
+
+            Assert.Equal(new[] { "s3 ▸win (사라짐)" }, window.SlotBadgesOf("t3/start/expression/0").Select(b => b.ToString()).ToArray());
+            Assert.StartsWith("s3 — 사라졌다\n16행의 cutin_close win에서 함께 사라졌다", window.FieldTip("슬롯"));
+            RenderShots.Save(window, "k11-slot-gone");
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void 새_이름을_짓는_칸은_자리별로_묶지_않는다()
     {
         HeadlessUi.Run(() =>
