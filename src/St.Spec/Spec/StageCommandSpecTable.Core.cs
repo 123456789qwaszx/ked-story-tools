@@ -17,7 +17,7 @@ namespace Ked.Presentation.Core
         //   fade_in · fade_out · fade   노드는 초상이지만 "누가 무대에 있는가"는 자리와 구도
         //   mirror · size · size_reset  노드는 초상이지만 보는 방향 · 그 사람의 크기는 자리와 구도
         //   depth                       슬롯의 깊이(크기 · Y · 그리는 차례 · 카메라 반응) — 그 사람이 선 자리라 자리와 구도
-        //   dim                         그 슬롯을 어둡게 — char_visual*과 같은 자리(D3). 무대 전부(stage_dim)는 화면
+        //   dim                         슬롯에 걸지만 종류는 화면 — 쓰임이 "배경만 어둡게"이고(작업공간의 카드 D04), 무대 전부(stage_dim)와 한 묶음이다
         //   char_visual*                듣는 사람을 어둡게 — 자리와 구도(소유자 D3)
         //   bg_*                        캐스팅하지 않은 슬롯이지만 배경은 화면(bg_spawn은 세우기)
         //   face · face_swap            초상의 연기 축이지만 얼굴은 표정 — 연출가가 따로 고친다(D13)
@@ -139,8 +139,6 @@ namespace Ked.Presentation.Core
             yield return new("char_visual_outer_rim", placement, "바깥 테두리 빛", CharVisual("8fr"));
             yield return new("char_visual_clear", placement, "캐릭터 비주얼을 걷는다",
                 new[] { Slot(), Duration("8fr") });
-            yield return new("dim", placement, "그 슬롯을 어둡게 한다(검정을 곱한다) — 배경만 어둡게는 배경 슬롯에",
-                new[] { Slot(), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease() });
 
             // ── 카메라 ── 값 인자(줌 · x · y · 도)에는 생략값이 없다 — 빠지면 그 줄은 실행하지 않는다.
             yield return new("shot_zoom", camera, "렌즈의 줌",
@@ -182,6 +180,8 @@ namespace Ked.Presentation.Core
                 new[] { Word("scope", "범위", "all", "all"), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease(), Stage("stage00") });
             yield return new("stage_dim_reset", screen, "어둡게 한 것을 모두 걷는다(무대 · 슬롯)",
                 new[] { Duration("0.3s"), Ease() });
+            yield return new("dim", screen, "그 슬롯을 어둡게 한다(검정을 곱한다) — 배경만 어둡게는 배경 슬롯에",
+                new[] { Slot(), Ranged(Req("amount", "세기", ArgKind.Number), 0f, 1f), Duration("0.3s"), Ease() });
             yield return new("cutin_open", screen, "덮는 무대를 판 모양으로 띄운다",
                 new[]
                 {

@@ -547,11 +547,11 @@ K7을 지으며 구현에서 고른 것 — 소유자가 권장대로 정했다(
 | 종류 | 커맨드 | 수 |
 |---|---|---|
 | 카메라 | `shot_zoom` · `shot_pan` · `shot_focus` · `shot_track` · `shot_dolly` · `shot_roll` · `shot_reset` · `shot_reset_all` · `shot_shake` | 9 |
-| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `size` · `size_reset` · `depth` · `mirror` · `char_visual` · `char_visual_*` 일곱 · `dim` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `sibling_front` · `sibling_back`이 걷히고 `depth` · `dim`이 들었다 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 28 |
+| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `size` · `size_reset` · `depth` · `mirror` · `char_visual` · `char_visual_*` 일곱 — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `sibling_front` · `sibling_back`이 걷히고 `depth`가 들었다 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 27 |
 | 표정 (D13) | `face` · `face_swap` | 2 |
 | 연기 | `pose` · `motion` · `char_move_to` · `char_scale_to` · `char_rotate_to` (D13 앞에는 표정 · 이모지의 넷도 여기였다) | 5 |
 | 이모지 (D13) | `emoji` · `emoji_off` | 2 |
-| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯`) | 21 |
+| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `dim` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯` — 슬롯에 걸지만 쓰임이 배경만 어둡게라 화면이다) | 22 |
 | 세우기 | `slot` · `cast` · `actor` · `bg_spawn` · `portrait` · `portrait_close` | 6 |
 | 소리 | `bgm` · `stop_bgm` · `sfx` · `stop_all_sfx` · `voice` · `stop_voice` | 6 |
 | 시간 | `pause` | 1 |
