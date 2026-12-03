@@ -57,7 +57,7 @@
 | P5 | **카드에서 온 커맨드는 초안 도구가 낼 때 줄 끝의 주석으로 출처를 든다** — `<<at start fade_in s1 0.57s>> // card:E04`, 한 줄에 같은 카드를 두 번 펼치면 둘째부터 `card:F02#2`(2026-11-22). Yarn Spinner 3.2.1 컴파일러로 확인: `>>` 뒤의 주석은 받고 커맨드 글에 섞이지 않는다 · `>>` 뒤의 `#태그`는 컴파일 오류 · `<<…>>` 안의 `//`는 커맨드 글에 섞인다 · 대사 줄 끝의 `//`는 `#line:`까지 자른다. 붙는 것은 카드를 펼치며 낸 커맨드 전부(그 카드의 자리 · 표정 맞춤까지), 안 붙는 것은 무대 정리 · `pause` · `<<gap>>`. 작업공간의 초안 둘이 이 꼴이다(`drafts/*/compose.py`). 소비(카드로 거르기)는 미룬다 |
 | C1 | `portrait` · `portrait_close`의 종류는 **세우기** — K1(2026-11-22). 까닭과 고르지 않은 길은 런타임 `docs/PLAN_command-spec.md` §2 |
 | C2 | `depth_focus_on` · `depth_focus_clear`의 종류는 **화면** — K1(2026-11-22). 까닭과 고르지 않은 길은 런타임 `docs/PLAN_command-spec.md` §2 |
-| C3 | 바로 실행하는 명령(`surface_layout` · `surface_reset`, 포크의 `messenger_*`)은 **명세 표에 넣고 `Immediate`로 가린다 — 종류는 세우기.** `at` · `gap` · `step`은 표 밖 — K1(2026-11-22). 까닭과 고르지 않은 길은 런타임 `docs/PLAN_command-spec.md` §2 |
+| C3 | 바로 실행하는 명령(`surface_layout` · `surface_reset`)은 **명세 표에 넣고 `Immediate`로 가린다 — 종류는 세우기.** `at` · `gap` · `step`은 표 밖 — K1(2026-11-22). 까닭과 고르지 않은 길은 런타임 `docs/PLAN_command-spec.md` §2 — 포크의 `messenger_*`도 그랬으나 런타임에서 걷혔다(2026-12-03 — §2.10) |
 | D8 | **여는 단위는 폴더의 평평한 줄 목록이 아니다 — 챕터로 가르고, 장면 하나에 든 에피소드를 한 번에 가져오되 에피소드마다 따로 볼 수 있어야 한다**(2026-11-22). ked-story-director가 내보내는 단위가 그렇다(§4.7) |
 | D9 | **모션은 프리셋일 뿐이다 — 줄마다 그래프로 풀어 고칠 수 있어야 한다**(2026-11-22). 이 툴의 목적은 그 대사의 감정과 분위기를 세밀하게 드러내는 것이고, 남의 모션은 참고는 하되 그대로 쓰는 일은 드물다. `motion s2 nod`의 `nod`는 characterRig의 애니메이션 그래프처럼 풀어져, 그 그래프를 고쳐 화면의 동작을 다룬다. 모션을 그대로 쓰는 카드도 남는다. — §10의 "모션의 내용을 고치기는 characterRig의 일"을 이 범위에서 푼다(§4.8). **K9(2026-11-28)가 바꿨다 — 줄에서는 `motion`의 길이 · 세기 · 좌우만 고치고, 곡선은 characterRig에서만 고친다(§2.6 G2 · G5)** |
 | D10 | 풀어 고친 줄의 모션은 **그 편의 `<대본 이름>.motions.json`(`motions/2`)에 둔다** — 대본은 그 이름을 가리킨다. 런타임의 형식은 바꾸지 않는다(2026-11-22). **K9: 이 툴은 모션 파일을 쓰지 않는다(§2.6)** |
@@ -623,6 +623,33 @@ K11(§2.8)의 세우기 펴기를 써 본 소유자의 말: 세운 것을 다시
 
 **K12 뒤에 남은 것.** ① 같은 앵커 안의 차례 바꾸기 — `pause`가 뒤 커맨드를 모두 붙잡으므로 "옮긴 것의 시작 때를 지킨다"와 "pause의 뜻을 지킨다" 중 무엇을 지킬지 정해야 한다. ② 타임라인에서 접힌 것을 숨길지(지금은 종류 필터를 따라 그린다). ③ 작업공간의 Python 도구가 `// card:E04 fold`를 읽는지(출처 뒤에 낱말이 더 붙는다).
 
+### 2.10 런타임의 12-03 변경을 따라간다 (2026-12-03)
+
+공개 런타임 `feat/screen-bars` @ `f5ebc6fd`(`feat/line-surfaces` 위 — 둘 다 `dev`에 합치기 전)의 12-03 변경 가운데 이 저장소에 닿는 것을 들였다 — 큰 카드 · `cutin_panel` · 화면의 띠 · 메신저 구간 명령 걷기. 차례와 근거는 `docs/handoff/runtime-1203-sync.md` · `runtime-bigcard.md` · `runtime-line-surfaces-and-bars.md`. 글이 서는 방식 · 대사창의 틀 · 그리는 차례 고침은 코어 밖이라 닿지 않는다.
+
+**정한 것 (소유자 2026-12-03).**
+
+| | 결정 |
+|---|---|
+| T1 | **포크 표를 흔적 없이 걷는다** — 포크에만 있는 커맨드가 없다(`cutin_panel`은 공개 런타임의 것이 됐고 `messenger_open` · `messenger_close`는 걷혔다 — 메신저 줄은 줄 태그 `#msg …`가 고른다). 표는 `Default` 하나이고 `command-specs.json`의 `fork` 칸도 걷었다(그 칸이 든 옛 파일도 읽힌다). 어휘를 얹는 `With(…)`는 시험이 쓰는 일반 길이라 남긴다 |
+| T2 | 명세 표의 파일 · 함수 이름에서 Core를 뗀다 — `StageCommandSpecTable.Commands.cs` · `BuildSpecs`. 코어 사본(`Ked.Presentation.Core`)과 헷갈리지 않게 |
+| T3 | 큰 카드의 무대 칸은 런타임 커맨드 표 그대로 생략값이 `stage01`이다(인수인계의 `Screen()` 대신 — 표의 규칙 "생략값은 런타임 표의 글자 그대로", `cutin_open`과 같다). x · y · 배율에는 슬라이더 범위를 두지 않는다 — 쓰인 값이 쌓이면 정한다 |
+| T4 | `st --specs`는 그대로 둔다 — 읽을 다른 표는 없어졌지만, 작업공간이 `command-specs.json`을 읽으므로 그 파일을 내는 길과 함께 정한다 |
+
+**지은 것.** 단계마다 소유자 컴퓨터에서 빌드(경고 0) · 전체 시험을 통과시키고 커밋했다(끝: St.Spec 42 · Core 612 · Authoring 258 · App 99).
+
+| | 무엇 | 커밋 |
+|---|---|---|
+| 가 | 명세 표 — `screen_bars`(시간 · 위 띠 · 아래 띠 0.124 — 범위 0 ~ 1 · 이징, 기다리지 않는다) · `screen_bars_clear` · `bigcard_open`(무대 · 바탕 · 쪽 `left`\|`right` · x · y · 배율) · `bigcard_close`, `cutin_panel`을 본래 표로, 메신저 둘을 걷고 포크 표를 걷는다(T1) | `43bf8bb` |
+| 나 | 코어 사본 `8c89b42c` → `f5ebc6fd` — 바뀐 파일 3(큰 카드 · `cutin_panel`의 폴드 · `CutInShape`), 시험 사본 `CutInTests`의 폴드 절 12, 리그 덤프(화면 덮개의 띠 노드). `src/Ked.Presentation.Core/vendoring.md` | `dc92705` |
+| 다 | 연출 층 점검(`StagingChecks`) — 큰 카드를 컷인처럼 여닫는다(④ 열지 않고 닫기 · ③ 숨은 채 열기 · 여닫음의 차례). ① 사라진 슬롯은 나의 폴드가 안다. 작업공간의 짝 `staging_checks.py`(`e3329b3`)와 두 연출 층에서 걸린 것이 줄 · 글까지 같다(샤통 0 · 레피아 6) | `80e7aef` |
+| — | T2 · 런타임 커맨드 표의 경로를 바로잡는다(`Playback/CommandBridge/`) | `480d49a` |
+| 라 | 문서 | 이 커밋 |
+
+실제 연출 층으로도 보았다 — 작업공간의 샤통(15파일 — 큰 카드 10줄 · 띠 22줄 · `cutin_panel` 2줄) · 레피아(27파일)에서 명세 표에 없는 명령은 0이다.
+
+**남은 것 · 정할 것.** ① 작업공간 `catalog/command-specs.json`을 이 저장소의 표로 다시 낸다(인수인계 4절 — 새 명령 다섯이 들고 메신저 둘 · `fork` 칸이 빠진다). 표를 파일로 내는 길이 `st`에 없다. ② **줄 태그의 딱지**(`#caption` · `#bare` · `#stack` · `#msg…` · 걷힌 `#letterbox`) — 지금 줄 읽기(`YarnLineReader`)는 줄 ID 밖의 태그를 버려 화면 · `st read`가 태그를 보이는 자리가 없다. 보이게 하는 것은 새 기능이라 소유자가 따로 정한다. ③ 레피아 연출 층의 점검 6건(3편 320 · 5편 200 · 217 · 220 · 7편-3 191 · 8편 146행 — 덮는 화면을 여는 줄에서 안의 것이 숨어 있다)은 작업공간의 일이다. ④ 런타임이 `dev`에 합쳐지면 기준을 다시 본다.
+
 ## 3. 그림
 
 ```
@@ -649,7 +676,7 @@ K11(§2.8)의 세우기 펴기를 써 본 소유자의 말: 세운 것을 다시
 | 한 줄 | 이름 · 종류 · 인자 칸(이름 · 갈래 · 생략값) |
 | 인자의 갈래 | 슬롯 · 거리 · 각도 · 배율 · 길이 · 이징 · 이름(표정 · 모션 · 이모지처럼 목록에서 고른다) · 토큰(`keep_y` 같은 낱말) |
 | 지키는 법 | 파서 표와 이름 · 인자 수 · 생략값이 어긋나면 EditMode 시험이 실패한다. 새 커맨드는 종류와 인자를 정하지 않고는 지나갈 수 없다 |
-| 툴로 가는 길 | 런타임이 JSON으로 내보내고(리그 스키마처럼) 툴이 따른다. 포크에만 있는 어휘(`cutin_panel`)는 포크가 덧붙여 낸다 |
+| 툴로 가는 길 | 런타임이 JSON으로 내보내고(리그 스키마처럼) 툴이 따른다. **2026-11-29부터 표는 이 저장소의 것이다(`src/St.Spec`)** — 런타임에 커맨드가 생기면 여기에 적는다. 포크 표는 2026-12-03에 걷었다(§2.10 T1) |
 | 표 밖 | `at` · `gap`은 커맨드가 아니라 줄의 구조다. 쌓지 않고 바로 실행하는 것(`surface_layout` · `surface_reset`)의 자리는 K1에서 정한다 |
 
 **종류의 기준은 리그다** — 카메라 리그는 카메라, 캐릭터 리그의 포커스 · 슬롯 계층은 자리와 구도, 초상 계층의 연기 축은 연기, 스테이지 리그와 화면 전체는 화면. 리그와 어긋나는 것만 예외로 적는다.
@@ -665,7 +692,7 @@ K11(§2.8)의 세우기 펴기를 써 본 소유자의 말: 세운 것을 다시
 | 표정 (D13) | `face` · `face_swap` | 2 |
 | 연기 | `pose` · `motion` · `char_move_to` · `char_scale_to` · `char_rotate_to` (D13 앞에는 표정 · 이모지의 넷도 여기였다) | 5 |
 | 이모지 (D13) | `emoji` · `emoji_off` | 2 |
-| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `dim` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯` — 슬롯에 걸지만 쓰임이 배경만 어둡게라 화면이다) | 22 |
+| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `dim` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯` — 슬롯에 걸지만 쓰임이 배경만 어둡게라 화면이다). 2026-12-03에 `insert_open` · `insert_close`(덮는 화면) · `cutin_panel` · `bigcard_open` · `bigcard_close` · `screen_bars` · `screen_bars_clear`가 들어왔다(§2.10) | 29 |
 | 세우기 | `slot` · `cast` · `actor` · `bg_spawn` · `portrait` · `portrait_close` | 6 |
 | 소리 | `bgm` · `stop_bgm` · `sfx` · `stop_all_sfx` · `voice` · `stop_voice` | 6 |
 | 시간 | `pause` | 1 |
@@ -704,7 +731,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 | 앵커 밖 | 바로 실행하는 명령(`Immediate`)과 Yarn의 `set` · `declare` · `call` · `wait` — `LineRead.Immediate` |
 
 - 추출기는 넓히지 않고 따로 두었다. 분기(`if` · `jump` · `detour` …)와 선택지는 묶음을 끊고, 그 위에 남은 `at` · `gap`은 파일의 문제로 적는다.
-- 표에 없는 명령은 종류 없이 싣고 줄의 문제로 적는다 — 포크의 대본은 포크의 표로 읽는다.
+- 표에 없는 명령은 종류 없이 싣고 줄의 문제로 적는다 — 다른 판의 표로 읽으려면 `st --specs`.
 - 프레임 시간표는 `LineTimetable.Build(줄, 타자기, 길이를 묻는 함수)` — 앵커가 열리는 때 · 커맨드의 시작과 길이 · 넘김을 받는 때를 초와 프레임(30fps)으로 낸다. 글 표지 · `end`는 어림(`Estimated`)이다. 타자기의 속도(`TypewriterPacing`)는 프로젝트의 값이라 툴이 넣는다(예제 씬은 초당 20자).
 
 ### 4.3 줄 고치기 — 이 저장소 (K3)
@@ -735,7 +762,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 | 지연 | 그 커맨드 바로 앞의 `pause`를 넣거나 · 고치거나 · 뺀다. 더 앞선 기다림보다 당길 수 없다. `pause`는 뒤 커맨드를 모두 붙잡으므로 **그 뒤의 커맨드도 같은 만큼 움직인다** |
 | 새 줄의 자리 | 그 앵커의 마지막 커맨드 다음. 커맨드가 없는 앵커면 제 간격 줄 앞 → 뒤 앵커의 첫 줄 앞 → 묶음의 마지막 커맨드 다음. 간격은 그 앵커의 커맨드 뒤 |
 | 되돌리기 | `StagingEditor` — 조작 하나가 한 칸. 같은 값 · 거절은 기록하지 않는다(`Revision`) |
-| 파일 | `ScriptFile`(UTF-8만, BOM · 줄 끝 문자 그대로) · `ScriptSet`(파일 또는 폴더 — LineId로 찾는다) · `SpecTables`(포크의 `command-specs.json`) |
+| 파일 | `ScriptFile`(UTF-8만, BOM · 줄 끝 문자 그대로) · `ScriptSet`(파일 또는 폴더 — LineId로 찾는다) · `SpecTables`(파일로 낸 `command-specs.json` — `st --specs`) |
 | 하지 않는 것 | 값의 뜻 검사(그 표정 · 슬롯이 있는가, 거리 · 배율의 꼴) — 시간 토큰과 정해진 낱말만 본다. 명세 표에 없는 커맨드는 주소가 없어 고치지 못한다 |
 
 ### 4.4 카탈로그 (K4)
@@ -805,7 +832,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 | 출처 | 카드에서 온 커맨드는 줄 끝에 `// card:E04`를 든다(P5). 같은 카드를 한 줄에 또 펼치면 둘째부터 `E04#2` |
 | 코드 | 도메인 `Catalog/CardCatalog`(카드를 묶음 · 커맨드 · 채울 자리로 읽는다) · `Reading/ValueCandidates` · `LineEditor.ApplyAll` · `NextCardTag` · `TryComposeArguments` · `AddCommand.Card`. 화면 `MainWindow.Add.cs`. 명령줄은 `st add … --card E04` |
 | 확인 | 작업공간의 실제 카탈로그(58장)를 읽어 보았다 — 읽기 문제 0, 커맨드가 모두 코어의 명세 표에 있다. 종류마다 카메라 3 · 자리와 구도 16 · 연기 20 · 화면 16장(커맨드가 없는 카드 셋은 빠진다) |
-| 남은 것 | 화면은 코어의 명세 표만 쓴다(포크의 `command-specs.json`을 고르는 길은 `st --specs`뿐이다). 겹친 무대 카드(M01 …)는 여는 줄 · 닫는 줄이 두 묶음이라 줄을 옮겨 가며 두 번 넣어야 한다. 카드의 그림 · 쓰인 자리(참고집)는 보이지 않는다 |
+| 남은 것 | 화면은 이 저장소의 명세 표만 쓴다(다른 `command-specs.json`을 고르는 길은 `st --specs`뿐이다). 겹친 무대 카드(M01 …)는 여는 줄 · 닫는 줄이 두 묶음이라 줄을 옮겨 가며 두 번 넣어야 한다. 카드의 그림 · 쓰인 자리(참고집)는 보이지 않는다 |
 
 ### 4.6 UX — 타임라인과 그 밖 (D7)
 
@@ -1015,6 +1042,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 | K10 | 슬롯을 자리별로 묶어 보인다(§2.7) — L-1 ~ L-4 | 이 저장소 | **지었다(2026-12-03)** — 런타임의 덮는 화면(`8c89b42c`) |
 | K11 | 슬롯을 한눈에 · 점검 · 세우기를 툴에서(§2.8) — M-1 ~ M-4 | 이 저장소 | **지었다(2026-12-03)** |
 | K12 | 접어 두기와 앵커 옮기기(§2.9) — N-1 ~ N-3 | 이 저장소 | **지었다(2026-12-03)** |
+| — | 런타임의 12-03 변경을 따라간다(§2.10) — 명세 표 · 코어 사본 · 점검 | 이 저장소 | **지었다(2026-12-03)** — 런타임 `f5ebc6fd`. 작업공간의 `command-specs.json`이 남았다 |
 
 세션마다 넘겨받을 일은 `docs/handoff/`에 있다.
 
