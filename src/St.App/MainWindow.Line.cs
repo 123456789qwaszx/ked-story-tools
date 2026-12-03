@@ -66,6 +66,7 @@ public partial class MainWindow
         ShownEmptyBeats = new HashSet<string>();
         BeatLettersShown = false;
         ShownProblems = [];
+        ShownChecks = [];
 
         if (_lines.SelectedItem is not LibraryLine line)
         {
@@ -144,6 +145,8 @@ public partial class MainWindow
         {
             _lineHost.Children.Add(new TextBlock { Text = $"문제 — {DirectorText.Clean(problem)}", Foreground = Palette.Warning, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         }
+
+        AddShownChecks(line);
 
         if (BuildShelf() is { } shelf)
         {
@@ -322,6 +325,12 @@ public partial class MainWindow
             }
 
             row.Children.Add(chip);
+        }
+
+        // 점검에 걸린 커맨드 — 끝에 경고 딱지(§2.8 M3).
+        if (CheckChip(command.Source) is { } check)
+        {
+            row.Children.Add(check);
         }
 
         Control pickable = Pickable(row, _picked.Contains(command.Address), modifiers => PickCommand(command.Address, modifiers));

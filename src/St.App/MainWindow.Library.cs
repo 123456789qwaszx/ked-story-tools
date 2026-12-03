@@ -134,7 +134,7 @@ public partial class MainWindow
         {
             Spacing = 6,
             Margin = new Thickness(8, 8, 8, 4),
-            Children = { pickers, _search, kinds, _onlyWithKind },
+            Children = { pickers, _search, kinds, _onlyWithKind, BuildCheckFilter() },
         };
 
         // 연출 층을 열었을 때만 서는 "할 일" 필터와 덮어쓰기(K8 I4).
@@ -298,8 +298,9 @@ public partial class MainWindow
             LibraryLine? selected = _lines.SelectedItem as LibraryLine ?? _currentLine;
             StoryScene? scene = Scene;
 
-            ListedEpisodes = FilterTodo(scene?.Search(_search.Text, _onlyWithKind.IsChecked == true ? Kinds : null, Episode?.Id) ?? [], selected);
+            ListedEpisodes = FilterChecks(FilterTodo(scene?.Search(_search.Text, _onlyWithKind.IsChecked == true ? Kinds : null, Episode?.Id) ?? [], selected), selected);
             RefreshTodo(scene);
+            RefreshChecks(scene);
 
             List<object> items = [];
 
@@ -403,6 +404,7 @@ public partial class MainWindow
         }
 
         AddTodoBadges(second, line);
+        AddCheckBadge(second, line);
 
         if (!line.Editable)
         {
