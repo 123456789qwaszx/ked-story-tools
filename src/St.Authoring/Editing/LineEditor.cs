@@ -574,17 +574,12 @@ public static partial class LineEditor
         }
 
         string[] tokens = args.ToArray();
-        string? comment = null;
-
-        if (edit.Card is not null)
+        if (edit.Card is not null && !CardTagPattern().IsMatch(edit.Card))
         {
-            if (!CardTagPattern().IsMatch(edit.Card))
-            {
-                throw new Refusal($"카드의 출처 '{edit.Card}'가 카드 ID(E04 · F02#2)의 꼴이 아니다");
-            }
-
-            comment = LineTags.Comment(edit.Card, FoldMark.None);
+            throw new Refusal($"카드의 출처 '{edit.Card}'가 카드 ID(E04 · F02#2)의 꼴이 아니다");
         }
+
+        string? comment = LineTags.Comment(edit.Card, edit.Mark);
 
         return new Plan(Change.Insert, at, AtBody(edit.Anchor, spec.Name, tokens), at, now =>
         {

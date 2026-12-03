@@ -34,6 +34,8 @@ public partial class MainWindow
         new(Key.Delete, KeyModifiers.None, "Delete", "고른 커맨드를 뺀다(여럿이면 한꺼번에 — 되돌리기 한 칸)", false, w => w.RemovePicked() is not null),
         new(Key.C, KeyModifiers.Control, "Ctrl+C", "고른 커맨드를 복사한다", false, w => w.CopyPicked() > 0),
         new(Key.V, KeyModifiers.Control, "Ctrl+V", "복사한 커맨드를 이 줄에 붙인다 — 같은 이름의 앵커에, 없으면 고른 앵커(없으면 start)에", false, w => w.PastePicked() is not null),
+        new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
+        new(Key.Right, KeyModifiers.Alt, "Alt+→", "고른 커맨드를 뒤 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(+1) is not null),
         new(Key.H, KeyModifiers.Control, "Ctrl+H", "고른 커맨드를 이 줄에서 접어 두거나 꺼낸다(카드를 골랐으면 카드째 — 되돌리기 한 칸)", false, w => w.FoldPicked() is not null),
         new(Key.Escape, KeyModifiers.None, "Esc", "고른 것을 놓는다", false, w => w.ReleasePicks()),
     ];

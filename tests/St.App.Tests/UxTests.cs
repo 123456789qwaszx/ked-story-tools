@@ -40,7 +40,9 @@ public class UxTests
             Assert.True(window.SelectCommand("t1/in/placement/0"));
             Assert.True(window.SelectCommand("t1/a/expression/0", KeyModifiers.Control));
             Assert.Equal(2, window.PickedCommands.Count);
-            Assert.Empty(window.InspectorFields);
+
+            // 여럿을 고르면 칸은 옮길 앵커 하나뿐이다(앵커가 달라 비어 있다 — K12 N-3).
+            Assert.Equal(new[] { "앵커" }, window.InspectorFields);
             RenderShots.Save(window, "k4-5-many");
 
             // Ctrl로 다시 누르면 빠진다.

@@ -111,6 +111,8 @@ public partial class MainWindow
 
         FormGrid fields = new() { Margin = new Thickness(0, 6, 0, 0) };
 
+        fields.Add("앵커", AnchorField(command.Address.Anchor, editable), "다른 앵커를 고르면 그리로 옮긴다(Alt+← · Alt+→) — 그 앵커의 맨 뒤에 선다");
+
         fields.Add("지연", TimeField(
             command.Delay > 0f ? TimeText.Token(command.Delay) : string.Empty, editable,
             text => Commit(build, new SetDelay(command.Address, text ?? "0s"))), "앵커가 열린 뒤 이 커맨드가 시작하기까지", DelaySpec);
@@ -152,6 +154,11 @@ public partial class MainWindow
         BuildCardSection(editable);
         _inspector.Children.Add(new TextBlock { Text = $"커맨드 {_picked.Count}개를 골랐다", FontSize = 15, FontWeight = FontWeight.SemiBold });
         _inspector.Children.Add(FormGrid.Hint(string.Join("\n", _picked.Select(a => $"{a.Anchor} · {CommandKinds.Label(a.Kind)} {a.Index + 1}번째")), Palette.Faint));
+
+        FormGrid move = new() { Margin = new Thickness(0, 6, 0, 0) };
+        string? shared = _picked.Select(a => a.Anchor).Distinct().Count() == 1 ? _picked[0].Anchor : null;
+        move.Add("앵커", AnchorField(shared, editable), "다른 앵커를 고르면 모두 그리로 옮긴다(Alt+← · Alt+→) — 줄에 쓴 차례로 그 앵커의 맨 뒤에 선다");
+        _inspector.Children.Add(move);
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
 
@@ -299,6 +306,84 @@ public partial class MainWindow
                 ? $"고쳐서 파일에 썼다 — 알림: {DirectorText.Clean(outcome.Warnings[0])}"
                 : "고쳐서 파일에 썼다 — Unity에서 되감으면 보인다 · 되돌리기 Ctrl+Z";
         return outcome;
+    }
+
+    /// <summary>앵커를 고르는 칸 — 고르면 고른 커맨드를 그리로 옮긴다. 고른 것들의 앵커가 여럿이면 비어 있다.</summary>
+    private ComboBox AnchorField(string? current, bool editable)
+    {
+        int build = _inspectorBuild;
+        List<string> anchors = ShownOutline?.Steps.Select(s => s.Anchor).ToList() ?? [];
+
+        ComboBox combo = new()
+        {
+            ItemsSource = anchors,
+            SelectedItem = current,
+            IsEnabled = editable,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            FontFamily = Palette.Mono,
+        };
+
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (build == _inspectorBuild && combo.SelectedItem is string picked && picked != current)
+            {
+                MovePicked(picked);
+            }
+        };
+
+        return combo;
+    }
+
+    /// <summary>
+    /// 고른 커맨드를 같은 줄의 그 앵커로 옮긴다(docs/PLAN.md §2.9 N5) — 한 덩이로(되돌리기 한 칸). 그 앵커의 맨 뒤에 서고, 카드의 출처와
+    /// 접힘 표시는 따라간다. 접힌 것을 옮기면 그 스텝을 펴 둔다. 옮긴 뒤 그 앵커를 고른다. 옮길 것이 없으면 null.
+    /// </summary>
+    internal EditOutcome? MovePicked(string anchor)
+    {
+        if (_picked.Count == 0 || ShownOutline is not { } outline || _lines.SelectedItem is not LibraryLine line
+            || outline.Steps.All(s => s.Anchor != anchor))
+        {
+            return null;
+        }
+
+        IReadOnlyList<LineEdit> edits = CommandClips.Move(line.File.Script.Text, line.Read, _picked.ToHashSet(), anchor);
+
+        if (edits.Count == 0)
+        {
+            return null;
+        }
+
+        int count = edits.Count(e => e is AddCommand);
+
+        if (outline.Steps.SelectMany(s => s.Commands).Any(c => _picked.Contains(c.Address) && LineOutline.IsFolded(c.Kind, c.Mark))
+            && StepKey(anchor) is { } key)
+        {
+            _expandedSteps.Add(key);
+        }
+
+        EditOutcome? outcome = ApplyEdits(edits, keepStep: true);
+
+        if (outcome is { Ok: true, Changed: true })
+        {
+            PickedAnchor = anchor;
+            ShowSelectedLine();
+            _status.Text = $"{count}개를 {anchor}로 옮겼다 — 그 앵커의 맨 뒤 · 되돌리기 Ctrl+Z";
+        }
+
+        return outcome;
+    }
+
+    /// <summary>고른 커맨드를 앞(-1) · 뒤(+1) 앵커로 옮긴다(Alt+← · Alt+→). 고른 것들의 앵커가 하나일 때만.</summary>
+    internal EditOutcome? MovePickedBy(int step)
+    {
+        if (_picked.Count == 0 || ShownOutline is not { } outline || _picked.Select(a => a.Anchor).Distinct().Count() != 1)
+        {
+            return null;
+        }
+
+        List<string> anchors = outline.Steps.Select(s => s.Anchor).ToList();
+        int to = anchors.IndexOf(_picked[0].Anchor) + step;
+        return to >= 0 && to < anchors.Count ? MovePicked(anchors[to]) : null;
     }
 
     /// <summary>고른 커맨드를 모두 뺀다 — 한 덩이로(되돌리기 한 칸).</summary>

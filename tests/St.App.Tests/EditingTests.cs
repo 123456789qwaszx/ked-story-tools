@@ -35,7 +35,7 @@ public class EditingTests
             (MainWindow window, string path) = Open();
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-            Assert.Equal(new[] { "지연", "슬롯", "표정", "길이" }, window.InspectorFields);
+            Assert.Equal(new[] { "앵커", "지연", "슬롯", "표정", "길이" }, window.InspectorFields);
             RenderShots.Save(window, "k4-2-command");
 
             Assert.True(window.EditField("표정", "07"));

@@ -65,6 +65,40 @@ public static class CommandClips
     }
 
     /// <summary>
+    /// 고른 커맨드를 같은 줄의 다른 앵커로 옮기는 조작(docs/PLAN.md §2.9 N5) — 빼고 그 앵커의 맨 뒤에 더한다(붙이기와 같은 자리 —
+    /// 그 앵커의 앞선 기다림 뒤에서 시작한다). 카드의 출처와 접힘 표시는 따라간다. 줄에 쓴 차례를 지킨다.
+    /// 이미 그 앵커에 있는 것은 그대로 둔다 — 옮길 것이 없으면 빈 목록. 지연(<c>pause</c>)은 따라가지 않는다.
+    /// </summary>
+    public static IReadOnlyList<LineEdit> Move(string text, LineRead line, IReadOnlySet<CommandAddress> picked, string anchor)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(picked);
+        ArgumentNullException.ThrowIfNull(anchor);
+
+        IReadOnlyDictionary<int, string> cards = LineEditor.CardTags(text, line);
+        IReadOnlyDictionary<int, FoldMark> marks = LineEditor.FoldMarks(text, line);
+        List<CommandAddress> moving = [];
+        List<LineEdit> adds = [];
+
+        foreach (LineReadStep step in line.Steps.Where(s => s.Name != anchor))
+        {
+            foreach (LineReadCommand command in step.Commands)
+            {
+                if (CommandAddress.Of(line, command) is { } address && picked.Contains(address))
+                {
+                    moving.Add(address);
+                    adds.Add(new AddCommand(line.LineId, anchor, command.Name, [.. command.Args],
+                        Card: cards.GetValueOrDefault(command.Line), Mark: marks.GetValueOrDefault(command.Line)));
+                }
+            }
+        }
+
+        // 빼기가 먼저다 — 더하기는 앵커로 자리를 찾아 순번이 밀려도 된다.
+        return moving.Count == 0 ? [] : [.. Remove(moving), .. adds];
+    }
+
+    /// <summary>
     /// 고른 커맨드를 모두 빼는 조작 — 한 덩이로 한다. 같은 앵커 · 같은 종류에서는 뒤의 것부터 빼야
     /// 앞의 것의 순번이 밀리지 않는다.
     /// </summary>
