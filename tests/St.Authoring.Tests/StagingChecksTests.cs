@@ -61,6 +61,20 @@ public class StagingChecksTests
     }
 
     [Fact]
+    public void 대사창_초상은_portrait가_세운_뒤로_부를_수_있다()
+    {
+        // portrait는 촬영소에 슬롯 portrait를 세운다(폴드 밖). portrait_close는 흐리게 할 뿐 리그는 남는다.
+        Assert.Empty(Run(Clean +
+            "\n<<at start portrait nazuna a 1>>\n<<at start face portrait 2>>\n마: 다섯 #line:t5\n" +
+            "\n<<at start portrait_close>>\n<<at start face portrait 3>>\n바: 여섯 #line:t6\n").All);
+
+        // 세우기 전에 부르면 걸린다.
+        Assert.Equal(
+            new[] { CheckRule.UnspawnedSlot },
+            Run(Clean + "\n<<at start face portrait 2>>\n<<at start portrait nazuna>>\n마: 다섯 #line:t5\n").All.Select(f => f.Rule).ToArray());
+    }
+
+    [Fact]
     public void 덮는_화면을_여는데_안의_것이_숨어_있다()
     {
         // fade_in을 빼먹은 컷인 — 여는 줄에 걸린다.

@@ -8,7 +8,7 @@ public enum CheckRule
     /// <summary>덮는 화면을 닫아 함께 사라진 슬롯을 부른다.</summary>
     GoneSlot,
 
-    /// <summary>이 파일의 앞에서 세운 적 없는 슬롯을 부른다.</summary>
+    /// <summary>이 파일의 앞에서 세운 적 없는 슬롯을 부른다. 대사창 초상(<c>portrait</c>)은 <c>portrait</c>가 세운 뒤로 있다.</summary>
     UnspawnedSlot,
 
     /// <summary>덮는 화면이 열리는 줄에서 안의 인물이나 배경이 숨어 있다 — fade_in을 빼먹었다.</summary>
@@ -77,6 +77,10 @@ public sealed class StagingChecks
         // 이 파일이 슬롯을 하나도 세우지 않으면 무대는 다른 곳에서 섰다고 보고, "세우지 않은 슬롯"을 말하지 않는다.
         bool spawns = commands.Any(p => p.Command.Name is "slot" or "bg_spawn");
 
+        // 대사창의 초상 — portrait가 촬영소에 슬롯 portrait를 세운다. 폴드 밖이라(런타임 outsideFold) SlotTimeline은 모른다.
+        // portrait_close는 그림을 흐리게 할 뿐 리그는 남으므로, 한 번 세운 뒤로는 부를 수 있다.
+        bool portrait = false;
+
         // 덮는 화면을 여닫은 차례 — (줄, 이름, 여는가).
         List<(int Line, string Screen, bool Open)> screens = [];
 
@@ -102,7 +106,7 @@ public sealed class StagingChecks
                     continue;
                 }
 
-                if (before.Find(token) is not null)
+                if (before.Find(token) is not null || (portrait && token.Trim() == SlotCast.PortraitSlot))
                 {
                     continue;
                 }
@@ -140,6 +144,11 @@ public sealed class StagingChecks
                     string slot = command.Args.Count > 0 ? command.Args[0] : string.Empty;
                     Add(command, owner, CheckRule.NeverOpened, $"덮는 화면에 세웠는데 열지 않았다 — {slot} ▸ {spawnedOn}: 이 뒤에 그 화면을 여는 줄이 없다");
                 }
+            }
+
+            if (command.Name == "portrait" && command.Args.Count > 0 && command.Args[0].Trim().Length > 0)
+            {
+                portrait = true;
             }
         }
 

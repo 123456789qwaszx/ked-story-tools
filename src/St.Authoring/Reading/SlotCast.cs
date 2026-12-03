@@ -27,7 +27,8 @@ public sealed record CastInfo(string Slot, string Character, string Pose, string
 /// </summary>
 public static class SlotCast
 {
-    private const string PortraitSlot = "portrait";
+    /// <summary>대사창 초상의 슬롯 키 — 런타임은 <c>portrait</c>가 촬영소에 이 키로 리그를 세운다(폴드 밖이다).</summary>
+    public const string PortraitSlot = "portrait";
 
     /// <summary>원문의 그 줄(1부터) 앞까지 본 슬롯마다의 캐릭터. 별칭도 키로 든다.</summary>
     public static IReadOnlyDictionary<string, CastInfo> Before(YarnFileRead file, int beforeLine)
