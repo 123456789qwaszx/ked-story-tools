@@ -19,17 +19,39 @@ namespace Ked.Presentation.Core
         /// <summary>판 기본 크기에 곱하는 배율.</summary>
         public readonly float Scale;
 
-        public CutInState(bool isOpen, string panelKey, Vec2 center, float scale)
+        /// <summary>
+        /// 모양 — 보통 판인가 큰 카드인가(bigcard_open). 큰 카드면 PanelKey는 바탕 그림 키(Resources/Backgrounds),
+        /// Center는 정해진 자리에서 옮긴 만큼, Scale은 정해진 크기에 곱한 배율이다 — 자리 · 모양 자체는 프리셋이 든다.
+        /// </summary>
+        public readonly CutInShape Shape;
+
+        public CutInState(bool isOpen, string panelKey, Vec2 center, float scale, CutInShape shape = CutInShape.Panel)
         {
             IsOpen = isOpen;
             PanelKey = panelKey;
             Center = center;
             Scale = scale;
+            Shape = shape;
         }
 
-        public CutInState Closed() => new(false, PanelKey, Center, Scale);
+        public CutInState Closed() => new(false, PanelKey, Center, Scale, Shape);
 
         public override string ToString()
-            => $"{(IsOpen ? "열림" : "닫힘")} {PanelKey} @({Center.X:0.##}, {Center.Y:0.##}) ×{Scale:0.###}";
+            => $"{(IsOpen ? "열림" : "닫힘")} {ShapeLabel}{PanelKey} @({Center.X:0.##}, {Center.Y:0.##}) ×{Scale:0.###}";
+
+        private string ShapeLabel => Shape switch
+        {
+            CutInShape.BigCardLeft => "큰 카드(왼쪽) ",
+            CutInShape.BigCardRight => "큰 카드(오른쪽) ",
+            _ => "",
+        };
+    }
+
+    /// <summary>컷인의 모양 — 보통 판(cutin_open)과 큰 카드(bigcard_open — 왼쪽 · 오른쪽).</summary>
+    public enum CutInShape
+    {
+        Panel = 0,
+        BigCardLeft = 1,
+        BigCardRight = 2,
     }
 }

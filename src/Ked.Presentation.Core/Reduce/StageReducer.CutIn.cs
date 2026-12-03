@@ -78,6 +78,82 @@ namespace Ked.Presentation.Core
             return true;
         }
 
+        // bigcard_open(이름, 바탕, left|right, x, y, 배율) — 큰 카드. 자리 · 모양은 프리셋이 들어 폴드에 없다 —
+        // 접는 것은 "그 화면에 큰 카드가 열렸다"와 쪽 · 바탕 · 옮긴 만큼 · 배율이다. 닫기(bigcard_close)는 cutin_close와 같다.
+        private static bool ApplyBigCardOpen(
+            StageState state, in StageCommand cmd, StageReducerTuning tuning, out string reason)
+        {
+            if (!TryGetCutInStage(cmd, out string stageKey, out reason))
+                return false;
+
+            string patternKey = cmd.Arg(1);
+
+            if (string.IsNullOrWhiteSpace(patternKey))
+            {
+                reason = "바탕 그림 키 인자가 없다";
+                return false;
+            }
+
+            CutInShape shape;
+
+            switch ((cmd.Arg(2) ?? "").Trim().ToLowerInvariant())
+            {
+                case "left":
+                    shape = CutInShape.BigCardLeft;
+                    break;
+
+                case "right":
+                    shape = CutInShape.BigCardRight;
+                    break;
+
+                default:
+                    reason = $"쪽은 left · right 중 하나다 ('{cmd.Arg(2)}')";
+                    return false;
+            }
+
+            if (!UnitToken.TryParseSignedPixels(cmd.Arg(3, "0u"), tuning.ReferenceStageWidth, out float x) ||
+                !UnitToken.TryParseSignedPixels(cmd.Arg(4, "0u"), tuning.ReferenceStageWidth, out float y))
+            {
+                reason = $"자리 인자가 단위 토큰이 아니다 ('{cmd.Arg(3)}', '{cmd.Arg(4)}')";
+                return false;
+            }
+
+            if (!NumberToken.TryParseFloat(cmd.Arg(5, "1"), out float scale) || !(scale > 0f))
+            {
+                reason = $"배율은 0보다 큰 수여야 한다 ('{cmd.Arg(5)}')";
+                return false;
+            }
+
+            state.SetCutIn(stageKey, new CutInState(true, patternKey.Trim(), new Vec2(x, y), scale, shape));
+            reason = null;
+            return true;
+        }
+
+        // cutin_panel — 열린 컷인의 판 그림만 바꾼다. 닫힌 무대면 런타임은 경고하고 건너뛴다 — 여기서도 Unhandled.
+        private static bool ApplyCutInPanel(StageState state, in StageCommand cmd, out string reason)
+        {
+            if (!TryGetCutInStage(cmd, out string stageKey, out reason))
+                return false;
+
+            string panelKey = cmd.Arg(1);
+
+            if (string.IsNullOrWhiteSpace(panelKey))
+            {
+                reason = "판 키 인자가 없다";
+                return false;
+            }
+
+            if (!state.TryGetCutIn(stageKey, out CutInState cutIn) || !cutIn.IsOpen)
+            {
+                reason = $"{stageKey}에 열린 컷인이 없다";
+                return false;
+            }
+
+            state.SetCutIn(stageKey, new CutInState(true, panelKey.Trim(), cutIn.Center, cutIn.Scale, cutIn.Shape));
+            reason = null;
+            return true;
+        }
+
         private static void RemoveSlotsOn(StageState state, string stageKey)
         {
             System.Collections.Generic.List<string> slots = state.SlotsOn(stageKey);

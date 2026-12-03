@@ -232,6 +232,9 @@ namespace Ked.Presentation.Core
                 // 판 없는 덮는 화면 — 닫으면 안의 슬롯이 사라진다. 여는 쪽은 마스크뿐이라 접을 것이 없다(stage_mask처럼 폴드 밖).
                 case "insert_open":  reason = null; return true;
                 case "insert_close": return ApplyInsertClose(state, cmd, out reason);
+                case "cutin_panel": return ApplyCutInPanel(state, cmd, out reason);
+                case "bigcard_open":  return ApplyBigCardOpen(state, cmd, tuning, out reason);
+                case "bigcard_close": return ApplyCutInClose(state, cmd, out reason);
 
                 // 그림 팝업 — 끝 상태만(StageReducer.Popup). 파서 표: popup(무대="stage01", 그림, x="0u", y="0u", 배율="1") · popup_close(무대="stage01")
                 case "popup":       return ApplyPopupOpen(state, cmd, tuning, out reason);
