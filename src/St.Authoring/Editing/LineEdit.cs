@@ -66,3 +66,9 @@ public sealed record PlaceBeat(string LineId, string Line) : LineEdit(LineId);
 /// 이 줄의 글과 지금의 묶음은 그대로다. 깨진 yarn이 되면(같은 앵커의 간격이 둘 …) 거절한다.
 /// </summary>
 public sealed record AdoptStaging(string LineId, string Lead, string Line) : LineEdit(LineId);
+
+/// <summary>
+/// 커맨드를 접어 두거나 꺼낸다(docs/PLAN.md §2.9) — 그 줄 끝에 <c>// fold</c> · <c>// open</c>을 남기거나 걷는다. 커맨드와 카드의 출처는 그대로다.
+/// 같은 표시면 바뀌는 것이 없다.
+/// </summary>
+public sealed record SetFold(CommandAddress Target, FoldMark Mark) : LineEdit(Target.LineId);

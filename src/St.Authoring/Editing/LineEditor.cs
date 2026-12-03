@@ -31,13 +31,8 @@ public static partial class LineEditor
     [GeneratedRegex(@"\byarn:\d+")]
     private static partial Regex SourceLinePattern();
 
-    private const string CardTagPrefix = "card:";
-
     [GeneratedRegex(@"^[A-Za-z0-9_]+(#\d+)?$")]
     private static partial Regex CardTagPattern();
-
-    [GeneratedRegex(@"//\s*card:(?<id>[A-Za-z0-9_]+)(#(?<n>\d+))?\s*$", RegexOptions.Multiline)]
-    private static partial Regex CardCommentPattern();
 
     /// <summary>조작 하나를 한다. 거절하면 <see cref="EditOutcome.Text"/>는 받은 글 그대로다.</summary>
     public static EditOutcome Apply(string text, LineEdit edit, StageCommandSpecTable? specs = null)
@@ -154,15 +149,36 @@ public static partial class LineEditor
 
         for (int i = 0; i < lines.Length; i++)
         {
-            Match match = CardCommentPattern().Match(lines[i].TrimEnd('\r'));
-
-            if (match.Success)
+            if (LineTags.Read(lines[i]).Card is { } card)
             {
-                tags[line.Block.FirstLine + i] = match.Groups["id"].Value + (match.Groups["n"].Success ? $"#{match.Groups["n"].Value}" : string.Empty);
+                tags[line.Block.FirstLine + i] = card;
             }
         }
 
         return tags;
+    }
+
+    /// <summary>
+    /// 이 줄의 커맨드 가운데 접힘 표시가 있는 것 — 파일의 줄 번호(<see cref="LineReadCommand.Line"/>) → <c>fold</c> · <c>open</c>(docs/PLAN.md §2.9 N1).
+    /// 표시가 없는 줄은 들지 않는다.
+    /// </summary>
+    public static IReadOnlyDictionary<int, FoldMark> FoldMarks(string text, LineRead line)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(line);
+
+        Dictionary<int, FoldMark> marks = [];
+        string[] lines = text.Substring(line.Block.Start, line.Block.Length).Split('\n');
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (LineTags.Read(lines[i]).Mark is not FoldMark.None and FoldMark mark)
+            {
+                marks[line.Block.FirstLine + i] = mark;
+            }
+        }
+
+        return marks;
     }
 
     /// <summary>
@@ -176,11 +192,13 @@ public static partial class LineEditor
 
         int highest = 0;
 
-        foreach (Match match in CardCommentPattern().Matches(text.Substring(line.Block.Start, line.Block.Length).Replace("\r\n", "\n")))
+        foreach (string tag in CardTags(text, line).Values)
         {
-            if (match.Groups["id"].Value == cardId)
+            int hash = tag.IndexOf('#', StringComparison.Ordinal);
+
+            if ((hash < 0 ? tag : tag[..hash]) == cardId)
             {
-                highest = Math.Max(highest, match.Groups["n"].Success ? int.Parse(match.Groups["n"].Value, CultureInfo.InvariantCulture) : 1);
+                highest = Math.Max(highest, hash < 0 ? 1 : int.Parse(tag[(hash + 1)..], CultureInfo.InvariantCulture));
             }
         }
 
@@ -269,6 +287,7 @@ public static partial class LineEditor
             ReplaceCommand e => PlanReplace(e, line, block, specs),
             SetDelay e => PlanSetDelay(e, line, block),
             SetGap e => PlanSetGap(e, line, block, anchors),
+            SetFold e => PlanSetFold(e, line, block),
             _ => throw new Refusal($"모르는 조작이다: {edit.GetType().Name}"),
         };
 
@@ -279,6 +298,7 @@ public static partial class LineEditor
                 SetValue e => e.Target,
                 SetDelay e => e.Target,
                 ReplaceCommand e => e.Target,
+                SetFold e => e.Target,
                 _ => null,
             };
 
@@ -563,7 +583,7 @@ public static partial class LineEditor
                 throw new Refusal($"카드의 출처 '{edit.Card}'가 카드 ID(E04 · F02#2)의 꼴이 아니다");
             }
 
-            comment = CardTagPrefix + edit.Card;
+            comment = LineTags.Comment(edit.Card, FoldMark.None);
         }
 
         return new Plan(Change.Insert, at, AtBody(edit.Anchor, spec.Name, tokens), at, now =>
@@ -575,6 +595,34 @@ public static partial class LineEditor
         })
         {
             Comment = comment,
+        };
+    }
+
+    // ── 접어 두기 ───────────────────────────────────────────────────────────
+
+    // 줄 끝의 표지만 갈아 쓴다(docs/PLAN.md §2.9 N1) — 커맨드 · 카드의 출처는 그대로다. 같은 표시면 바뀌는 것이 없다.
+    private static Plan? PlanSetFold(SetFold edit, LineRead line, Block block)
+    {
+        LineReadCommand command = Find(line, edit.Target);
+
+        if (block.TagsAt(command.Line).Mark == edit.Mark)
+        {
+            return null;
+        }
+
+        string name = command.Name;
+        string anchor = command.Anchor;
+        IReadOnlyList<string> args = command.Args;
+
+        return new Plan(Change.Retag, command.Line, null, command.Line, now =>
+        {
+            LineReadCommand? read = CommandAt(now, command.Line);
+            return read is not null && read.Name == name && read.Anchor == anchor && read.Args.SequenceEqual(args)
+                ? null
+                : $"{command.Line}행의 <<{name}>>이 표시를 바꾼 뒤 그대로 읽히지 않는다";
+        })
+        {
+            Mark = edit.Mark,
         };
     }
 
@@ -998,6 +1046,9 @@ public static partial class LineEditor
 
         /// <summary>그 줄을 뺀다.</summary>
         Remove,
+
+        /// <summary>그 줄 끝의 접힘 표시만 갈아 쓴다 — 커맨드와 카드의 출처는 그대로(<see cref="Plan.Mark"/>).</summary>
+        Retag,
     }
 
     /// <summary>묶음의 한 줄에 할 일. 줄 번호는 고치기 전 파일의 것(1부터)이다.</summary>
@@ -1010,6 +1061,9 @@ public static partial class LineEditor
 
         /// <summary>바꾼 줄의 카드 출처를 걷는가(바꾸기).</summary>
         public bool DropCard { get; init; }
+
+        /// <summary>갈아 쓸 접힘 표시(<see cref="Change.Retag"/>).</summary>
+        public FoldMark Mark { get; init; }
     }
 
     private readonly record struct AtLine(string Beat, IReadOnlyList<string> Args);
@@ -1127,10 +1181,21 @@ public static partial class LineEditor
                     removed = Line(plan.FileLine).Trim();
                     lines.RemoveAt(index);
                     break;
+
+                case Change.Retag:
+                    string raw = Line(plan.FileLine);
+                    string retagged = LineTags.With(raw, LineTags.Read(raw).Card, plan.Mark);
+                    removed = raw.Trim();
+                    added = retagged.Trim();
+                    lines[index] = retagged;
+                    break;
             }
 
             return string.Concat(lines);
         }
+
+        /// <summary>그 줄 끝의 표지 — 카드의 출처와 접힘 표시.</summary>
+        public (string? Card, FoldMark Mark) TagsAt(int fileLine) => LineTags.Read(Line(fileLine));
 
         private string Line(int fileLine)
         {
@@ -1162,12 +1227,11 @@ public static partial class LineEditor
             return comment < 0 ? raw.Length : comment;
         }
 
-        // 줄 끝의 카드 출처(// card:E04)만 걷는다 — 줄바꿈과 다른 주석은 그대로다.
+        // 줄 끝의 카드 출처(// card:E04)만 걷는다 — 접힘 표시 · 줄바꿈 · 다른 주석은 그대로다.
         private static string WithoutCard(string raw)
         {
-            string code = raw.TrimEnd('\r', '\n');
-            Match card = CardCommentPattern().Match(code);
-            return card.Success ? string.Concat(code.AsSpan(0, card.Index).TrimEnd(), raw.AsSpan(code.Length)) : raw;
+            (string? card, FoldMark mark) = LineTags.Read(raw);
+            return card is null ? raw : LineTags.With(raw, null, mark);
         }
 
         private static string Rewrite(string raw, string body)
