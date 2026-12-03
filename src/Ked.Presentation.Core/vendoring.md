@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 원본 | `ked-presentation-runtime` `feat/screen-bars` @ `f5ebc6fd`(2026-12-03 — 큰 카드 · `cutin_panel`의 폴드. 아래 「2026-12-03 반입」. 그 앞 `refactor/overlay-screens` `8c89b42c` — 덮는 화면: 닫으면 그 화면의 슬롯을 걷는다 `StageState.RemoveSlot` · `insert_open` · `insert_close`. 바뀐 파일 4 · 시험 사본 `StageReducerTests`. 그 앞 `feat/depth-rig-tool` `d9f05b89`) (슬롯의 깊이 — 아래 「2026-12-02 반입」. 그 앞 `da4e591d` — 명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
+| 원본 | `ked-presentation-runtime` `dev` @ `7847bf63`(2026-12-04 — `feat/screen-bars`를 `dev`에 합쳤다. 코어는 `f5ebc6fd`와 같다 — 그 위의 커밋은 튜닝 덤프뿐. 아래 「2026-12-04 기준 옮기기」. 그 앞 `feat/screen-bars` @ `f5ebc6fd`(2026-12-03 — 큰 카드 · `cutin_panel`의 폴드. 아래 「2026-12-03 반입」)). 그 앞 `refactor/overlay-screens` `8c89b42c` — 덮는 화면: 닫으면 그 화면의 슬롯을 걷는다 `StageState.RemoveSlot` · `insert_open` · `insert_close`. 바뀐 파일 4 · 시험 사본 `StageReducerTests`. 그 앞 `feat/depth-rig-tool` `d9f05b89`) (슬롯의 깊이 — 아래 「2026-12-02 반입」. 그 앞 `da4e591d` — 명세 표 · 줄 읽기를 런타임에서 걷은 판 — 그 둘은 이 저장소의 `src/St.Spec`으로 넘어왔다. 그 앞 `b56ae409`) |
 | 반입일 | 2026-12-03 (그 앞 2026-12-02, 2026-11-29, 2026-11-28 — `b56ae409`, 2026-11-23 — `ddee266e`, 2026-11-22 — `fbb7e3a2`) |
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
@@ -14,7 +14,9 @@
 | 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 런타임 `effa4c58`의 `Assets/Dialogue/ChapterProgression/` 그대로다 — 런타임은 `59333f2f`(2026-11-29)에 공개 대본을 걷었고, 이 견본은 그 마지막 판이다(줄 끝 문자는 LF — 작업 트리가 아니라 `git show effa4c58:<경로>`로 꺼낸다. Windows 체크아웃은 CRLF다). 새 표기이고 대사 줄 116개 모두 LineId가 있다 |
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
-선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프는 2026-12-03부터 들인다(docs/PLAN.md §2.7 K10 — 줄마다 살아 있는 슬롯을 코어의 폴드로 세는데, 폴드가 슬롯을 세울 때 리그 스키마를 읽는다). 자리는 `src/St.Authoring/Defaults/ExportedTuning/`(`rig-schemas.json` · `base-resolution.json` · `export-report.json`)이고 손으로 고치지 않는다 — 코어를 들일 때 저쪽 `ExportedTuning/`의 것으로 통째 바꾼다. 지금 사본은 런타임 `f5ebc6fd`의 것이다(`git show f5ebc6fd:ExportedTuning/<파일>` — 12-03에 화면 덮개 리그에 띠 노드 `Bars_Graphic`이 생겼다 — 리그 스키마는 `79f6f187`(2026-11-23 · character 22노드) 뒤로 바뀌지 않았다).
+선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프는 2026-12-03부터 들인다(docs/PLAN.md §2.7 K10 — 줄마다 살아 있는 슬롯을 코어의 폴드로 세는데, 폴드가 슬롯을 세울 때 리그 스키마를 읽는다). 자리는 `src/St.Authoring/Defaults/ExportedTuning/`(`rig-schemas.json` · `base-resolution.json` · `export-report.json`)이고 손으로 고치지 않는다 — 코어를 들일 때 저쪽 `ExportedTuning/`의 것으로 통째 바꾼다. 지금 사본은 런타임 `7847bf63`의 것이다(`git show 7847bf63:ExportedTuning/<파일>` — 12-03에 화면 덮개 리그에 띠 노드 `Bars_Graphic`이 생겼다. 12-04에는 `export-report.json`의 날짜만 바뀌었다 — 리그 스키마는 `79f6f187`(2026-11-23 · character 22노드) 뒤로 바뀌지 않았다).
+
+**2026-12-04 기준 옮기기(`f5ebc6fd` → `dev` `7847bf63`)**: 런타임이 `feat/screen-bars`를 `dev`에 앞으로 감아 합쳤다(그 위에 `7847bf63` — 튜닝 덤프 `mask-motion` · `screen-flash`의 이징을 `EaseKind` 번호로). 감사 — 코어 `diff -r` 차이 0, 시험 사본도 그대로다. 리그 덤프 셋 가운데 `export-report.json`(내보낸 날짜)만 바뀌어 바꿨다. 이 툴이 쓰는 것은 바뀌지 않았다.
 
 **2026-12-03 반입(`8c89b42c` → `f5ebc6fd`)**: 감사 — 이쪽 사본이 `8c89b42c`와 바이트까지 같았다(로컬 수정 없음). 런타임의 큰 카드(`bigcard_open` · `bigcard_close` — 저쪽 `docs/PLAN_cutin.md` §5.2)와 공개 런타임으로 온 `cutin_panel`의 폴드가 들어왔다. 바뀐 파일 3 — `Reduce/StageReducer.CutIn.cs`(`ApplyCutInPanel` · `ApplyBigCardOpen`, `bigcard_close`는 `ApplyCutInClose`) · `Reduce/StageReducer.cs`(갈래 셋) · `State/CutInState.cs`(`CutInShape` — `Panel` · `BigCardLeft` · `BigCardRight`, 생성자의 끝 인자는 생략값이 있다). 그 사이의 글이 서는 방식 · 띠 · 대사창의 틀 · 이모지 로케이터는 코어 밖이다. 시험 사본 `CutInTests`를 처음 들였다 — 저쪽 파일은 폴드 시험과 프리셋 시험(`CutInPresetDBSO` · `UnityEngine`)이 섞여 있어 그동안 통째로 빠졌다. 폴드 절(12개 — 새 것 넷: `cutin_panel` 둘 · 큰 카드 둘)만 옮기고 프리셋 절 · `큰_카드의_오른쪽은_왼쪽의_거울이다` · 쓰지 않는 `using` 둘을 뺐다 — 다시 들일 때도 이렇게 자른다. 리그 덤프 `rig-schemas.json`을 같은 커밋의 것으로 바꿨다(띠 노드). 소비자의 보수는 없다. 612 통과.
 
