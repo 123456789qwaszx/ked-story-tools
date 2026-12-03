@@ -108,7 +108,7 @@ public class StagingChecksTests
             checks.All.ToArray());
 
         // 옛 대본 — stage_mask에 덮는 화면을 적어 연 것은 여는 것으로 본다.
-        Assert.Empty(Run("<<at start slot s4 stage01>>\n<<at start stage_mask o_side_r_in stage01>>\n가: 하나 #line:t1\n").All.Where(f => f.Rule == CheckRule.NeverOpened));
+        Assert.DoesNotContain(Run("<<at start slot s4 stage01>>\n<<at start stage_mask o_side_r_in stage01>>\n가: 하나 #line:t1\n").All, f => f.Rule == CheckRule.NeverOpened);
     }
 
     [Fact]
