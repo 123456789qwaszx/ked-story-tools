@@ -403,6 +403,13 @@ public partial class MainWindow
             });
         }
 
+        if (BoxLabel(line) is { } box)
+        {
+            TextBlock badge = new() { Text = box, FontSize = 11, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center };
+            ToolTip.SetTip(badge, BoxTip(line));
+            second.Children.Add(badge);
+        }
+
         AddTodoBadges(second, line);
         AddCheckBadge(second, line);
 

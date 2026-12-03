@@ -184,11 +184,12 @@ namespace Ked.Presentation.Core
                 markers.Clear();
                 problems.Clear();
 
-                string text = YarnCommandTextExtractor.StripTags(line, out string lineId);
+                string text = YarnCommandTextExtractor.StripTags(line, out string lineId, read.Tags);
                 string plain = YarnCommandTextExtractor.StripLineMarkers(text, markers);
                 int bodyStart = YarnCommandTextExtractor.CharacterPrefixLength(plain);
 
                 read.LineId = lineId;
+                read.Box = LineBoxes.Resolve(read.Tags);
                 read.Body = plain.Substring(bodyStart);
                 read.Speaker = bodyStart > 0 ? plain.Substring(0, bodyStart).TrimEnd().TrimEnd(':').TrimEnd() : string.Empty;
 
@@ -196,6 +197,13 @@ namespace Ked.Presentation.Core
                     markers[m] = new BeatMarker(markers[m].Name, Math.Max(0, markers[m].Position - bodyStart));
 
                 BuildSteps(read, pending, markers, specs, problems);
+
+                // 걷힌 꼬리표 — 런타임은 말없이 버린다(그 줄은 기본 모양이 된다).
+                foreach (string tag in read.Tags)
+                {
+                    if (LineBoxes.Retired(tag) is string retired)
+                        problems.Add($"#{tag} — {retired}");
+                }
 
                 foreach (string problem in problems)
                     read.Problems.Add(problem);

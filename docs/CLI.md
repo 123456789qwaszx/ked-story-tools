@@ -46,6 +46,7 @@ ln_k7inl2cm · 하린 · Demo_Presentation · 124행
 - `칸=값`은 대본에 적은 것, `칸=(값)`은 적지 않아 생략값으로 가는 것이다. `<칸>`의 이름은 `st vocab`이 보여 준다.
 - 앵커는 커맨드가 없어도 모두 보인다 — 거기에 더할 수 있다. `간격 1s`는 그 앵커의 `<<gap>>`.
 - `--line` 없이 부르면 줄의 목록이다(`--kind`를 주면 그 종류의 커맨드가 있는 줄만). `[읽기만]`은 고칠 수 없는 줄이다.
+- 줄 태그가 글의 모양을 고른 줄은 목록의 끝에 `[자막]` · `[판 없는 대사]` · `[쌓이는 글]` · `[메신저]` …, 줄 하나의 머리에 `· 자막`처럼 적힌다(`docs/PLAN.md` §2.11). 걷힌 `#letterbox`는 그 줄의 `문제:`로 선다. 꼬리표는 대사 쪽(디렉터)의 것이라 `st`로 고치지 않는다.
 
 ## 카드 층
 
@@ -127,5 +128,5 @@ st compose stories/eunseol/staging --dry-run                                    
 - 한 줄의 한 종류만 고칠 때 줄 전체를 읽고 다시 쓰지 않는다 — `st read … --line … --kind …`로 주소를 얻고 조작을 부른다.
 - 먼저 `--dry-run`으로 바뀔 줄(`-` · `+`)을 본다.
 - 초안을 카드 단위로 고칠 때 — `st cards … --line …`로 그 줄의 카드를 보고, `st remove … --card`로 통째로 빼고, 다른 카드는 `st add … --card`로 커맨드마다 넣는다(카드를 바꾸는 한 번의 조작은 화면에만 있다).
-- `--json`이면 읽기는 `{ path, line: { lineId, editable, anchors, steps[ { anchor, gap, commands[ { address, name, kind, delay, args[…] } ] } ] } }`, 고치기는 `{ ok, changed, written, target, removed, added, warnings, notes, line }`다. 한 번에 여럿을 고친 것(`remove --card`)은 `removed` · `added`가 줄바꿈으로 이어진다. `notes`는 함께 알리는 것(남은 간격 · 지연, 옮겨 적은 인자).
+- `--json`이면 읽기는 `{ path, line: { lineId, box, tags, editable, anchors, steps[ { anchor, gap, commands[ { address, name, kind, delay, args[…] } ] } ] } }`, 고치기는 `{ ok, changed, written, target, removed, added, warnings, notes, line }`다. 한 번에 여럿을 고친 것(`remove --card`)은 `removed` · `added`가 줄바꿈으로 이어진다. `notes`는 함께 알리는 것(남은 간격 · 지연, 옮겨 적은 인자).
 - 다른 판의 명세 표로 읽을 때는 `--specs <command-specs.json>`이다. 표에 없는 커맨드는 "명세 표에 없다"로 보이고 주소가 없어 고칠 수 없다.

@@ -12,6 +12,12 @@ internal static class LineView
     public static bool Has(LineRead line, IReadOnlySet<CommandKind> kinds)
         => line.Steps.Any(s => s.Commands.Any(c => c.Spec is not null && kinds.Contains(c.Spec.Kind)));
 
+    // 꼬리표가 고른 대사창의 종류(자막 · 판 없는 대사 …) — 고르지 않은 줄은 아무것도 적지 않는다.
+    private static string BoxText(LineRead line, string before, string after)
+        => line.Box is { } box ? $"{before}{LineBoxes.Label(box)}{after}" : string.Empty;
+
+    private static string? BoxKey(LineRead line) => line.Box is { } box ? LineBoxes.Key(box) : null;
+
     // ── 목록의 한 줄 ────────────────────────────────────────────────────────
 
     public static string Summary(LineRead line)
@@ -21,7 +27,7 @@ internal static class LineView
         string counts = string.Join(" · ", Counts(line).Where(c => c.Value > 0).Select(c => $"{CommandKinds.Label(c.Key)} {c.Value}"));
         string readOnly = LineEditor.IsEditable(line, out _) ? string.Empty : "  [읽기만]";
 
-        return $"  {id,-16} {line.Line,5}행  {speaker}{Excerpt(line.Body)}  ({(counts.Length > 0 ? counts : "커맨드 없음")}){readOnly}";
+        return $"  {id,-16} {line.Line,5}행  {speaker}{Excerpt(line.Body)}  ({(counts.Length > 0 ? counts : "커맨드 없음")}){BoxText(line, "  [", "]")}{readOnly}";
     }
 
     public static object SummaryJson(LineRead line)
@@ -35,6 +41,8 @@ internal static class LineView
             node = line.NodeName,
             speaker = line.Speaker,
             text = line.Body,
+            box = BoxKey(line),
+            tags = line.Tags,
             editable,
             readOnlyReason = editable ? null : reason,
             counts = Counts(line).ToDictionary(c => CommandKinds.Key(c.Key), c => c.Value),
@@ -49,7 +57,7 @@ internal static class LineView
         string id = line.LineId is null ? "(LineId 없음)" : CommandAddress.ShortLineId(line.LineId);
         string speaker = line.Speaker.Length > 0 ? $" · {line.Speaker}" : string.Empty;
 
-        output.WriteLine($"{id}{speaker} · {line.NodeName} · {line.Line}행{(editable ? string.Empty : $"  [읽기만 — {reason}]")}");
+        output.WriteLine($"{id}{speaker} · {line.NodeName} · {line.Line}행{BoxText(line, " · ", string.Empty)}{(editable ? string.Empty : $"  [읽기만 — {reason}]")}");
 
         if (kinds is not null)
         {
@@ -112,6 +120,8 @@ internal static class LineView
             node = line.NodeName,
             speaker = line.Speaker,
             text = line.Body,
+            box = BoxKey(line),
+            tags = line.Tags,
             editable,
             readOnlyReason = editable ? null : reason,
             anchors = LineEditor.Anchors(text, line),

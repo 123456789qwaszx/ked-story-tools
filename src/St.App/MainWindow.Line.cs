@@ -44,6 +44,15 @@ public partial class MainWindow
     /// <summary>고치기 전과 맞대어 보고 있는가.</summary>
     internal bool Comparing => _comparing;
 
+    /// <summary>고른 줄의 머리에 선 글의 모양(자막 · 판 없는 대사 …) — 꼬리표가 고르지 않았으면 null.</summary>
+    internal string? ShownBox { get; private set; }
+
+    // 꼬리표가 고른 대사창의 종류(docs/PLAN.md §2.11) — 대사 쪽(디렉터)이 다는 것이라 여기서는 보이기만 한다.
+    private static string? BoxLabel(LibraryLine line) => line.Read.Box is { } box ? LineBoxes.Label(box) : null;
+
+    private static string BoxTip(LibraryLine line)
+        => $"글의 모양 — 줄 태그 #{line.Read.Tags.FirstOrDefault(t => LineBoxes.TryParse(t, out _))}. 꼬리표는 대사 쪽(디렉터)에서 고친다";
+
     /// <summary>맞대어 보는 중이면 그 달라진 것. 아니면 빈 목록.</summary>
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
@@ -176,6 +185,16 @@ public partial class MainWindow
             Foreground = Palette.Faint,
             VerticalAlignment = VerticalAlignment.Center,
         });
+
+        ShownBox = BoxLabel(line);
+
+        if (ShownBox is { } box)
+        {
+            Border chip = Palette.Chip(box, Palette.Dim);
+            chip.VerticalAlignment = VerticalAlignment.Center;
+            ToolTip.SetTip(chip, BoxTip(line));
+            meta.Children.Add(chip);
+        }
 
         if (edited)
         {

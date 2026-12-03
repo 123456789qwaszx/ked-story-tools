@@ -71,6 +71,28 @@ public class StCliTests
     }
 
     [Fact]
+    public void 꼬리표가_고른_글의_모양을_목록_줄_JSON에_보인다()
+    {
+        string path = Path.Combine(Directory.CreateTempSubdirectory("st-cli-box-").FullName, "a.yarn");
+        File.WriteAllText(path, "title: A\n---\n가: 하나 #caption #line:t1\n나: 둘 #line:t2\n다: 셋 #letterbox #line:t3\n===\n");
+
+        string list = Run("read", path).Out;
+        Assert.Contains("[자막]", list);
+        Assert.Single(list.Split('\n'), l => l.Contains('[') && !l.Contains("[읽기만]"));
+
+        Assert.Contains("t1 · 가 · A · 3행 · 자막", Run("read", path, "--line", "t1").Out);
+        Assert.Contains("문제: #letterbox — 줄 태그 #letterbox는 걷혔다", Run("read", path, "--line", "t3").Out);
+
+        using JsonDocument one = JsonDocument.Parse(Run("read", path, "--line", "t1", "--json").Out);
+        JsonElement line = one.RootElement.GetProperty("line");
+        Assert.Equal("caption", line.GetProperty("box").GetString());
+        Assert.Equal("caption", line.GetProperty("tags")[0].GetString());
+
+        using JsonDocument plain = JsonDocument.Parse(Run("read", path, "--line", "t2", "--json").Out);
+        Assert.Equal(JsonValueKind.Null, plain.RootElement.GetProperty("line").GetProperty("box").ValueKind);
+    }
+
+    [Fact]
     public void 조작_다섯이_파일을_고친다()
     {
         string path = Script();

@@ -136,6 +136,12 @@ namespace Ked.Presentation.Core
         /// <summary>대사 줄의 들여쓰기 — 묶음을 다시 쓸 때 맞춘다.</summary>
         public string Indent = string.Empty;
 
+        /// <summary>줄 끝의 꼬리표 — '#'을 뺀 글, 쓴 차례. #line:은 들지 않는다(LineId).</summary>
+        public readonly List<string> Tags = new();
+
+        /// <summary>꼬리표가 고른 대사창의 종류(#caption · #bare · #stack · #msg …). 고르지 않았으면 null — 기본 모양이다.</summary>
+        public LineBoxKind? Box;
+
         /// <summary>
         /// 이 줄의 커맨드 묶음(&lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt; · 앵커 밖의 것)이 원문의 어디서 어디까지인가 — 대사 줄은 들지 않는다.
         /// 툴은 이 범위만 다시 쓴다. 묶음이 없으면 빈 범위이고 Start는 대사 줄의 머리다(끼워 넣을 자리).
