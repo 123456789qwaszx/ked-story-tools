@@ -163,15 +163,15 @@ public partial class MainWindow
         // 종류 — 연출가의 종류.
         ComboBox kinds = new()
         {
-            ItemsSource = DirectorKinds.Select(CommandKinds.Label).ToList(),
-            SelectedIndex = Array.IndexOf(DirectorKinds, _addKind),
+            ItemsSource = AddKinds.Select(CommandKinds.Label).ToList(),
+            SelectedIndex = Array.IndexOf(AddKinds, _addKind),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         kinds.SelectionChanged += (_, _) =>
         {
             if (build == _inspectorBuild && kinds.SelectedIndex >= 0)
             {
-                ChooseAddKind(DirectorKinds[kinds.SelectedIndex]);
+                ChooseAddKind(AddKinds[kinds.SelectedIndex]);
             }
         };
 
@@ -556,10 +556,20 @@ public partial class MainWindow
             edits.Add(new SetGap(lineId, anchor, duration));
         }
 
+        // 어휘에서 세우기를 넣으면 펴 둔다 — 넣은 것이 접혀 사라져 보이지 않게(§2.8 M4). 카드에 든 세우기는 묶음의 일부라 그대로 둔다.
+        bool opensSetup = !_addFromCards && _addKind == CommandKind.Setup && !_setupOpen;
+
         EditOutcome? outcome = ApplyEdits(edits, keepStep: true);
 
         if (outcome is { Ok: true, Changed: true })
         {
+            if (opensSetup)
+            {
+                _setupOpen = true;
+                ShowSelectedLine();
+                _status.Text = "세우기를 넣었다 — 세우기를 펴 두었다(줄 맨 위의 「접기」로 접는다) · 되돌리기 Ctrl+Z";
+            }
+
             if (replacing is not null)
             {
                 _replacingCard = null;

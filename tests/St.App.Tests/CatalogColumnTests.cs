@@ -83,7 +83,7 @@ public class CatalogColumnTests
     }
 
     [Fact]
-    public void 찾으면_여섯_종류에서_찾는다()
+    public void 찾으면_모든_종류에서_찾는다()
     {
         HeadlessUi.Run(() =>
         {
@@ -95,6 +95,10 @@ public class CatalogColumnTests
             window.FindInCatalog("fade");
             Assert.Contains(window.CatalogShown, e => e.Id == "fade_in" && e.Kind == CommandKind.Placement);
             Assert.Contains(window.CatalogShown, e => e.Id == "fade_out");
+
+            // 세우기도 찾는다(K11 M4).
+            window.FindInCatalog("bg_spawn");
+            Assert.Contains(window.CatalogShown, e => e.Id == "bg_spawn" && e.Kind == CommandKind.Setup);
 
             window.FindInCatalog("뛰기");
             Assert.Equal(new[] { "G01" }, window.CatalogShown.Select(e => e.Id));

@@ -80,4 +80,53 @@ public class SetupTests
             window.Close();
         });
     }
+    [Fact]
+    public void 더하기에서_세우기를_넣으면_펴진다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            window.SelectLine("t2");
+            Assert.False(window.SetupOpen);
+
+            // 종류의 맨 끝에 세우기가 있다 — slot · cast · bg_spawn · actor를 낱개로 넣는다.
+            Assert.True(window.SelectStep("start"));
+            window.ChooseAddKind(CommandKind.Setup);
+            Assert.True(window.ChooseAdd("slot"));
+            window.FillPending(0, 0, "s9");
+            window.FillPending(0, 1, "win");
+            Assert.True(window.InsertPending()!.Changed);
+
+            Assert.Contains("<<at start slot s9 win>>\n", File.ReadAllText(path));
+
+            // 넣은 것이 접혀 사라지지 않게 펴 둔다.
+            Assert.True(window.SetupOpen);
+            Assert.Contains("slot", Shown(window));
+            RenderShots.Save(window, "k11-setup-add");
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 카탈로그에_세우기가_있고_세우기를_고르면_그리로_옮겨_간다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _) = Open();
+
+            window.ChooseCatalogKind(CommandKind.Setup);
+            Assert.Equal(CommandKind.Setup, window.CatalogKind);
+            Assert.Contains(window.CatalogShown, e => e.Id == "slot");
+            Assert.Contains(window.CatalogShown, e => e.Id == "cast");
+            Assert.Contains(window.CatalogShown, e => e.Id == "bg_spawn");
+            Assert.Contains(window.CatalogShown, e => e.Id == "actor");
+
+            // 펴진 세우기를 고르면 카탈로그가 세우기로 옮겨 간다(바꿀 후보는 대개 같은 종류다).
+            window.ChooseCatalogKind(CommandKind.Acting);
+            window.ToggleSetup();
+            Assert.True(window.SelectCommand("t1/start/setup/1"));
+            Assert.Equal(CommandKind.Setup, window.CatalogKind);
+            window.Close();
+        });
+    }
 }

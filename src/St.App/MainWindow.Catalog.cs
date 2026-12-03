@@ -100,7 +100,7 @@ public partial class MainWindow
 
         WrapPanel kinds = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
 
-        foreach (CommandKind kind in DirectorKinds)
+        foreach (CommandKind kind in AddKinds)
         {
             ToggleButton button = new()
             {
@@ -398,7 +398,7 @@ public partial class MainWindow
         string query = _catalogQuery.Text ?? string.Empty;
         bool finding = !string.IsNullOrWhiteSpace(query);
 
-        _catalogShown = CatalogIndex.Find(Specs, _catalog, _catalogKind, DirectorKinds, query);
+        _catalogShown = CatalogIndex.Find(Specs, _catalog, _catalogKind, AddKinds, query);
         _catalogList.Children.Clear();
         _catalogRows.Clear();
 

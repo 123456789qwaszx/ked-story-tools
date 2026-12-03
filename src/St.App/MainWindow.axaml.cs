@@ -22,6 +22,12 @@ public partial class MainWindow : Window
     /// <summary>종류 필터에 오르는 연출가의 종류(여섯) — 차례가 단추의 차례다.</summary>
     internal static readonly CommandKind[] DirectorKinds = CommandKinds.All.Where(CommandKinds.IsDirectorKind).ToArray();
 
+    /// <summary>
+    /// 더하기와 카탈로그에서 고르는 종류 — 연출가의 여섯 뒤에 세우기(docs/PLAN.md §2.8 M4). 세우기는 무대를 세우는 준비라
+    /// 종류 필터 · 줄 목록 · 타임라인에는 오르지 않는다 — 가운데에서는 「세우기 N — 펴기」로 편다.
+    /// </summary>
+    internal static readonly CommandKind[] AddKinds = [.. DirectorKinds, CommandKind.Setup];
+
     private readonly string _settingsPath;
     private readonly ToolSettings _settings;
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8 };
