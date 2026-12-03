@@ -141,6 +141,24 @@ public sealed class LineOutline
         return new LineOutline(line, editable, reason, steps);
     }
 
+    /// <summary>
+    /// 편 스텝의 꼴 — <paramref name="expanded"/>가 참인 스텝은 접어 둔 것도 <see cref="OutlineStep.Commands"/>에 원문의 차례로 섞는다
+    /// (<see cref="OutlineStep.Folded"/>는 그대로 남아 어느 것이 접힌 것인지 말한다). 펴는 것은 화면의 상태다 — 대본에 쓰지 않는다(§2.9 N4).
+    /// </summary>
+    public LineOutline Expand(Func<string, bool> expanded)
+    {
+        ArgumentNullException.ThrowIfNull(expanded);
+
+        List<OutlineStep> steps =
+        [
+            .. Steps.Select(s => s.Folded.Count > 0 && expanded(s.Anchor)
+                ? s with { Commands = [.. s.Commands.Concat(s.Folded).OrderBy(c => c.Source)] }
+                : s),
+        ];
+
+        return new LineOutline(Line, Editable, ReadOnlyReason, steps);
+    }
+
     /// <summary>접혔는가(§2.9 N3) — 세우기는 <c>open</c>이 아니면, 다른 종류는 <c>fold</c>면.</summary>
     public static bool IsFolded(CommandKind kind, FoldMark mark)
         => kind == CommandKind.Setup ? mark != FoldMark.Open : mark == FoldMark.Fold;

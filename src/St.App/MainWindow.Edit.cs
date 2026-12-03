@@ -139,6 +139,7 @@ public partial class MainWindow
 
         actions.Children.Add(remove);
         actions.Children.Add(copy);
+        actions.Children.Add(FoldButton(editable));
         _inspector.Children.Add(actions);
         BuildReplaceSection(command, build);
         BuildMotionSection();
@@ -164,6 +165,7 @@ public partial class MainWindow
 
         actions.Children.Add(remove);
         actions.Children.Add(copy);
+        actions.Children.Add(FoldButton(editable));
         _inspector.Children.Add(actions);
     }
 

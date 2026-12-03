@@ -556,18 +556,21 @@ public partial class MainWindow
             edits.Add(new SetGap(lineId, anchor, duration));
         }
 
-        // 어휘에서 세우기를 넣으면 펴 둔다 — 넣은 것이 접혀 사라져 보이지 않게(§2.8 M4). 카드에 든 세우기는 묶음의 일부라 그대로 둔다.
-        bool opensSetup = !_addFromCards && _addKind == CommandKind.Setup && !_setupOpen;
+        // 어휘에서 세우기를 넣으면 그 스텝을 펴 둔다 — 세우기는 접힌 채 서서, 넣은 것이 보이지 않게 된다(§2.9 N3).
+        // 카드에 든 세우기는 묶음의 일부라 그대로 접혀 있다.
+        List<string> opened = !_addFromCards && _addKind == CommandKind.Setup
+            ? [.. Pending.Select(p => StepKey(p.Anchor)).OfType<string>().Where(k => !_expandedSteps.Contains(k))]
+            : [];
+
+        _expandedSteps.UnionWith(opened);
 
         EditOutcome? outcome = ApplyEdits(edits, keepStep: true);
 
         if (outcome is { Ok: true, Changed: true })
         {
-            if (opensSetup)
+            if (opened.Count > 0)
             {
-                _setupOpen = true;
-                ShowSelectedLine();
-                _status.Text = "세우기를 넣었다 — 세우기를 펴 두었다(줄 맨 위의 「접기」로 접는다) · 되돌리기 Ctrl+Z";
+                _status.Text = "세우기를 넣었다 — 그 스텝을 펴 두었다(「접어 둔 것 — 접기」로 접는다) · 되돌리기 Ctrl+Z";
             }
 
             if (replacing is not null)

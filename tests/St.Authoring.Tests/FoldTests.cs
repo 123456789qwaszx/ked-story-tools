@@ -148,6 +148,19 @@ public class FoldTests
         Assert.Empty(start.Folded);
     }
 
+    [Fact]
+    public void 편_스텝은_접어_둔_것을_원문의_차례로_섞는다()
+    {
+        LineOutline outline = LineOutline.Build(Script, Read(Script), Director, folding: true);
+        OutlineStep start = outline.Expand(anchor => anchor == "start").Steps.Single(s => s.Anchor == "start");
+
+        Assert.Equal(new[] { "slot", "cast", "left", "fade_in", "face" }, start.Commands.Select(c => c.Name).ToArray());
+        Assert.Equal(new[] { "slot", "fade_in" }, start.Folded.Select(c => c.Name).ToArray());
+
+        // 펴지 않은 스텝은 그대로다.
+        Assert.Equal(3, outline.Expand(_ => false).Steps.Single(s => s.Anchor == "start").Commands.Count);
+    }
+
     [Theory]
     [InlineData(CommandKind.Setup, true, FoldMark.None)]
     [InlineData(CommandKind.Setup, false, FoldMark.Open)]
