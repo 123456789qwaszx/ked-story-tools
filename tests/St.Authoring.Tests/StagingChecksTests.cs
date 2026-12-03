@@ -3,7 +3,7 @@ using St.Authoring.Reading;
 
 namespace St.Authoring.Tests;
 
-/// <summary>점검(K11 M3 — docs/PLAN.md §2.8) — 규칙 다섯과 걸리지 않아야 할 것.</summary>
+/// <summary>점검(K11 M3 — docs/PLAN.md §2.8) — 규칙 다섯과 걸리지 않아야 할 것. 덮는 화면은 컷인 · 큰 카드 · 인서트다.</summary>
 public class StagingChecksTests
 {
     private static StagingChecks Run(string body)
@@ -123,6 +123,40 @@ public class StagingChecksTests
 
         // 옛 대본 — stage_mask에 덮는 화면을 적어 연 것은 여는 것으로 본다.
         Assert.DoesNotContain(Run("<<at start slot s4 stage01>>\n<<at start stage_mask o_side_r_in stage01>>\n가: 하나 #line:t1\n").All, f => f.Rule == CheckRule.NeverOpened);
+    }
+
+    [Fact]
+    public void 큰_카드는_컷인처럼_여닫는다()
+    {
+        // 런타임 2026-12-03 — bigcard_open 이름 바탕 left|right · bigcard_close 이름. 작업공간의 짝(tools/stage/staging_checks.py e3329b3)과 같은 규칙이다.
+        const string Card =
+            "<<at start slot s5 card>>\n<<at start cast s5 leafia a 05>>\n<<at start bigcard_open card o_card_fire right>>\n<<at start fade_in s5 0fr>>\n" +   // 3 ~ 6
+            "가: 하나 #line:t1\n\n" +                                                     // 7
+            "<<at start bigcard_close card>>\n나: 둘 #line:t2\n";                          // 9 · 10
+
+        Assert.Empty(Run(Card).All);
+
+        // ① 닫으면 안의 슬롯이 함께 사라진다.
+        Assert.Equal(
+            new[] { new CheckFinding(12, 13, CheckRule.GoneSlot, "사라진 슬롯을 부른다 — s5: 9행의 bigcard_close card에서 함께 사라졌다") },
+            Run(Card + "\n<<at start face s5 06>>\n다: 셋 #line:t3\n").All.ToArray());
+
+        // ③ 여는 줄에서 안의 인물이 숨어 있다.
+        Assert.Equal(
+            new[] { new CheckFinding(5, 6, CheckRule.HiddenInOpenedScreen, "덮는 화면을 여는데 안의 것이 숨어 있다 — card: leafia(s5) · 이 줄에 fade_in(배경은 bg_fade_in)이 없다") },
+            Run("<<at start slot s5 card>>\n<<at start cast s5 leafia>>\n<<at start bigcard_open card o_card_fire left>>\n가: 하나 #line:t1\n\n" +   // 3 ~ 6
+                "<<at start bigcard_close card>>\n나: 둘 #line:t2\n").All.ToArray());
+
+        // ④ 열지 않은 큰 카드를 닫는다 — 이름을 비우면 stage01이다.
+        Assert.Equal(
+            new[] { "card", "stage01" },
+            Run("<<at start bigcard_close card>>\n<<at start bigcard_close>>\n가: 하나 #line:t1\n").All
+                .Where(f => f.Rule == CheckRule.CloseUnopened).Select(f => f.Message.Split(" — ")[1].Split(':')[0]).ToArray());
+
+        // ⑤ 큰 카드에 세웠는데 열지 않았다.
+        Assert.Equal(
+            new[] { CheckRule.NeverOpened },
+            Run("<<at start slot s5 card>>\n가: 하나 #line:t1\n").All.Select(f => f.Rule).ToArray());
     }
 
     [Fact]

@@ -128,7 +128,7 @@ public sealed class StagingChecks
                 {
                     open.Add(screen.Screen);
                 }
-                else if (command.Name is "cutin_close" or "insert_close" && !open.Remove(screen.Screen))
+                else if (command.Name is "cutin_close" or "bigcard_close" or "insert_close" && !open.Remove(screen.Screen))
                 {
                     Add(command, owner, CheckRule.CloseUnopened, $"열지 않은 화면을 닫는다 — {screen.Screen}: 앞에서 cutin_open · insert_open으로 연 적이 없다");
                 }
@@ -160,7 +160,7 @@ public sealed class StagingChecks
 
             foreach ((LineReadCommand command, LineRead owner) in line)
             {
-                if (command.Name is not ("cutin_open" or "insert_open") || ScreenEvent(command) is not { } screen)
+                if (command.Name is not ("cutin_open" or "bigcard_open" or "insert_open") || ScreenEvent(command) is not { } screen)
                 {
                     continue;
                 }
@@ -189,15 +189,16 @@ public sealed class StagingChecks
     private static bool Names(LineReadCommand command, BoundArg arg)
         => (command.Name is "slot" or "bg_spawn" && arg.Spec.Name == "slot") || (command.Name == "actor" && arg.Spec.Name == "alias");
 
-    // 덮는 화면을 열거나 닫는 커맨드면 그 이름. stage_mask에 덮는 화면을 적은 옛 대본은 여는 것으로 본다(여는지 닫는지는 프리셋이 안다).
+    // 덮는 화면을 열거나 닫는 커맨드면 그 이름. 큰 카드(bigcard_open · bigcard_close)는 컷인처럼 여닫는다 — 이름을 비우면 stage01.
+    // stage_mask에 덮는 화면을 적은 옛 대본은 여는 것으로 본다(여는지 닫는지는 프리셋이 안다).
     private static (string Screen, bool Open)? ScreenEvent(LineReadCommand command)
     {
         string first = command.Args.Count > 0 ? Normalize(command.Args[0]) : string.Empty;
 
         return command.Name switch
         {
-            "cutin_open" => (first.Length == 0 ? "stage01" : first, true),
-            "cutin_close" => (first.Length == 0 ? "stage01" : first, false),
+            "cutin_open" or "bigcard_open" => (first.Length == 0 ? "stage01" : first, true),
+            "cutin_close" or "bigcard_close" => (first.Length == 0 ? "stage01" : first, false),
             "insert_open" when first.Length > 0 => (first, true),
             "insert_close" when first.Length > 0 => (first, false),
             "stage_mask" when command.Args.Count > 1 && Normalize(command.Args[1]) is { Length: > 0 } stage && stage != StageRoles.MainStageKey => (stage, true),
