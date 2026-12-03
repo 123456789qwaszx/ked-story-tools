@@ -87,7 +87,7 @@ public class LineEditorTests
     [Fact]
     public void 생략값이_없는_앞_칸이_비어_있으면_뒤_칸을_적지_않는다()
     {
-        StageCommandSpecTable specs = StageCommandSpecTable.Core.With(
+        StageCommandSpecTable specs = StageCommandSpecTable.Default.With(
         [
             new StageCommandSpec("probe", CommandKind.Screen, "시험", new[]
             {

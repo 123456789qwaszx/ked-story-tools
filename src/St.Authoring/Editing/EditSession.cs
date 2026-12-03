@@ -59,7 +59,7 @@ public sealed class EditSession
     /// <summary>연 경로 — 파일이나 폴더.</summary>
     public string Root { get; }
 
-    /// <summary>이 대본을 읽는 명세 표 — 포크의 대본이면 포크가 낸 표다.</summary>
+    /// <summary>이 대본을 읽는 명세 표 — 주지 않으면 이 저장소의 표다.</summary>
     public StageCommandSpecTable Specs { get; }
 
     /// <summary>지금의 대본. 고치면 바뀐 파일만 갈아 끼운 새것이 된다.</summary>

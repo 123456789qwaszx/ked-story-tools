@@ -128,4 +128,4 @@ st compose stories/eunseol/staging --dry-run                                    
 - 먼저 `--dry-run`으로 바뀔 줄(`-` · `+`)을 본다.
 - 초안을 카드 단위로 고칠 때 — `st cards … --line …`로 그 줄의 카드를 보고, `st remove … --card`로 통째로 빼고, 다른 카드는 `st add … --card`로 커맨드마다 넣는다(카드를 바꾸는 한 번의 조작은 화면에만 있다).
 - `--json`이면 읽기는 `{ path, line: { lineId, editable, anchors, steps[ { anchor, gap, commands[ { address, name, kind, delay, args[…] } ] } ] } }`, 고치기는 `{ ok, changed, written, target, removed, added, warnings, notes, line }`다. 한 번에 여럿을 고친 것(`remove --card`)은 `removed` · `added`가 줄바꿈으로 이어진다. `notes`는 함께 알리는 것(남은 간격 · 지연, 옮겨 적은 인자).
-- 포크의 대본(포크에만 있는 커맨드)은 `--specs <런타임이 낸 command-specs.json>`으로 읽는다. 없이 읽으면 그 커맨드는 "명세 표에 없다"로 보이고 주소가 없어 고칠 수 없다.
+- 다른 판의 명세 표로 읽을 때는 `--specs <command-specs.json>`이다. 표에 없는 커맨드는 "명세 표에 없다"로 보이고 주소가 없어 고칠 수 없다.

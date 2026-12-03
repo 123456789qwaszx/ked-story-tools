@@ -4,8 +4,8 @@ using Ked.Presentation.Core;
 namespace St.Authoring.Scripts;
 
 /// <summary>
-/// 명세 표를 고른다 — 코어 사본의 표(<see cref="StageCommandSpecTable.Default"/>)이거나,
-/// 런타임이 낸 <c>command-specs.json</c>이다. 포크에만 있는 어휘는 포크가 낸 파일로 읽는다(docs/PLAN.md §4.1).
+/// 명세 표를 고른다 — 이 저장소의 표(<see cref="StageCommandSpecTable.Default"/>)이거나,
+/// 파일로 낸 <c>command-specs.json</c>이다(<c>st --specs</c> — 다른 판의 표로 읽을 때. docs/PLAN.md §4.1).
 /// </summary>
 public static class SpecTables
 {

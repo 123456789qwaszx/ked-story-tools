@@ -115,7 +115,7 @@ public partial class MainWindow
             }
         }
 
-        // 대본이 바뀌면 명세 표(포크의 것일 수 있다)와 카드가 함께 바뀐다.
+        // 대본이 바뀌면 명세 표와 카드가 함께 바뀐다.
         RefreshCatalogColumn();
     }
 

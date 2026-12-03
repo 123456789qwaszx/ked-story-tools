@@ -352,37 +352,37 @@ namespace Ked.Presentation.Tests
         public void 표에_없는_명령은_종류_없이_싣고_적는다()
         {
             string yarn = Node(
-                "<<at start cutin_panel stage01 wide>>",
-                "<<messenger_open>>",
-                "하린: 포크의 어휘. #line:fork");
+                "<<at start probe_panel stage01 wide>>",
+                "<<probe_now>>",
+                "하린: 표에 없는 어휘. #line:probe");
 
-            // 공개 몫만 담은 표(Core)로 읽는다 — 기본 표(Default)는 작업공간 포크의 어휘를 담고 있다(Spec/StageCommandSpecTable.Fork.cs).
-            LineRead plain = YarnLineReader.Read(yarn, "fork", "test.yarn", StageCommandSpecTable.Core);
+            // 기본 표로 읽는다 — 지어낸 두 이름을 모른다.
+            LineRead plain = YarnLineReader.Read(yarn, "probe", "test.yarn", StageCommandSpecTable.Default);
 
-            // 공개 표는 포크의 어휘를 모른다 — at 없는 messenger_open은 오류이고, 둘 다 표에 없다.
-            Assert.That(plain.Step("start").Commands.Select(c => c.Name), Is.EqualTo(new[] { "cutin_panel" }));
+            // at 없는 probe_now는 오류이고, 둘 다 표에 없다.
+            Assert.That(plain.Step("start").Commands.Select(c => c.Name), Is.EqualTo(new[] { "probe_panel" }));
             Assert.That(plain.Step("start").Commands[0].Kind, Is.Null);
             Assert.That(plain.Step("start").Commands[0].KindIndex, Is.EqualTo(-1));
-            Assert.That(plain.Unanchored.Select(c => c.Name), Is.EqualTo(new[] { "messenger_open" }));
+            Assert.That(plain.Unanchored.Select(c => c.Name), Is.EqualTo(new[] { "probe_now" }));
             Assert.That(plain.Problems, Has.Count.EqualTo(3), string.Join("\n", plain.Problems));
 
-            // 포크가 제 어휘를 덧붙인 표로 읽으면 가려진다.
-            StageCommandSpecTable fork = StageCommandSpecTable.Core.With(new[]
+            // 그 어휘를 덧붙인 표로 읽으면 가려진다.
+            StageCommandSpecTable more = StageCommandSpecTable.Default.With(new[]
             {
-                new StageCommandSpec("cutin_panel", CommandKind.Screen, "", new[]
+                new StageCommandSpec("probe_panel", CommandKind.Screen, "", new[]
                 {
                     new CommandArgSpec("stage", "무대", ArgKind.Name, "stage01", catalog: "stage"),
                     new CommandArgSpec("panel", "판", ArgKind.Name, catalog: "cutin_panel"),
                 }),
-                new StageCommandSpec("messenger_open", CommandKind.Setup, "", immediate: true),
+                new StageCommandSpec("probe_now", CommandKind.Setup, "", immediate: true),
             });
 
-            LineRead read = YarnLineReader.Read(yarn, "fork", "test.yarn", fork);
+            LineRead read = YarnLineReader.Read(yarn, "probe", "test.yarn", more);
 
             Assert.That(read.Problems, Is.Empty);
-            Assert.That(read.Step("start").Commands.Select(c => c.Name), Is.EqualTo(new[] { "cutin_panel" }));
+            Assert.That(read.Step("start").Commands.Select(c => c.Name), Is.EqualTo(new[] { "probe_panel" }));
             Assert.That(read.Step("start").Commands[0].Kind, Is.EqualTo(CommandKind.Screen));
-            Assert.That(read.Immediate.Select(c => c.Name), Is.EqualTo(new[] { "messenger_open" }));
+            Assert.That(read.Immediate.Select(c => c.Name), Is.EqualTo(new[] { "probe_now" }));
             Assert.That(read.Unanchored, Is.Empty);
         }
 

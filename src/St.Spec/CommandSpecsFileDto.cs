@@ -12,7 +12,7 @@ namespace Ked.Presentation.Core
     //     "argKinds": [ "slot", "distance", … ],
     //     "lineStructure": [ "at", "gap" ],     커맨드가 아니라 줄의 구조 — 표 밖이다
     //     "commands": [
-    //       { "name": "place", "kind": "placement", "summary": "…", "waits": false, "immediate": false, "fork": false,
+    //       { "name": "place", "kind": "placement", "summary": "…", "waits": false, "immediate": false,
     //         "args": [ { "name": "slot", "label": "슬롯", "kind": "slot", "hasDefault": false, "defaultValue": "",
     //                     "optional": false, "flag": false, "catalog": "", "choices": [], "note": "",
     //                     "hasRange": false, "min": 0, "max": 0 }, … ] }
@@ -24,7 +24,6 @@ namespace Ked.Presentation.Core
     // JsonUtility는 null 문자열을 ""로 낸다 — 생략값이 "없다"와 "비워 둔다"는 hasDefault로 가른다.
     //
     // immediate가 참인 것은 <<at>>을 붙이지 않는 명령이다(브리지가 쌓지 않고 바로 실행한다).
-    // fork가 참인 것은 포크가 덧붙인 어휘다(StageCommandSpecTable.Fork.cs).
     // ─────────────────────────────────────────────────────────────────
 
     [Serializable]
@@ -55,7 +54,6 @@ namespace Ked.Presentation.Core
         public string summary;
         public bool waits;
         public bool immediate;
-        public bool fork;
         public List<CommandArgDto> args;
     }
 
@@ -123,7 +121,6 @@ namespace Ked.Presentation.Core
                     summary = spec.Summary,
                     waits = spec.Waits,
                     immediate = spec.Immediate,
-                    fork = !StageCommandSpecTable.Core.Contains(spec.Name),
                     args = new List<CommandArgDto>(),
                 };
 
@@ -154,7 +151,7 @@ namespace Ked.Presentation.Core
         }
 
         /// <summary>
-        /// 읽은 파일을 명세 표로 — 툴이 포크가 낸 표를 읽을 때 쓴다.
+        /// 읽은 파일을 명세 표로 — 툴이 파일로 받은 표(st --specs)를 읽을 때 쓴다.
         /// 모르는 종류 · 갈래 · 겹친 이름은 problems에 적고 그 커맨드를 건너뛴다(조용히 다른 종류로 읽지 않는다).
         /// </summary>
         public static StageCommandSpecTable FromDto(CommandSpecsFileDto dto, List<string> problems = null)

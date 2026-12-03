@@ -202,6 +202,19 @@ namespace Ked.Presentation.Core
                     new CommandArgSpec("motion", "닫는 모양", ArgKind.Token, optional: true,
                         choices: new[] { "cutin_pop_out", "cutin_fade_out" }, note: "적지 않으면 cutin_pop_out"),
                 });
+            yield return new("cutin_panel", screen, "열린 컷인의 판 그림만 바꾼다(창 · 자리 · 배율은 그대로)",
+                new[] { Stage("stage01"), Name("panel", "판", "cutin_panel") });
+            // 큰 카드 — 네 변이 기운 카드가 흰빛으로 열리고 흐려져 닫힌다(런타임 2026-12-03 — docs/PLAN_cutin.md §5.2). 컷인처럼 덮는 화면을 여닫는다.
+            // 자리 · 모양은 런타임의 프리셋이 든다 — x · y는 정해진 자리에서 옮기는 만큼, 배율은 정해진 크기에 곱한다. 보통 적지 않는다.
+            yield return new("bigcard_open", screen, "덮는 화면을 큰 카드로 연다(슬롯은 이 줄 앞에서 세운다)",
+                new[]
+                {
+                    Stage("stage01"), Name("background", "바탕", "background"),
+                    new CommandArgSpec("side", "쪽", ArgKind.Token, choices: new[] { "left", "right" }),
+                    X("0u"), Y("0u"), Scale("1"),
+                });
+            yield return new("bigcard_close", screen, "큰 카드를 닫는다(흐려진다 — 안의 슬롯이 함께 사라진다)",
+                new[] { Stage("stage01") });
             // 팝업은 화면 위의 그림이다(런타임 2026-12-03) — 무대가 아니다. 첫 인자는 팝업의 이름이고, 끝 인자가 뒤를 어둡게 하는 세기다.
             yield return new("popup", screen, "화면 위에 그림을 띄운다(뒤가 어두워진다)",
                 new[]
@@ -215,6 +228,12 @@ namespace Ked.Presentation.Core
                 new[] { Name("preset", "덮개", "screen_cover", "black"), Duration("0.5s"), Ease() }, waits: true);
             yield return new("screen_cover_clear", screen, "덮개를 걷는다",
                 new[] { Duration("0.5s"), Ease() });
+            // 띠 — 화면 위아래의 검은 띠(런타임 2026-12-03 — docs/PLAN_screen-cover.md §8). 높이는 화면 높이에 대한 비이고 생략값은 ScreenBarsEffectController.DefaultHeight.
+            // 세우면 걷을 때까지 여러 줄에 남는다(덮개와 같은 짝) — 장면이 끝나면 걷힌다. 기다리지 않는다.
+            yield return new("screen_bars", screen, "화면 위아래에 검은 띠를 세운다",
+                new[] { Duration("0s"), Ranged(Number("top", "위 띠", "0.124"), 0f, 1f), Ranged(Number("bottom", "아래 띠", "0.124"), 0f, 1f), Ease() });
+            yield return new("screen_bars_clear", screen, "띠를 걷는다",
+                new[] { Duration("0s"), Ease() });
             yield return new("screen_flash", screen, "화면 섬광",
                 new[] { Name("preset", "프리셋", "screen_flash"), Number("intensity", "세기", "1") });
             yield return new("screen_flash_clear", screen, "섬광을 걷는다");

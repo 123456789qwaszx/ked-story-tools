@@ -52,7 +52,7 @@ public static partial class StCli
           <길이>   시간 토큰 — 15fr · 0.5s
           --json            결과를 JSON 하나로
           --dry-run         고친 결과만 보이고 파일에 쓰지 않는다
-          --specs <파일>    명세 표를 런타임이 낸 command-specs.json으로 (포크의 어휘)
+          --specs <파일>    명세 표를 command-specs.json에서 읽는다 (다른 판의 표)
           --catalog <폴더>  카드 카탈로그(cards.json · kinds.json이 든 작업공간 catalog/) — st cards의 이름 · 일부
         """;
 

@@ -31,7 +31,7 @@ namespace Ked.Presentation.Tests
         public void 바로_실행하는_명령을_가린다()
         {
             // 브리지가 쌓지 않고 바로 실행한다 — <<at>>을 붙이지 않는다(ked-story-tools docs/handoff/runtime.md 6절).
-            string[] immediate = StageCommandSpecTable.Core.All.Where(s => s.Immediate).Select(s => s.Name).ToArray();
+            string[] immediate = Table.All.Where(s => s.Immediate).Select(s => s.Name).ToArray();
 
             Assert.That(immediate, Is.EquivalentTo(new[] { "surface_layout", "surface_reset" }));
             Assert.That(Table.IsImmediate("surface_layout"), Is.True);
@@ -295,24 +295,66 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void 포크는_제_어휘를_덧붙인다()
+        public void 어휘를_덧붙인_새_표를_만든다()
         {
             StageCommandSpec panel = new(
-                "cutin_panel", CommandKind.Screen, "포크의 컷인 판",
+                "probe_panel", CommandKind.Screen, "지어낸 화면 명령",
                 new[] { new CommandArgSpec("stage", "무대", ArgKind.Name, "stage01", catalog: "stage") });
-            StageCommandSpec messenger = new("messenger_open", CommandKind.Setup, "포크의 메신저 구간", immediate: true);
+            StageCommandSpec now = new("probe_now", CommandKind.Setup, "지어낸 바로 실행하는 명령", immediate: true);
 
-            StageCommandSpecTable fork = StageCommandSpecTable.Core.With(new[] { panel, messenger });
+            StageCommandSpecTable more = Table.With(new[] { panel, now });
 
-            Assert.That(fork.All.Count, Is.EqualTo(StageCommandSpecTable.Core.All.Count + 2));
-            Assert.That(fork.IsImmediate("messenger_open"), Is.True);
-            Assert.That(StageCommandSpecTable.Core.Contains("cutin_panel"), Is.False, "본래 표는 바뀌지 않는다");
-
-            CommandSpecsFileDto dto = CommandSpecsFile.ToDto(fork);
-            Assert.That(dto.commands.Where(c => c.fork).Select(c => c.name), Is.EqualTo(new[] { "cutin_panel", "messenger_open" }));
+            Assert.That(more.All.Count, Is.EqualTo(Table.All.Count + 2));
+            Assert.That(more.IsImmediate("probe_now"), Is.True);
+            Assert.That(Table.Contains("probe_panel"), Is.False, "본래 표는 바뀌지 않는다");
 
             // 같은 이름을 조용히 덮지 않는다.
-            Assert.Throws<ArgumentException>(() => StageCommandSpecTable.Core.With(new[] { new StageCommandSpec("place", CommandKind.Screen, "") }));
+            Assert.Throws<ArgumentException>(() => Table.With(new[] { new StageCommandSpec("place", CommandKind.Screen, "") }));
+        }
+
+        [Test]
+        public void 띠는_화면이고_기다리지_않는다()
+        {
+            // 런타임 커맨드 표: screen_bars {시간=0s} {위=0.124} {아래=0.124} {이징} · screen_bars_clear {시간=0s} {이징}(2026-12-03).
+            StageCommandSpec bars = Spec("screen_bars");
+
+            Assert.That(bars.Kind, Is.EqualTo(CommandKind.Screen));
+            Assert.That(bars.Waits, Is.False, "덮개와 달리 뒤 커맨드를 붙잡지 않는다");
+            Assert.That(bars.Args.Select(a => a.Name), Is.EqualTo(new[] { "duration", "top", "bottom", "ease" }));
+            Assert.That(bars.Args.Select(a => a.Default), Is.EqualTo(new[] { "0s", "0.124", "0.124", "" }));
+            Assert.That((bars.Args[1].Min, bars.Args[1].Max), Is.EqualTo((0f, 1f)), "높이는 화면 높이에 대한 비다");
+            Assert.That((bars.Args[2].Min, bars.Args[2].Max), Is.EqualTo((0f, 1f)));
+
+            StageCommandSpec clear = Spec("screen_bars_clear");
+            Assert.That(clear.Kind, Is.EqualTo(CommandKind.Screen));
+            Assert.That(clear.Args.Select(a => a.Name), Is.EqualTo(new[] { "duration", "ease" }));
+            Assert.That(clear.Args[0].Default, Is.EqualTo("0s"));
+        }
+
+        [Test]
+        public void 큰_카드와_컷인_판은_화면이다()
+        {
+            // 런타임 커맨드 표: bigcard_open {무대=stage01} {바탕} {left|right} {x=0u} {y=0u} {배율=1} · bigcard_close {무대=stage01}
+            // · cutin_panel {무대=stage01} {판}(2026-12-03 — 포크에서 공개 런타임으로 왔다).
+            StageCommandSpec open = Spec("bigcard_open");
+
+            Assert.That(open.Kind, Is.EqualTo(CommandKind.Screen));
+            Assert.That(open.Args.Select(a => a.Name), Is.EqualTo(new[] { "stage", "background", "side", "x", "y", "scale" }));
+            Assert.That(open.Args.Select(a => a.Default), Is.EqualTo(new[] { "stage01", null, null, "0u", "0u", "1" }));
+            Assert.That(open.Args[1].Catalog, Is.EqualTo("background"), "바탕은 배경 그림의 목록에서 고른다");
+            Assert.That(open.Args[2].Choices, Is.EqualTo(new[] { "left", "right" }));
+            Assert.That(open.Args[2].Optional, Is.False, "쪽에는 생략값이 없다");
+
+            Assert.That(Spec("bigcard_close").Args.Select(a => a.Name), Is.EqualTo(new[] { "stage" }));
+            Assert.That(Spec("bigcard_close").Kind, Is.EqualTo(CommandKind.Screen));
+
+            StageCommandSpec panel = Spec("cutin_panel");
+            Assert.That(panel.Kind, Is.EqualTo(CommandKind.Screen));
+            Assert.That(panel.Args.Select(a => a.Name), Is.EqualTo(new[] { "stage", "panel" }));
+
+            // 메신저 구간의 명령은 걷혔다 — 메신저 줄은 줄 태그(#msg …)가 고른다.
+            Assert.That(Table.Contains("messenger_open"), Is.False);
+            Assert.That(Table.Contains("messenger_close"), Is.False);
         }
 
         [Test]

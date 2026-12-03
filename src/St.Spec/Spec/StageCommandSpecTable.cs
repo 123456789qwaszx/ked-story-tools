@@ -5,9 +5,7 @@ namespace Ked.Presentation.Core
 {
     /// <summary>
     /// 명세 표 — 커맨드 이름 → 종류와 인자 칸(ked-story-tools docs/PLAN.md §4.1 · K1).
-    ///
-    ///   Core     이 저장소의 어휘(StageCommandSpecTable.Core.cs) — 무대 파서의 표 + 바로 실행하는 명령
-    ///   Default  Core에 포크의 어휘(StageCommandSpecTable.Fork.cs)를 덧붙인 것 — 시험 · 내보내기 · 줄 읽기가 이것을 쓴다
+    /// 어휘는 StageCommandSpecTable.Core.cs에 적는다 — 무대 파서의 표 + 바로 실행하는 명령.
     ///
     /// 표 밖: &lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt;(옛 &lt;&lt;step&gt;&gt;)은 커맨드가 아니라 줄의 구조다 — LineBeatSchedule이 안다.
     /// </summary>
@@ -16,14 +14,10 @@ namespace Ked.Presentation.Core
         private readonly List<StageCommandSpec> _all = new();
         private readonly Dictionary<string, StageCommandSpec> _byName = new(StringComparer.Ordinal);
 
-        private static StageCommandSpecTable _core;
         private static StageCommandSpecTable _default;
 
-        /// <summary>이 저장소의 어휘.</summary>
-        public static StageCommandSpecTable Core => _core ??= new StageCommandSpecTable(BuildCoreSpecs());
-
-        /// <summary>Core + 포크의 어휘. 공개 쪽에서는 Core와 같다.</summary>
-        public static StageCommandSpecTable Default => _default ??= Core.With(BuildForkSpecs());
+        /// <summary>이 저장소의 어휘 — 시험 · 내보내기 · 줄 읽기가 이것을 쓴다.</summary>
+        public static StageCommandSpecTable Default => _default ??= new StageCommandSpecTable(BuildCoreSpecs());
 
         public StageCommandSpecTable(IEnumerable<StageCommandSpec> specs)
         {
