@@ -86,7 +86,7 @@ public partial class MainWindow
             return;
         }
 
-        LineOutline outline = LineOutline.Build(line.File.Script.Text, line.Read, Kinds);
+        LineOutline outline = LineOutline.Build(line.File.Script.Text, line.Read, OutlineKinds);
         ShownOutline = outline;
 
         // 다른 줄로 옮겼으면 고른 것을 놓는다. 같은 줄이면(고친 뒤 다시 읽었다) 그대로 쥔다 —
@@ -133,6 +133,11 @@ public partial class MainWindow
         }
 
         _lineHost.Children.Add(BuildTimeline(line));
+
+        if (SetupBar(line.Read) is { } setup)
+        {
+            _lineHost.Children.Add(setup);
+        }
 
         foreach (OutlineStep step in outline.Steps)
         {
@@ -265,18 +270,29 @@ public partial class MainWindow
 
         if (step.Others.Count > 0 || step.Unknown.Count > 0)
         {
-            IEnumerable<string> parts = step.Others
+            // 세우기는 누르면 펴지는 딱지로 따로 선다(§2.8 M4).
+            List<string> parts = step.Others
+                .Where(o => o.Key != CommandKind.Setup)
                 .OrderBy(o => o.Key)
                 .Select(o => $"{CommandKinds.Label(o.Key)} {o.Value}")
-                .Concat(step.Unknown.Count > 0 ? [$"커맨드 표에 없는 것 {step.Unknown.Count}({string.Join(" · ", step.Unknown.Distinct())})"] : []);
+                .Concat(step.Unknown.Count > 0 ? [$"커맨드 표에 없는 것 {step.Unknown.Count}({string.Join(" · ", step.Unknown.Distinct())})"] : [])
+                .ToList();
 
-            block.Children.Add(new TextBlock
+            WrapPanel hidden = new() { Margin = new Thickness(26, 0, 0, 0), ItemSpacing = 6 };
+            hidden.Children.Add(new TextBlock
             {
-                Text = $"보이지 않는 것 — {string.Join(" · ", parts)}",
+                Text = parts.Count > 0 ? $"보이지 않는 것 — {string.Join(" · ", parts)}" : "보이지 않는 것 —",
                 FontSize = 11,
                 Foreground = Palette.Faint,
-                Margin = new Thickness(26, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center,
             });
+
+            if (step.Others.TryGetValue(CommandKind.Setup, out int setup))
+            {
+                hidden.Children.Add(SetupOpenChip(setup));
+            }
+
+            block.Children.Add(hidden);
         }
 
         return new Border
