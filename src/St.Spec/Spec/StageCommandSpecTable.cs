@@ -5,7 +5,7 @@ namespace Ked.Presentation.Core
 {
     /// <summary>
     /// 명세 표 — 커맨드 이름 → 종류와 인자 칸(ked-story-tools docs/PLAN.md §4.1 · K1).
-    /// 어휘는 StageCommandSpecTable.Core.cs에 적는다 — 무대 파서의 표 + 바로 실행하는 명령.
+    /// 어휘는 StageCommandSpecTable.Commands.cs에 적는다 — 무대 파서의 표 + 바로 실행하는 명령.
     ///
     /// 표 밖: &lt;&lt;at&gt;&gt; · &lt;&lt;gap&gt;&gt;(옛 &lt;&lt;step&gt;&gt;)은 커맨드가 아니라 줄의 구조다 — LineBeatSchedule이 안다.
     /// </summary>
@@ -17,7 +17,7 @@ namespace Ked.Presentation.Core
         private static StageCommandSpecTable _default;
 
         /// <summary>이 저장소의 어휘 — 시험 · 내보내기 · 줄 읽기가 이것을 쓴다.</summary>
-        public static StageCommandSpecTable Default => _default ??= new StageCommandSpecTable(BuildCoreSpecs());
+        public static StageCommandSpecTable Default => _default ??= new StageCommandSpecTable(BuildSpecs());
 
         public StageCommandSpecTable(IEnumerable<StageCommandSpec> specs)
         {

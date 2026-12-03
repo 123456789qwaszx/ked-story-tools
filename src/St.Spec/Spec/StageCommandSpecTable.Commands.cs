@@ -5,7 +5,7 @@ namespace Ked.Presentation.Core
     public sealed partial class StageCommandSpecTable
     {
         // ── 공개 런타임의 어휘 ───────────────────────────────────────────────────
-        // 런타임의 커맨드 표(ked-presentation-runtime Playback/YarnBridge/CommandBridge.Table.cs)와 이름 · 인자 수 · 생략값이 같아야 한다.
+        // 런타임의 커맨드 표(ked-presentation-runtime Playback/CommandBridge/CommandBridge.Table.cs)와 이름 · 인자 수 · 생략값이 같아야 한다.
         // 2026-11-29부터 이 표는 이 저장소(ked-story-tools)의 것이다 — 런타임에 커맨드가 생기거나 바뀌면 여기에 종류와 인자 칸을 적는다.
         // 둘을 맞대 주던 런타임의 시험은 없다. 여기에 없는 커맨드는 툴에서 "명세 표에 없다"로 보인다.
         //
@@ -22,7 +22,7 @@ namespace Ked.Presentation.Core
         //   bg_*                        캐스팅하지 않은 슬롯이지만 배경은 화면(bg_spawn은 세우기)
         //   face · face_swap            초상의 연기 축이지만 얼굴은 표정 — 연출가가 따로 고친다(D13)
         //   emoji · emoji_off           이모지 리그지만 감정 아이콘은 이모지 — 같다(D13)
-        private static IEnumerable<StageCommandSpec> BuildCoreSpecs()
+        private static IEnumerable<StageCommandSpec> BuildSpecs()
         {
             const CommandKind camera = CommandKind.Camera;
             const CommandKind placement = CommandKind.Placement;
