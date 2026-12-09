@@ -49,13 +49,20 @@ public class StCliTests
     {
         string path = Script();
 
-        Assert.Contains("t4", Run("read", path).Out);
+        Assert.Contains("t4", Lines(Run("read", path).Out));
 
-        string placement = Run("read", path, "--kind", "placement").Out;
+        string placement = Lines(Run("read", path, "--kind", "placement").Out);
         Assert.Contains("t1", placement);
         Assert.Contains("t2", placement);
         Assert.DoesNotContain("t3", placement);
     }
+
+    /// <summary>
+    /// 목록에서 파일 머리(<c># 경로 — 대사 줄 N개</c>)를 뺀 줄들 — 줄 ID만 본다. 머리의 경로는 임시 폴더의 무작위 이름이라 "t3" 같은 글자가 우연히 든다
+    /// (2026-12-09 — v0.1.0 릴리스의 시험이 <c>st-cli-mgikdt3z.qcv</c>에서 떨어졌다).
+    /// </summary>
+    private static string Lines(string output) =>
+        string.Join('\n', output.Split('\n').Where(line => !line.StartsWith("# ", StringComparison.Ordinal)));
 
     [Fact]
     public void JSON으로_읽는다()
