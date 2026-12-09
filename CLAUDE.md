@@ -5,7 +5,7 @@
 - **먼저 읽을 것**: `docs/PLAN.md`(무엇을 왜 · 정한 것 · 부품 · 단계) → `docs/handoff/`(세션마다 넘겨받을 일) → `docs/CLI.md`(`st`의 쓰는 법 — 다른 세션의 AI가 본다) · `docs/USER-GUIDE.md`(화면의 쓰는 법). 단계가 끝날 때마다 계획서에 결정과 상태를 적는다.
 - 관계: 정본은 yarn이고 재생은 `ked-presentation-runtime`이 한다. 이 툴은 무대를 그리지 않는다. 명세 표(커맨드의 종류 · 라벨 · 인자 칸 · 슬라이더 범위)와 줄 읽기는 **이 저장소의 것이다**(`src/St.Spec` — 2026-11-29에 런타임 코어에서 넘겨받았다. 여기서 고친다). 커맨드의 이름 · 인자 자리 · 생략값의 정본은 런타임의 커맨드 표(`Playback/CommandBridge/CommandBridge.Table.cs`)다 — 런타임에 커맨드가 생기거나 바뀌면 `src/St.Spec/Spec/StageCommandSpecTable.Commands.cs`에 적는다. 그 밖의 코어(시간 토큰 · 줄의 앵커 · 원문 추출)는 사본을 쓴다 — **코어 사본은 고치지 않는다**(필요한 것은 런타임에서 먼저 정한다. 동기화는 `src/Ked.Presentation.Core/vendoring.md`).
 - 대사 글 · 분기는 `ked-story-director`의 일, 모션의 내용은 `ked-motion-tool-characterRig`의 일이다 — 여기서 하지 않는다(K9 — `docs/PLAN.md` §2.6: 몸짓은 characterRig에서 짓고, 여기서는 `motion`의 길이 · 세기 · 좌우만 고친다).
-- `main`은 설계 문서까지다. 일은 `dev`에서 한다.
+- 일은 `dev`에서 한다. `main`은 릴리스한 판이다(2026-12-09부터 — 그 앞의 `main`은 설계 문서까지였다). 릴리스할 때 `dev`로 fast-forward하고 태그(`v*`)를 단다 — 절차는 `README.md` 「릴리스」.
 
 ## 구조
 

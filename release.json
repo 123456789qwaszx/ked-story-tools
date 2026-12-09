@@ -1,0 +1,16 @@
+{
+  "format": "ked-release/1",
+  "tool": "ked-story-tools",
+  "name": "Story Tools",
+  "summary": "줄마다의 연출을 고르고 맞춘다 — 연출가의 툴",
+  "version": "0.0.0",
+  "packages": {
+    "win-x64": {
+      "asset": "ked-story-tools-v{version}-win-x64.zip",
+      "run": "St.App.exe"
+    }
+  },
+  "pins": [
+    { "repo": "ked-presentation-runtime", "part": "presentation-core", "commit": "7847bf63" }
+  ]
+}

@@ -12,3 +12,19 @@ st set   대본폴더 ln_abc/start/expression/0 face 05
 - 쓰는 법: [`docs/CLI.md`](docs/CLI.md)
 - 설계: [`docs/PLAN.md`](docs/PLAN.md)
 - 세션마다 넘겨받을 일: [`docs/handoff/`](docs/handoff/)
+
+## 받기
+
+[Releases](https://github.com/123456789qwaszx/ked-story-tools/releases)의 zip을 풀고 `St.App.exe`를 연다 — 또는 [ked-launcher](https://github.com/123456789qwaszx/ked-launcher)에서. 명령줄 `st`는 저장소에서 쓴다(`st.cmd`).
+
+## 릴리스
+
+`main`은 릴리스한 판이다. 판 번호는 `v0.x.y` — 쓰는 사람이 따라 바꿀 것(짝 런타임 · 대본의 꼴)이 바뀌면 가운데를, 고치기만 했으면 끝을 올린다.
+
+1. 코어 사본이 런타임 `dev`의 커밋인지 본다(`src/Ked.Presentation.Core/vendoring.md`). 저장소 뿌리 `release.json`의 `pins`가 그 커밋인지도 — 어긋나면 `ReleaseManifestTests`가 막는다.
+2. 릴리스 노트 `docs/releases/<태그>.md`를 쓴다 — 받기 · 짝 · 들어 있는 것 · 없는 것.
+3. `dev`를 푸시하고 CI(test)가 통과하는 것을 본다.
+4. `git checkout main && git merge --ff-only dev && git push origin main`
+5. `git tag <태그> && git push origin <태그>` — release가 시험을 돌린 뒤 exe zip과 `release.json`을 붙인 릴리스를 만든다.
+
+`release.json`은 런처가 읽는 설명 파일이다 — 이 판의 zip · 여는 파일 · 짝(런타임의 부품과 커밋). 저장소 뿌리의 것은 바탕이고(`version` `0.0.0` · `{version}`), 판 번호와 zip의 지문은 워크플로가 채운다. 꼴은 [ked-launcher `docs/SPEC.md` §1](https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/SPEC.md).
