@@ -18,6 +18,10 @@ public partial class MainWindow
         Button open = new() { Content = "대본 폴더 열기…" };
         open.Click += async (_, _) => await PickFolderAsync();
 
+        Button link = new() { Content = "이야기 잇기…" };
+        link.Click += (_, _) => ShowLink();
+        ToolTip.SetTip(link, "이야기의 대사 층 · 연출 층과 유니티의 게임 폴더를 잇는다 — PC마다 한 번");
+
         Button reload = new() { Content = "다시 읽기" };
         reload.Click += (_, _) => RefreshFromDisk();
 
@@ -38,7 +42,7 @@ public partial class MainWindow
         settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
         ToolTip.SetTip(settings, "단축키(F1) · 기타");
 
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, _undoButton, _redoButton, reload, catalog, _catalogToggle, settings, _pathText } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, link, _undoButton, _redoButton, reload, catalog, _catalogToggle, settings, _pathText } };
     }
 
     private async Task PickFolderAsync()
