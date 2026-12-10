@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using St.App.Views;
+using St.Authoring.Composing;
 using St.Authoring.Editing;
 
 namespace St.App;
@@ -56,6 +57,72 @@ public partial class MainWindow
         if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
         {
             OpenPath(path);
+        }
+    }
+
+    /// <summary>
+    /// 켤 때 받은 경로를 연다(docs/PLAN.md §2.13) — 런처가 이야기를 골라 이 툴을 열거나, 사람이 폴더를 실행 파일에 끌어 놓았을 때.
+    ///
+    ///   이야기 폴더 — 안에 연출 층(<c>staging</c>)이 있다   그 연출 층을 연다
+    ///   이야기 폴더 — 대사 층(<c>exported/yarn</c>)만 있다  「이야기 잇기」를 그 폴더로 채워 띄운다. 연출 층을 세울지는 사람이 정한다
+    ///   그 밖 — 연출 층 폴더 · 대본 폴더 · .yarn 파일         그대로 연다
+    ///
+    /// 없는 경로면 알리고 빈 채로 뜬다 — 마지막에 연 것으로 넘어가지 않는다(다른 것을 보고 있다고 믿게 하지 않는다).
+    /// </summary>
+    internal void OpenStartPath(string path)
+    {
+        string full;
+
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            ResetPickers();
+            _status.Text = $"열지 못했다 — 경로로 읽을 수 없다: {path}";
+            return;
+        }
+
+        if (!File.Exists(full) && !Directory.Exists(full))
+        {
+            ResetPickers();
+            _status.Text = $"열지 못했다 — 없는 경로다: {full}";
+            return;
+        }
+
+        if (Directory.Exists(full))
+        {
+            string staging = StoryLink.StagingOf(full);
+
+            if (Directory.Exists(staging))
+            {
+                full = staging;
+            }
+            else if (Directory.Exists(Path.GetFullPath(Path.Combine(staging, ComposeSettings.DefaultDialogue))))
+            {
+                ResetPickers();
+                _status.Text = "이 이야기에는 연출 층이 아직 없다 — 「이야기 잇기」에서 「잇고 열기」를 누르면 세운다";
+
+                // 「이야기 잇기」는 주인 창이 뜬 뒤에 띄운다.
+                string story = full;
+                void ShowLinkOnce(object? sender, EventArgs e)
+                {
+                    Opened -= ShowLinkOnce;
+                    ShowLink();
+                    TypeLinkStory(story);
+                }
+
+                Opened += ShowLinkOnce;
+                return;
+            }
+        }
+
+        OpenPath(full);
+
+        if (_session is null)
+        {
+            ResetPickers();
         }
     }
 
