@@ -14,6 +14,9 @@ namespace St.App;
 /// 프로젝트가 든 곳)와 유니티의 게임 폴더, 게임이 읽는 모션 파일을 골라 연출 층 폴더(<c>staging</c>)와 그 짝(<c>compose.json</c>)을 짓고 그 폴더를 연다 —
 /// 여는 순간 대사 층과 합쳐 게임 폴더에 쓴다. 명령줄 <c>st compose --out</c>과 같은 짝이다(<see cref="StoryLink"/>).
 /// 연출 층을 열어 둔 채 부르면 지금의 짝이 칸에 서 있다 — 다른 PC에서 자리가 다를 때 고쳐 잇는다.
+///
+/// <b>프로젝트 안의 이야기</b>(<see cref="ProjectFolder"/>)는 게임 폴더 · 모션 파일을 비워 둔다 — 프로젝트의 <c>game/</c>에서 스스로 찾는다.
+/// 그때 이 창이 하는 일은 연출 층 폴더를 세우고 여는 것뿐이다(짝은 적지 않는다). 이야기 폴더 칸에 선 것에 따라 안내 글과 빈칸의 흐린 글이 바뀐다.
 /// </summary>
 public partial class MainWindow
 {
@@ -22,10 +25,37 @@ public partial class MainWindow
     private TextBox? _linkGame;
     private TextBox? _linkMotions;
     private TextBlock? _linkProblem;
+    private TextBlock? _linkHint;
+
+    private const string LinkHintText =
+        "이야기의 대사 층(Story Director가 내는 exported/yarn)과 이 툴의 연출 층(staging), 유니티의 게임 폴더를 잇는다. " +
+        "PC마다 한 번 — 이은 뒤로는 고칠 때마다 대사와 연출을 합쳐 게임 폴더에 쓴다.";
+
+    private const string LinkProjectHintText =
+        "프로젝트 안의 이야기다 — 게임 폴더와 모션 파일은 프로젝트의 game/에서 스스로 찾는다. 다른 곳에 쓰려면 아래 칸에 적는다.";
+
+    private const string LinkGamePlaceholder = "<유니티 프로젝트>/Assets/Dialogue/Story/<이야기>";
+    private const string LinkMotionsPlaceholder = "없어도 된다 — 한 줄에 하나";
+
+    /// <summary>열린 「이야기 잇기」의 맨 위 안내 글 — 프로젝트 안의 이야기면 이을 것이 없다고 말한다. 닫혀 있으면 null.</summary>
+    internal string? LinkHint => _linkHint?.Text;
+
+    /// <summary>열린 「이야기 잇기」의 빈칸에 선 흐린 글 — 게임 폴더 · 모션 파일. 닫혀 있으면 null.</summary>
+    internal (string Game, string Motions)? LinkPlaceholders
+        => _linkWindow is null ? null : (_linkGame!.PlaceholderText ?? string.Empty, _linkMotions!.PlaceholderText ?? string.Empty);
 
     /// <summary>열린 「이야기 잇기」의 칸 — 이야기 폴더 · 게임 폴더 · 모션 파일(한 줄에 하나). 닫혀 있으면 null.</summary>
     internal (string Story, string Game, IReadOnlyList<string> Motions)? LinkForm
         => _linkWindow is null ? null : (_linkStory!.Text ?? string.Empty, _linkGame!.Text ?? string.Empty, MotionLines(_linkMotions!.Text));
+
+    /// <summary>열린 「이야기 잇기」의 이야기 폴더 칸에 적는다 — 「찾기…」로 고른 것과 같다.</summary>
+    internal void TypeLinkStory(string storyFolder)
+    {
+        if (_linkStory is not null)
+        {
+            _linkStory.Text = storyFolder;
+        }
+    }
 
     /// <summary>「이야기 잇기」 창에 선 막는 까닭 — 없거나 닫혀 있으면 null.</summary>
     internal string? LinkProblem => _linkProblem is { IsVisible: true } problem ? problem.Text : null;
@@ -42,9 +72,20 @@ public partial class MainWindow
         (string story, string game, IReadOnlyList<string> motions) = GuessLink();
 
         _linkStory = new TextBox { Text = story, PlaceholderText = "Story Director의 프로젝트가 든 폴더" };
-        _linkGame = new TextBox { Text = game, PlaceholderText = "<유니티 프로젝트>/Assets/Dialogue/Story/<이야기>" };
-        _linkMotions = new TextBox { Text = string.Join("\n", motions), AcceptsReturn = true, MinHeight = 60, PlaceholderText = "없어도 된다 — 한 줄에 하나" };
+        _linkGame = new TextBox { Text = game, PlaceholderText = LinkGamePlaceholder };
+        _linkMotions = new TextBox { Text = string.Join("\n", motions), AcceptsReturn = true, MinHeight = 60, PlaceholderText = LinkMotionsPlaceholder };
         _linkProblem = new TextBlock { FontSize = 12, Foreground = Palette.Warning, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        _linkHint = FormGrid.Hint(LinkHintText, Brushes.White);
+
+        // 이야기 폴더 칸의 글이 바뀌는 그 자리에서 맞춘다 — 고르거나 적는 대로 안내가 따라온다.
+        _linkStory.PropertyChanged += (_, change) =>
+        {
+            if (change.Property == TextBox.TextProperty)
+            {
+                RefreshLinkHints();
+            }
+        };
+        RefreshLinkHints();
 
         FormGrid form = new();
         form.Add("이야기 폴더", PathRow(_linkStory, () => PickLinkFolderAsync(_linkStory, "이야기 폴더(Story Director의 프로젝트가 든 곳)를 고른다")));
@@ -68,10 +109,7 @@ public partial class MainWindow
                 Spacing = 8,
                 Children =
                 {
-                    FormGrid.Hint(
-                        "이야기의 대사 층(Story Director가 내는 exported/yarn)과 이 툴의 연출 층(staging), 유니티의 게임 폴더를 잇는다. " +
-                        "PC마다 한 번 — 이은 뒤로는 고칠 때마다 대사와 연출을 합쳐 게임 폴더에 쓴다.",
-                        Brushes.White),
+                    _linkHint,
                     form,
                     FormGrid.Hint(
                         "이야기 폴더 — 그 안의 exported/yarn이 대사 층, staging이 연출 층이 된다(없으면 만든다). " +
@@ -91,7 +129,7 @@ public partial class MainWindow
                 _linkWindow?.Close();
             }
         };
-        _linkWindow.Closed += (_, _) => (_linkWindow, _linkStory, _linkGame, _linkMotions, _linkProblem) = (null, null, null, null, null);
+        _linkWindow.Closed += (_, _) => (_linkWindow, _linkStory, _linkGame, _linkMotions, _linkProblem, _linkHint) = (null, null, null, null, null, null);
         _linkWindow.Show(this);
         return _linkWindow;
     }
@@ -116,6 +154,20 @@ public partial class MainWindow
         }
 
         return problem is null;
+    }
+
+    // 이야기 폴더 칸에 선 것이 프로젝트 안의 이야기면 이을 것이 없다 — 안내 글과 빈칸의 흐린 글이 그렇게 말한다.
+    private void RefreshLinkHints()
+    {
+        if (_linkStory is null || _linkGame is null || _linkMotions is null || _linkHint is null)
+        {
+            return;
+        }
+
+        ProjectStory? story = StoryLink.ProjectStoryOf(_linkStory.Text);
+        _linkHint.Text = story is null ? LinkHintText : LinkProjectHintText;
+        _linkGame.PlaceholderText = story is null ? LinkGamePlaceholder : $"비워 두면 프로젝트의 {story.GameLabel}";
+        _linkMotions.PlaceholderText = story is null ? LinkMotionsPlaceholder : "비워 두면 프로젝트의 game/에서 찾는다 — 한 줄에 하나";
     }
 
     /// <summary>잇고 연다 — 막는 까닭, 이었으면 null.</summary>
@@ -149,6 +201,7 @@ public partial class MainWindow
     }
 
     // 지금 연 폴더에서 짐작한다 — 연출 층이면 그 짝, 짝 없는 연출 층(staging)이면 그 이야기, 대사 층을 든 폴더면 그 폴더.
+    // 프로젝트가 정한 자리(적지 않은 게임 폴더 · 모션 파일)는 칸에 채우지 않는다 — 채우면 「잇고 열기」가 그것을 짝에 적는다.
     private (string Story, string Game, IReadOnlyList<string> Motions) GuessLink()
     {
         if (_session is not { } session)
@@ -159,8 +212,8 @@ public partial class MainWindow
         if (session.Layers is { } layers)
         {
             return (StoryLink.StoryOf(session.Root) ?? Path.GetDirectoryName(Path.GetFullPath(session.Root)) ?? string.Empty,
-                layers.GameFolder(session.Root),
-                layers.MotionFiles(session.Root));
+                layers.Out is null ? string.Empty : layers.GameFolder(session.Root),
+                layers.Motions is null ? [] : layers.MotionFiles(session.Root));
         }
 
         if (StoryLink.StoryOf(session.Root) is { } story)

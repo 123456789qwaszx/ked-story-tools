@@ -13,6 +13,9 @@ public partial class MainWindow
     private readonly Button _undoButton = new() { Content = "↶ 되돌리기" };
     private readonly Button _redoButton = new() { Content = "↷ 다시 하기" };
 
+    /// <summary>위의 경로 글 — 연 폴더, 프로젝트 안의 연출 층이면 그 뒤에 쓰는 곳(<c>→ game/story/&lt;이야기&gt;</c>).</summary>
+    internal string PathLine => _pathText.Text ?? string.Empty;
+
     private Control BuildToolbar()
     {
         Button open = new() { Content = "대본 폴더 열기…" };
@@ -20,7 +23,7 @@ public partial class MainWindow
 
         Button link = new() { Content = "이야기 잇기…" };
         link.Click += (_, _) => ShowLink();
-        ToolTip.SetTip(link, "이야기의 대사 층 · 연출 층과 유니티의 게임 폴더를 잇는다 — PC마다 한 번");
+        ToolTip.SetTip(link, "이야기의 대사 층 · 연출 층과 유니티의 게임 폴더를 잇는다 — PC마다 한 번. 프로젝트 안의 이야기는 이을 것이 없다 — 연출 층(staging)을 처음 세울 때만 쓴다");
 
         Button reload = new() { Content = "다시 읽기" };
         reload.Click += (_, _) => RefreshFromDisk();
@@ -69,7 +72,8 @@ public partial class MainWindow
             return;
         }
 
-        _pathText.Text = _session.Root;
+        // 프로젝트가 정한 게임 폴더는 어디에도 적혀 있지 않다 — 어디에 쓰는지 경로 곁에 보인다.
+        _pathText.Text = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
         _settings.LastPath = _session.Root;
         _settings.Save(_settingsPath);
         LoadRememberedCatalog();

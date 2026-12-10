@@ -62,6 +62,75 @@ public class LinkTests
             Assert.Equal(Path.GetFullPath(folders.Game), game);
             Assert.Empty(motions);
             RenderShots.Save(link, "link");
+
+            // 프로젝트 밖이다 — 안내는 잇는 이야기를 하고, 경로 글에는 쓰는 곳이 붙지 않는다.
+            Assert.StartsWith("이야기의 대사 층", window.LinkHint);
+            Assert.DoesNotContain("→", window.PathLine);
+        });
+    }
+
+    private static string MakeProject(Folders folders)
+    {
+        string root = Path.GetDirectoryName(Path.GetDirectoryName(folders.Story))!;
+        File.WriteAllText(Path.Combine(root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
+        return root;
+    }
+
+    [Fact]
+    public void 프로젝트_안의_이야기는_칸을_비운_채_잇고_프로젝트의_game에_쓴다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            Folders folders = MakeFolders();
+            string root = MakeProject(folders);
+            MainWindow window = NewWindow();
+
+            Assert.Null(window.LinkStory(folders.Story, string.Empty, []));
+
+            // 연출 층 폴더가 서고 열렸다 — 짝은 적지 않았고, 합친 것은 프로젝트의 game/story/<이야기>에 있다.
+            string staging = StoryLink.StagingOf(folders.Story);
+            Assert.False(File.Exists(Path.Combine(staging, ComposeSettings.FileName)));
+            Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(root, "game", "story", "eunseol", Scene)));
+            Assert.True(window.TodoShown);
+            Assert.EndsWith("→  game/story/eunseol", window.PathLine);
+
+            // 프로젝트가 정한 자리는 칸에 채우지 않는다 — 안내 글과 빈칸의 흐린 글이 말한다.
+            Avalonia.Controls.Window link = window.ShowLink();
+            (string story, string game, IReadOnlyList<string> motions) = window.LinkForm!.Value;
+            Assert.Equal(folders.Story, story);
+            Assert.Equal(string.Empty, game);
+            Assert.Empty(motions);
+            Assert.StartsWith("프로젝트 안의 이야기다", window.LinkHint);
+            Assert.Equal("비워 두면 프로젝트의 game/story/eunseol", window.LinkPlaceholders!.Value.Game);
+            Assert.StartsWith("비워 두면 프로젝트의 game/에서 찾는다", window.LinkPlaceholders!.Value.Motions);
+            RenderShots.Save(link, "link-project");
+        });
+    }
+
+    [Fact]
+    public void 이야기_폴더_칸에_선_것에_따라_안내가_바뀐다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            Folders inside = MakeFolders();
+            MakeProject(inside);
+            Folders outside = MakeFolders();
+            MainWindow window = NewWindow();
+
+            window.ShowLink();
+            Assert.StartsWith("이야기의 대사 층", window.LinkHint);
+
+            window.TypeLinkStory(inside.Story);
+            Assert.StartsWith("프로젝트 안의 이야기다", window.LinkHint);
+            Assert.Equal("비워 두면 프로젝트의 game/story/eunseol", window.LinkPlaceholders!.Value.Game);
+
+            window.TypeLinkStory(outside.Story);
+            Assert.StartsWith("이야기의 대사 층", window.LinkHint);
+            Assert.StartsWith("<유니티 프로젝트>", window.LinkPlaceholders!.Value.Game);
+
+            // 프로젝트 밖의 이야기는 지금처럼 게임 폴더를 골라야 한다.
+            Assert.False(window.LinkFromForm());
+            Assert.StartsWith("게임 폴더를 고른다", window.LinkProblem);
         });
     }
 

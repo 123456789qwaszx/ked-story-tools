@@ -21,11 +21,14 @@ public static partial class StCli
             throw new DirectoryNotFoundException($"연출 층 폴더가 없다 — {folder}");
         }
 
+        // 프로젝트 안의 연출 층은 설정 파일이 없어도 선다 — 게임 폴더는 프로젝트의 game/story/<이야기>다(적지 않는다).
         ComposeSettings? saved = ComposeSettings.Load(folder);
 
         if (saved is null && parsed.Out is null)
         {
-            throw new UsageException($"{ComposeSettings.FileName}이 없다 — 처음에는 --out <게임 폴더>를 준다(--dialogue를 적지 않으면 {ComposeSettings.DefaultDialogue})");
+            throw new UsageException(
+                $"{ComposeSettings.FileName}이 없다 — 처음에는 --out <게임 폴더>를 준다(--dialogue를 적지 않으면 {ComposeSettings.DefaultDialogue}). "
+                + "프로젝트 안의 연출 층(<프로젝트>/stories/<이야기>/staging)이면 없어도 된다");
         }
 
         // 선택지로 준 짝은 이번에 쓰고 설정에 적는다 — 상대 경로로.

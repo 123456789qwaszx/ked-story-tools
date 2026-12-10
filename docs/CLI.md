@@ -106,11 +106,13 @@ $ st cards 대본폴더 --line ln_abc --catalog ../ked-vn-workspace/catalog
 st compose stories/eunseol/staging --out runtime/Assets/Dialogue/Story/eunseol    # 처음 — 짝을 준다
 st compose stories/eunseol/staging                                               # 다음부터
 st compose stories/eunseol/staging --dry-run                                     # 무엇이 바뀔지만
+st compose sample-project/stories/dune_bazaar/staging                            # 프로젝트 안 — 짝을 주지 않아도 game/story/dune_bazaar에 쓴다
 ```
 
 | | |
 |---|---|
 | 짝 | 연출 층 폴더의 `compose.json` — `{ "dialogue": "../exported/yarn", "out": "../../../runtime/Assets/Dialogue/Story/eunseol" }`. 연출 층 폴더에서 본 상대 경로다. `--dialogue` · `--out`으로 주면 이번에 쓰고 설정에 적는다(`--dry-run`이면 적지 않는다). `dialogue`를 적지 않으면 `../exported/yarn` |
+| 프로젝트 안 | 위로 올라가며 `ked-project.json`이 있는 폴더가 프로젝트다. 그 안의 연출 층(`<프로젝트>/stories/<이야기>/staging`)은 **`compose.json`도 `--out`도 없이 돈다** — 게임 폴더는 `<프로젝트>/game/story/<이야기>`(없으면 만든다. `--dry-run`은 만들지 않는다)이고, 모션은 `game/motions.json`과 `game/` 아래의 `*.motions.json`에서 찾는다. 스스로 정한 자리는 `compose.json`에 적지 않는다. `out` · `motions`가 적혀 있으면 프로젝트 안에서도 적힌 것을 따른다 — 프로젝트 안에서는 비워 두는 것이 기본이다. 프로젝트 밖이거나 이 꼴이 아닌 폴더는 위의 짝이 있어야 한다 |
 | 쓰는 것 | 보관소(`staging/<장면>.retired.yarn`) → 연출 층(`staging/<장면>.yarn`) → 게임 yarn의 차례로, **바이트가 다른 파일만**. 대사가 연출 층의 대사와 같으면 아무것도 쓰지 않는다 |
 | 같은 줄 | 연출 층의 줄 그대로 |
 | 글 · 화자가 바뀐 줄 | 게임 yarn에는 새 글 + 연출 층의 박자 표시와 태그(말 도중의 박자는 줄 끝으로 간다). 연출 층에는 옛 글이 남는다 — `다시 볼 것`으로 알리고 옛 글과 새 글을 보인다 |

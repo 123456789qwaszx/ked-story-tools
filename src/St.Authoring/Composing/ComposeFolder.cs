@@ -7,16 +7,21 @@ using St.Authoring.Scripts;
 namespace St.Authoring.Composing;
 
 /// <summary>
-/// 연출 층 폴더의 짝(C8 — docs/PLAN.md §2.5) — <c>staging/compose.json</c>. 대사 층과 게임 폴더를 연출 층 폴더에서 본 상대 경로로 적는다.
+/// 연출 층 폴더의 짝(C8 — docs/PLAN.md §2.5) — <c>staging/compose.json</c>에 적힌 것. 대사 층과 게임 폴더를 연출 층 폴더에서 본 상대 경로로 적는다.
 /// 저장소에 함께 커밋되어 화면 · <c>st</c> · 다른 컴퓨터가 같은 짝을 쓴다.
+///
+/// <b>프로젝트 안의 연출 층(<c>&lt;프로젝트&gt;/stories/&lt;이야기&gt;/staging</c> — <see cref="ProjectFolder"/>)은 적지 않아도 된다</b>(C9):
+/// 게임 폴더를 적지 않았으면 <c>&lt;프로젝트&gt;/game/story/&lt;이야기&gt;</c>이고, 모션 파일을 적지 않았으면 프로젝트의 <c>game/</c>에서 찾는다.
+/// 파일이 없어도 연출 층이다. 여기 든 것은 적힌 것뿐이다 — 스스로 정한 자리는 파일에 적지 않고, 실제 자리는 아래의 함수
+/// (<see cref="GameFolder"/> · <see cref="MotionFiles"/>)가 낸다. 적혀 있으면 프로젝트 안에서도 적힌 것을 따른다.
 /// </summary>
 /// <param name="Dialogue">대사 층 — 디렉터의 <c>exported/yarn</c>.</param>
-/// <param name="Out">게임 폴더 — 합친 yarn을 쓸 곳(런타임의 스토리 폴더).</param>
+/// <param name="Out">게임 폴더 — 합친 yarn을 쓸 곳(런타임의 스토리 폴더). 적지 않았으면 null — 프로젝트 안의 연출 층에서만 된다.</param>
 /// <param name="Motions">
 /// 게임이 읽는 모션 파일들(<c>motions/2</c>) — 이 툴은 읽기만 한다(타임라인의 길이 · 곡선 보기). 몸짓은 모션 툴이 그 파일에 쓴다(K9 — §2.6 G3).
 /// 적지 않아도 된다. 합치기는 모션 파일을 다루지 않는다.
 /// </param>
-public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<string>? Motions = null)
+public sealed record ComposeSettings(string Dialogue, string? Out, IReadOnlyList<string>? Motions = null)
 {
     public const string FileName = "compose.json";
 
@@ -31,15 +36,19 @@ public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    /// <summary>그 연출 층 폴더의 설정. 파일이 없으면 null, 읽지 못하거나 게임 폴더가 비었으면 <see cref="InvalidDataException"/>.</summary>
+    /// <summary>
+    /// 그 연출 층 폴더의 설정. 파일이 없으면 null — 프로젝트 안의 연출 층이면 아무것도 적지 않은 설정이다.
+    /// 읽지 못하거나, 게임 폴더를 적지 않았는데 프로젝트 안의 연출 층이 아니면 <see cref="InvalidDataException"/>.
+    /// </summary>
     public static ComposeSettings? Load(string stagingFolder)
     {
         ArgumentNullException.ThrowIfNull(stagingFolder);
         string path = Path.Combine(stagingFolder, FileName);
+        bool inProject = ProjectFolder.StoryOf(stagingFolder) is not null;
 
         if (!File.Exists(path))
         {
-            return null;
+            return inProject ? new ComposeSettings(DefaultDialogue, null) : null;
         }
 
         Dto? dto;
@@ -53,21 +62,33 @@ public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<
             throw new InvalidDataException($"{path} — 읽지 못했다: {exception.Message}");
         }
 
-        if (dto is not { Out: { } game } || string.IsNullOrWhiteSpace(game))
+        string? game = dto?.Out is { } written && !string.IsNullOrWhiteSpace(written) ? written : null;
+
+        if (game is null && !inProject)
         {
-            throw new InvalidDataException($"{path} — 게임 폴더(out)가 없다");
+            throw new InvalidDataException(NoGameFolder(stagingFolder));
         }
 
         return new ComposeSettings(
-            dto.Dialogue is { } dialogue && !string.IsNullOrWhiteSpace(dialogue) ? dialogue : DefaultDialogue,
+            dto?.Dialogue is { } dialogue && !string.IsNullOrWhiteSpace(dialogue) ? dialogue : DefaultDialogue,
             game,
-            dto.Motions is { Count: > 0 } motions ? motions.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() : null);
+            dto?.Motions is { Count: > 0 } motions ? motions.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() : null);
     }
 
+    /// <summary>
+    /// 적는다. 적을 것이 없고(프로젝트 안 — 대사 층은 기본 자리이고 게임 폴더 · 모션은 스스로 찾는다) 파일도 없으면 만들지 않는다.
+    /// </summary>
     public void Save(string stagingFolder)
     {
         ArgumentNullException.ThrowIfNull(stagingFolder);
-        File.WriteAllText(Path.Combine(stagingFolder, FileName), JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
+        string path = Path.Combine(stagingFolder, FileName);
+
+        if (Out is null && Motions is not { Count: > 0 } && Dialogue == DefaultDialogue && !File.Exists(path))
+        {
+            return;
+        }
+
+        File.WriteAllText(path, JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
     }
 
     /// <summary>어느 폴더를 연출 층 폴더에서 본 상대 경로로 — 설정에 적는 꼴(빗금은 <c>/</c>).</summary>
@@ -76,11 +97,25 @@ public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<
 
     public string DialogueFolder(string stagingFolder) => Path.GetFullPath(Path.Combine(stagingFolder, Dialogue));
 
-    public string GameFolder(string stagingFolder) => Path.GetFullPath(Path.Combine(stagingFolder, Out));
+    /// <summary>게임 폴더의 실제 경로 — 적힌 것, 적지 않았으면 프로젝트의 <c>game/story/&lt;이야기&gt;</c>.</summary>
+    public string GameFolder(string stagingFolder)
+        => Out is { } game
+            ? Path.GetFullPath(Path.Combine(stagingFolder, game))
+            : ProjectFolder.StoryOf(stagingFolder)?.GameFolder ?? throw new InvalidDataException(NoGameFolder(stagingFolder));
 
-    /// <summary>게임이 읽는 모션 파일들의 실제 경로 — 적지 않았으면 비어 있다.</summary>
+    /// <summary>스스로 정한 게임 폴더의 이름(<c>game/story/&lt;이야기&gt;</c>) — 화면이 어디에 쓰는지 보인다. 적힌 것을 따르면 null.</summary>
+    public string? ProjectGame(string stagingFolder) => Out is null ? ProjectFolder.StoryOf(stagingFolder)?.GameLabel : null;
+
+    /// <summary>
+    /// 게임이 읽는 모션 파일들의 실제 경로 — 적힌 것, 적지 않았으면 프로젝트의 <c>game/</c>에서 찾은 것(플레이어가 읽는 차례 —
+    /// <see cref="ProjectFolder.MotionFiles"/>). 프로젝트 밖에서 적지 않았으면 비어 있다.
+    /// </summary>
     public IReadOnlyList<string> MotionFiles(string stagingFolder)
-        => Motions is null ? [] : [.. Motions.Select(m => Path.GetFullPath(Path.Combine(stagingFolder, m)))];
+        => Motions is { Count: > 0 }
+            ? [.. Motions.Select(m => Path.GetFullPath(Path.Combine(stagingFolder, m)))]
+            : ProjectFolder.StoryOf(stagingFolder) is { } story ? ProjectFolder.MotionFiles(story.Project) : [];
+
+    private static string NoGameFolder(string stagingFolder) => $"{Path.Combine(stagingFolder, FileName)} — 게임 폴더(out)가 없다";
 
     // 목록은 값으로 견준다 — 설정 둘이 같은가는 적힌 내용이 같은가다.
     public bool Equals(ComposeSettings? other)
@@ -92,6 +127,7 @@ public sealed record ComposeSettings(string Dialogue, string Out, IReadOnlyList<
     {
         public string? Dialogue { get; set; }
 
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public string? Out { get; set; }
 
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -166,7 +202,16 @@ public static class ComposeFolder
 
         Require(stagingFolder, "연출 층 폴더");
         Require(dialogueFolder, "대사 층 폴더");
-        Require(gameFolder, "게임 폴더");
+
+        // 적어 준 게임 폴더는 있어야 한다 — 잘못 짚은 자리에 폴더를 만들지 않는다. 프로젝트가 정한 자리는 없으면 만든다.
+        if (settings.Out is not null)
+        {
+            Require(gameFolder, "게임 폴더");
+        }
+        else if (!dryRun)
+        {
+            CreateGameFolder(gameFolder);
+        }
 
         Dictionary<string, ScriptFile> dialogue = ReadLayer(dialogueFolder, retired: false);
         Dictionary<string, ScriptFile> staging = ReadLayer(stagingFolder, retired: false);
@@ -313,6 +358,18 @@ public static class ComposeFolder
             }
 
             files.Add(new ComposeFileNote(layer, name, FileChange.Written));
+        }
+    }
+
+    private static void CreateGameFolder(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException($"게임 폴더를 만들지 못했다 — {folder} ({exception.Message})", exception);
         }
     }
 
