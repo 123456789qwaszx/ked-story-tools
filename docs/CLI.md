@@ -144,7 +144,7 @@ st play sample-project/stories/dune_bazaar/staging                   # 이야기
 | `--line` | 줄 ID — 짧게 적은 것(`db01_044`)에는 `line:`을 붙여 보낸다. 그 줄이 대본에 있는지는 보지 않는다 — 없으면 플레이어가 화면과 `player.log`로 알린다 |
 | 출력 | 한 줄 — `플레이어에 보냈다 — line:db01_044` · `플레이어를 켰다 — line:db01_044에서 시작한다`. `--json`이면 `{ ok, outcome, message, project }` — `outcome`은 `requested` · `started` · `starting` · `noPlayer` · `notInProject` · `noTarget` · `failed` |
 | 종료 코드 | 0 보냈거나 켰다 · 1 못 했다(표준 오류에 `거절:` — 플레이어를 찾지 못했다 · 켜지 못했다 · 프로젝트 밖이다) · 2 쓰는 법 |
-| 알 수 없는 것 | 플레이어가 그 줄에 섰는지는 `st`가 알지 못한다 — 요청은 한쪽으로만 간다. 조건이 붙은 분기 카드 안의 줄에는 플레이어가 지금 서지 못한다(`PLAN.md` §2.12) |
+| 알 수 없는 것 | 플레이어가 그 줄에 섰는지는 `st`가 알지 못한다 — 요청은 한쪽으로만 간다. 조건이 붙은 분기 카드 안의 줄은 플레이어가 그 조건만 맞은 것으로 치고 연다 — 스탯은 초기값 그대로다(`PLAN.md` §2.12) |
 | 합치기 | `st play`는 합치지 않는다 — 고친 것을 보려면 먼저 `st compose`(화면은 고칠 때마다 합친다) |
 
 ## AI가 쓸 때
