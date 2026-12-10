@@ -17,11 +17,21 @@ public class AtomicFileTests
     internal static Task HoldBriefly(string path)
     {
         FileStream reader = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        return Task.Run(async () =>
+
+        // 놓는 일은 제 스레드에서 한다 — 스레드 풀에 맡기면, 시험이 여럿 함께 도는 좁은 CI에서 풀이 밀려 놓기가
+        // 쓰는 쪽의 다시 해 보기(1초쯤)보다 늦어진다(2026-12-11 — GitHub의 windows 러너에서 그렇게 떨어졌다).
+        TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Thread releaser = new(() =>
         {
-            await Task.Delay(120);
+            Thread.Sleep(120);
             reader.Dispose();
-        });
+            released.SetResult();
+        })
+        {
+            IsBackground = true,
+        };
+        releaser.Start();
+        return released.Task;
     }
 
     [Fact]
