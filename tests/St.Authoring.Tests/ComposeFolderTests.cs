@@ -97,6 +97,31 @@ public class ComposeFolderTests
     }
 
     [Fact]
+    public async Task 쓰는_파일은_모두_한_번에_바꿔_쓴다()
+    {
+        Story story = new();
+        Assert.Equal(0, story.First().Code);
+
+        // 작가가 글을 고치고 줄을 더했다 — 연출 층(새 줄이 들어온다) · 게임 yarn · 지문 기록이 다시 쓰인다. 읽는 쪽(플레이어 · 다른 st)이
+        // 그 순간 파일을 쥐고 있어도 놓을 때까지 다시 해 보고 쓴다(파일을 쥐면 쓰기가 거절되는 것은 Windows의 규칙이다).
+        story.Write(Edited.Replace("===\n", "가람: 새로 온 줄이에요. #line:ln_a3\n===\n"));
+        Task[] readers = OperatingSystem.IsWindows()
+            ? [AtomicFileTests.HoldBriefly(story.GameFile), AtomicFileTests.HoldBriefly(story.StagingFile), AtomicFileTests.HoldBriefly(Path.Combine(story.Staging, ComposeFolder.RecordFileName))]
+            : [];
+
+        (int code, _, string error) = story.Again();
+        await Task.WhenAll(readers);
+
+        Assert.True(code == 0, error);
+        Assert.Contains(Changed, File.ReadAllText(story.GameFile));
+        Assert.Contains("#line:ln_a3", File.ReadAllText(story.GameFile));
+        Assert.Contains("#line:ln_a3", File.ReadAllText(story.StagingFile));
+
+        // 임시 파일(.tmp)은 어디에도 남지 않는다 — 게임 폴더에 남으면 플레이어의 폴더가 지저분해진다.
+        Assert.Empty(Directory.GetFiles(story.Root, "*" + St.Authoring.Scripts.AtomicFile.TempSuffix, SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public void 다시_합쳐도_설정의_모션_파일_칸은_남는다()
     {
         Story story = new();

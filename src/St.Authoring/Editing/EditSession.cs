@@ -139,7 +139,7 @@ public sealed class EditSession
         }
         else
         {
-            File.WriteAllText(path, text);
+            AtomicFile.WriteAllText(path, text);
         }
     }
 
@@ -152,7 +152,7 @@ public sealed class EditSession
         }
         else
         {
-            File.WriteAllText(change.Path, change.Before);
+            AtomicFile.WriteAllText(change.Path, change.Before);
         }
     }
 

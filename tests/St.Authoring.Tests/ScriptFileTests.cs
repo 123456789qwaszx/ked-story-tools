@@ -34,6 +34,21 @@ public class ScriptFileTests
     }
 
     [Fact]
+    public async Task 저장은_한_번에_바꿔_쓴다()
+    {
+        string path = Temp("a.yarn", Encoding.UTF8.GetBytes(Scripts.Sample));
+        ScriptFile file = ScriptFile.Load(path);
+
+        // 층 없이 연 게임 yarn은 플레이어가 읽는 파일이다 — 읽는 순간과 겹쳐도 놓을 때까지 다시 해 보고 쓴다(Windows의 규칙).
+        Task reader = OperatingSystem.IsWindows() ? AtomicFileTests.HoldBriefly(path) : Task.CompletedTask;
+        file.Save(file.Text + "// 고친 줄\n");
+        await reader;
+
+        Assert.EndsWith("// 고친 줄\n", File.ReadAllText(path));
+        Assert.Equal(new[] { path }, Directory.GetFiles(Path.GetDirectoryName(path)!));
+    }
+
+    [Fact]
     public void 고친_파일은_묶음_밖의_바이트가_같다()
     {
         byte[] original = [0xEF, 0xBB, 0xBF, .. Encoding.UTF8.GetBytes(Scripts.Crlf(Scripts.Sample))];

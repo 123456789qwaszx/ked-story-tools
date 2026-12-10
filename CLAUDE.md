@@ -41,6 +41,7 @@ ST_RENDER_DIR=<폴더> dotnet test tests/St.App.Tests -c Release
 - `TreatWarningsAsErrors` — 안 쓰는 필드 · using · 인자는 빌드가 막는다.
 - **K8(대사 층과 연출 층 — `docs/PLAN.md` §2.5 — I6까지 지었다: 합치기 · `st compose` · 연출 층 폴더를 열면 고칠 때마다 합친다 · 할 일의 딱지와 필터 · 확인 · 덮어쓰기 · 박자 놓기 · 보관소에서 옮기기. 남은 것은 재현 30편 옮기기(I7). 화면은 `MainWindow.Layers.cs` · `MainWindow.Beats.cs`)**: 연출 층(`staging/*.yarn`)을 쓰는 길은 `LineEditor`와 합치기(뼈대 맞추기), 게임 yarn을 쓰는 길은 합치기뿐이다. 합치기는 연출 쪽 글을 바이트 그대로 옮긴다 — 왕복의 시험이 지킨다. 아래 두 관습은 연출 층에 그대로 선다.
 - **프로젝트 안의 연출 층은 짝을 적지 않는다(`docs/PLAN.md` §2.12 — 플레이어와 프로젝트 폴더)**: 위로 올라가며 `ked-project.json`을 찾고(`Composing/ProjectFolder`), `<프로젝트>/stories/<이야기>/staging`은 `compose.json`이 없어도 연출 층이며 게임 폴더는 `game/story/<이야기>`다. `ComposeSettings`는 적힌 것만 든다 — 실제 자리는 `GameFolder` · `MotionFiles`로 묻고, 스스로 정한 자리는 파일에 적지 않는다. 플레이어의 약속(런타임 `docs/PLAN_player.md` §5)은 여기서 바꾸지 않는다.
+- **이야기 · 프로젝트 폴더에 쓰는 파일은 `Scripts/AtomicFile`로 쓴다(§2.12 P-2)** — `.tmp`에 쓰고 이름을 바꾼다. 켜 둔 플레이어가 0.5초마다 `game/`을 읽는다 — `File.WriteAllText` · `WriteAllBytes`로 바로 덮어쓰지 않는다(PC의 설정 파일만 예외).
 - **yarn을 쓰는 길은 `LineEditor` 하나다** — 화면도 CLI도 조작(`LineEdit`)을 지난다. 조작 하나 = 되돌리기 한 칸, 같은 값은 기록하지 않는다(`StagingEditor.Revision`). 화면은 `EditSession`을 지나 조작마다 바로 파일에 쓴다 — 바깥에서 바뀐 파일은 덮어쓰지 않는다.
 - **고친 줄의 커맨드 묶음만 다시 쓴다** — 파일의 나머지는 바이트 하나 바뀌지 않는다. 깨진 yarn은 쓰지 않는다. 시험이 지킨다.
 - **대사 원문이 든 대본은 이 저장소에 넣지 않는다** — 시험에는 지어낸 대본과 런타임의 데모 대본(`tests/St.Authoring.Tests/Fixtures`)만 쓴다. 작업공간의 카드(`catalog/`)도 넣지 않는다 — 시험의 카탈로그는 꼴만 본뜬 것이다.

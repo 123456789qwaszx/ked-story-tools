@@ -125,6 +125,8 @@ st compose sample-project/stories/dune_bazaar/staging                           
 
 보관소(`*.retired.yarn`)와 `compose.json` · `.composed.json`은 손으로 고치지 않는다.
 
+`st`가 쓰는 파일(대본 · 게임 yarn · 연출 층 · 보관소 · `compose.json` · `.composed.json`)은 **한 번에 바꿔 쓴다** — 같은 폴더의 `<이름>.tmp`에 다 쓰고 이름을 바꾼다. 켜 둔 플레이어가 쓰다 만 파일을 읽지 않는다. 읽는 쪽이 그 파일을 열고 있으면 1초쯤 다시 해 보고, 끝내 안 되면 실패로 끝난다(제자리의 파일은 그대로). 쓰는 도중에 죽으면 `.tmp`가 남을 수 있다 — 다음 쓰기가 덮는다.
+
 ## AI가 쓸 때
 
 - 한 줄의 한 종류만 고칠 때 줄 전체를 읽고 다시 쓰지 않는다 — `st read … --line … --kind …`로 주소를 얻고 조작을 부른다.

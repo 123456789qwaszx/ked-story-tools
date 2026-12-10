@@ -63,6 +63,8 @@ public sealed class ScriptFile
         return HasBom ? [.. Bom, .. body] : body;
     }
 
-    /// <summary>고친 글을 이 파일에 쓴다.</summary>
-    public void Save(string text) => File.WriteAllBytes(Path, Encode(text));
+    /// <summary>
+    /// 고친 글을 이 파일에 쓴다 — 한 번에 바꿔 쓴다(<see cref="AtomicFile"/>). 층 없이 게임 폴더를 바로 열었으면 이 파일이 곧 플레이어가 읽는 것이다.
+    /// </summary>
+    public void Save(string text) => AtomicFile.WriteAllBytes(Path, Encode(text));
 }

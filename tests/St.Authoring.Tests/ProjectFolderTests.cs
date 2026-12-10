@@ -106,6 +106,9 @@ public class ProjectFolderTests
         Assert.Null(session.ComposeProblem);
         Assert.Equal(ComposeTests.Staging, File.ReadAllText(project.GameFile));
         Assert.False(File.Exists(project.SettingsFile));
+
+        // 플레이어가 읽는 폴더에 임시 파일을 남기지 않는다 — 게임 yarn은 한 번에 바꿔 쓴다.
+        Assert.Equal(new[] { project.GameFile }, Directory.GetFiles(project.Game));
     }
 
     [Fact]

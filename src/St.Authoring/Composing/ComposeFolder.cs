@@ -88,7 +88,7 @@ public sealed record ComposeSettings(string Dialogue, string? Out, IReadOnlyList
             return;
         }
 
-        File.WriteAllText(path, JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
+        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
     }
 
     /// <summary>어느 폴더를 연출 층 폴더에서 본 상대 경로로 — 설정에 적는 꼴(빗금은 <c>/</c>).</summary>
@@ -167,7 +167,8 @@ public sealed record ComposeOutcome(
 
 /// <summary>
 /// 연출 층 폴더에서 합치기를 돌린다(K8 I2 — docs/PLAN.md §2.5). 디스크를 읽어 <see cref="LayerComposer"/>에 넘기고 결과를 쓴다 —
-/// 보관소 · 연출 층 · 게임 yarn의 차례로, 바이트가 다른 파일만.
+/// 보관소 · 연출 층 · 게임 yarn의 차례로, 바이트가 다른 파일만. 쓰는 파일은 모두 한 번에 바꿔 쓴다(<see cref="AtomicFile"/> — §2.12 P-2):
+/// 게임 yarn은 플레이어가, 층과 지문 기록은 이 툴과 <c>st</c>가 함께 읽는다.
 ///
 /// <b>손으로 고친 게임 yarn은 덮지 않는다(C6).</b> 마지막으로 쓴 게임 yarn의 지문을 <c>staging/.composed.json</c>에 적어 두고,
 /// 게임 폴더의 파일이 그 지문과 다르면(기록에 없어도) 그 파일만 멈춘다. 다른 장면은 그대로 쓴다. <c>force</c>면 덮는다.
@@ -307,9 +308,10 @@ public static class ComposeFolder
                 continue;
             }
 
+            // 게임 yarn은 플레이어가 읽는다 — 쓰다 만 파일을 보이지 않게 한 번에 바꿔 쓴다.
             if (!dryRun)
             {
-                File.WriteAllBytes(path, wanted);
+                AtomicFile.WriteAllBytes(path, wanted);
             }
 
             newRecord[name] = Fingerprint(wanted);
@@ -354,7 +356,7 @@ public static class ComposeFolder
 
             if (!dryRun)
             {
-                File.WriteAllBytes(path, wanted);
+                AtomicFile.WriteAllBytes(path, wanted);
             }
 
             files.Add(new ComposeFileNote(layer, name, FileChange.Written));
@@ -426,7 +428,7 @@ public static class ComposeFolder
     private static void WriteRecord(string stagingFolder, Dictionary<string, string> record)
     {
         RecordDto dto = new() { Files = new SortedDictionary<string, string>(record, StringComparer.Ordinal) };
-        File.WriteAllText(Path.Combine(stagingFolder, RecordFileName), JsonSerializer.Serialize(dto, Json) + "\n");
+        AtomicFile.WriteAllText(Path.Combine(stagingFolder, RecordFileName), JsonSerializer.Serialize(dto, Json) + "\n");
     }
 
     private sealed class RecordDto
