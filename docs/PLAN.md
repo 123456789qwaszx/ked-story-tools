@@ -742,10 +742,11 @@ K11(§2.8)의 세우기 펴기를 써 본 소유자의 말: 세운 것을 다시
 | C24 | **릴리스의 묶음에 `st.exe`를 `St.App.exe` 곁에 넣는다**(자체 포함 단일 파일 둘). 화면이 인자를 받아 명령줄을 겸하는 길은 가지 않는다 | 앱과 명령줄을 한 파일에 섞지 않는다. 묶음은 그만큼 커진다(재 보지 않았다) |
 | C25 | **자리 적기는 진입점(`Program.Main`)에만 둔다** — 시험이 부르는 `StCli.Run`과 화면의 시험(헤드리스)은 지나지 않는다 | 시험이 이 PC의 진짜 자리를 고치면 안 된다 |
 | C26 | **못 적어도 하던 일은 한다** — `st`는 표준 오류에 `경고:` 한 줄, 화면은 조용히 켜진다 | 자리 적기는 곁일이다. 표준 출력은 결과뿐이다(`--json`) |
+| C27 | **`--utf8` — 표준 출력 · 오류를 UTF-8로 낸다.** 받아 읽는 프로그램이 청할 때만. 주지 않으면 지금까지처럼 콘솔의 코드 페이지다 | Director가 창 없이 돌려 받는 출력은 콘솔의 코드 페이지(한국어 Windows는 949)라, 그대로 읽으면 JSON의 한글(까닭 · 파일 이름)이 깨진다. 늘 UTF-8로 바꾸면 지금 `st`를 부르는 쪽(작업공간의 도구 · 터미널)의 꼴이 바뀐다 — 그래서 청할 때만 |
 
 | | |
 |---|---|
-| 코드 | `Playing/StLocation`(`Own` — 프로세스가 `st`면 그것, `dotnet st.dll`로 돌았으면 dll 곁의 `st` · `Beside` — 화면 곁의 `st` · `Write`) · `St.Cli/Program.cs` · `St.App/Program.cs` · `.github/workflows/release.yml`(`st`도 지어 같은 폴더에 — 둘 다 있는지 본다) |
+| 코드 | `Playing/StLocation`(`Own` — 프로세스가 `st`면 그것, `dotnet st.dll`로 돌았으면 dll 곁의 `st` · `Beside` — 화면 곁의 `st` · `Write`) · `St.Cli/Program.cs`(자리 적기 · `--utf8`) · `St.App/Program.cs` · `.github/workflows/release.yml`(`st`도 지어 같은 폴더에 — 둘 다 있는지 본다) |
 | 소스에서 돌릴 때 | `st.cmd`(= `dotnet st.dll`)는 프로세스가 dotnet이라, 빌드가 곁에 낸 `st.exe`(`src/St.Cli/bin/Release/net10.0/st.exe`)의 자리를 적는다. 소스에서 지은 화면 곁에는 `st`가 없다 — 적지 않는다 |
 | 본 것(짓기 전 — 2026-12-10) | 견본 「모래 시장」(장면 4 · 92줄)의 `st compose --dry-run`은 0.13초(첫 실행 0.24초 · 켜지는 데만 0.05초 — 소스에서 지은 `st.exe`로 다섯 번). Director가 부른 합치기가 연출 층의 장면 파일을 고치면, 열려 있는 이 툴은 창으로 돌아올 때 그 파일만 다시 읽고 **그 파일의 되돌리기만** 비운다 — 이 툴이 스스로 합칠 때와 같다(`EditSession.Adopt`) |
 | 시험 | `StLocationTests` 5 — 지어낸 폴더와 지어낸 실행 파일로(진짜 자리를 쓰지 않는다) |
