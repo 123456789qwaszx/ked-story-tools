@@ -26,6 +26,7 @@ public partial class MainWindow
         new(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl+Shift+Z", "다시 하기", false, w => w.Redo()),
         new(Key.F2, KeyModifiers.None, "F2", "카탈로그 칸(있는 커맨드와 카드)을 접고 편다", true, w => w.ToggleCatalog()),
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
+        new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 목록의 맨 위 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
         new(Key.F, KeyModifiers.Control, "Ctrl+F", "이 장면에서 줄 찾기", true, w => w._search.Focus()),
         new(Key.Up, KeyModifiers.Alt, "Alt+↑", "앞 줄로", true, w => w.MoveLine(-1)),
         new(Key.Down, KeyModifiers.Alt, "Alt+↓", "다음 줄로", true, w => w.MoveLine(+1)),

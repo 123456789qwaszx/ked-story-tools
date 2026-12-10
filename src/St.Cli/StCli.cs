@@ -2,6 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using Ked.Presentation.Core;
 using St.Authoring.Editing;
+using St.Authoring.Playing;
 using St.Authoring.Scripts;
 
 namespace St.Cli;
@@ -46,6 +47,10 @@ public static partial class StCli
                                                        짝은 연출 층 폴더의 compose.json에서 읽는다 — 처음에는 --out으로 준다.
                                                        손으로 고친 게임 yarn은 멈추고 알린다(--force면 덮는다)
 
+        재생 — 프로젝트(ked-project.json이 있는 폴더) 안의 대본을 플레이어에서 튼다(docs/CLI.md)
+          st play   <경로> [--line <LineId>]            켜져 있으면 그 줄로 보내고, 꺼져 있으면 그 줄에서 켠다.
+                                                       --line이 없으면 이야기의 처음부터(<경로>는 연출 층 폴더)
+
           <경로>   yarn 파일 하나, 또는 대본 폴더(그 아래의 *.yarn — LineId로 파일을 찾는다)
           <주소>   LineId/앵커/종류/순번 — st read --line 이 커맨드마다 보여 준다 (예: ln_abc/start/acting/0)
           <종류>   camera · placement · expression · acting · emoji · screen · setup · sound · time
@@ -62,7 +67,10 @@ public static partial class StCli
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    public static int Run(string[] args, TextWriter stdout, TextWriter stderr)
+    public static int Run(string[] args, TextWriter stdout, TextWriter stderr) => Run(args, stdout, stderr, new PlayerOutside());
+
+    /// <param name="player">플레이어의 바깥(잠금 · 자리 · 프로세스) — 테스트가 가짜를 준다.</param>
+    internal static int Run(string[] args, TextWriter stdout, TextWriter stderr, IPlayerOutside player)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(stdout);
@@ -91,6 +99,7 @@ public static partial class StCli
                 "delay" => Edit(parsed, specs, stdout, stderr, DelayOf),
                 "gap" => Edit(parsed, specs, stdout, stderr, GapOf),
                 "compose" => Compose(parsed, specs, stdout, stderr),
+                "play" => Play(parsed, stdout, stderr, player),
                 _ => throw new UsageException($"모르는 명령 '{args[0]}'"),
             };
         }

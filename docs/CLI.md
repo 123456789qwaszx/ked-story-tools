@@ -14,6 +14,7 @@ st replace <경로> <주소> <커맨드> [인자…]
 st delay  <경로> <주소> <길이>
 st gap    <경로> <LineId> <앵커> <길이>    (길이 대신 --clear)
 st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force]
+st play   <경로> [--line <LineId>]
 공통: --json · --dry-run · --specs <command-specs.json>
 ```
 
@@ -126,6 +127,25 @@ st compose sample-project/stories/dune_bazaar/staging                           
 보관소(`*.retired.yarn`)와 `compose.json` · `.composed.json`은 손으로 고치지 않는다.
 
 `st`가 쓰는 파일(대본 · 게임 yarn · 연출 층 · 보관소 · `compose.json` · `.composed.json`)은 **한 번에 바꿔 쓴다** — 같은 폴더의 `<이름>.tmp`에 다 쓰고 이름을 바꾼다. 켜 둔 플레이어가 쓰다 만 파일을 읽지 않는다. 읽는 쪽이 그 파일을 열고 있으면 1초쯤 다시 해 보고, 끝내 안 되면 실패로 끝난다(제자리의 파일은 그대로). 쓰는 도중에 죽으면 `.tmp`가 남을 수 있다 — 다음 쓰기가 덮는다.
+
+## 재생 — 플레이어에서 튼다 (2026-12-10)
+
+설계는 [`PLAN.md`](PLAN.md) §2.12 P-3. 프로젝트(뿌리에 `ked-project.json`이 있는 폴더) 안의 대본을, 구워 둔 플레이어(`KedPlayer.exe` — 프로젝트의 `game/`을 읽는다)에서 튼다. 화면의 「▶ 재생」(F6)과 같은 차례다.
+
+```
+st play sample-project/stories/dune_bazaar/staging --line db01_044   # 그 줄로 — 켜져 있으면 보내고, 꺼져 있으면 그 줄에서 켠다
+st play sample-project/stories/dune_bazaar/staging                   # 이야기의 처음부터
+```
+
+| | |
+|---|---|
+| 차례 | ① `<프로젝트>/player.lock`을 쓰기로 열어 본다 ② 열리지 않으면 켜져 있는 것이다 — `<프로젝트>/player-request.json`에 `{"line":"line:…"}`을 한 번에 바꿔 쓴다(플레이어가 0.5초 안에 그 줄로 간다. 같은 줄을 다시 부르면 다시 쓴다) ③ 꺼져 있으면 `%LOCALAPPDATA%\Ked\programs\player.txt`에 적힌 실행 파일을 `--project <프로젝트의 절대 경로> --line <줄 ID>`로 켠다 ④ 자리를 모르면 실패로 끝난다 |
+| `<경로>` | 프로젝트 안의 어디든(대본 파일 · 폴더) — 위로 올라가며 프로젝트를 찾는다. `--line`이 없으면 이야기의 처음부터 튼다 — 그때는 연출 층 폴더(`<프로젝트>/stories/<이야기>/staging`)를 준다 |
+| `--line` | 줄 ID — 짧게 적은 것(`db01_044`)에는 `line:`을 붙여 보낸다. 그 줄이 대본에 있는지는 보지 않는다 — 없으면 플레이어가 화면과 `player.log`로 알린다 |
+| 출력 | 한 줄 — `플레이어에 보냈다 — line:db01_044` · `플레이어를 켰다 — line:db01_044에서 시작한다`. `--json`이면 `{ ok, outcome, message, project }` — `outcome`은 `requested` · `started` · `starting` · `noPlayer` · `notInProject` · `noTarget` · `failed` |
+| 종료 코드 | 0 보냈거나 켰다 · 1 못 했다(표준 오류에 `거절:` — 플레이어를 찾지 못했다 · 켜지 못했다 · 프로젝트 밖이다) · 2 쓰는 법 |
+| 알 수 없는 것 | 플레이어가 그 줄에 섰는지는 `st`가 알지 못한다 — 요청은 한쪽으로만 간다. 조건이 붙은 분기 카드 안의 줄에는 플레이어가 지금 서지 못한다(`PLAN.md` §2.12) |
+| 합치기 | `st play`는 합치지 않는다 — 고친 것을 보려면 먼저 `st compose`(화면은 고칠 때마다 합친다) |
 
 ## AI가 쓸 때
 

@@ -45,7 +45,7 @@ public partial class MainWindow
         settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
         ToolTip.SetTip(settings, "단축키(F1) · 기타");
 
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, link, _undoButton, _redoButton, reload, catalog, _catalogToggle, settings, _pathText } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, link, BuildPlayButton(), _undoButton, _redoButton, reload, catalog, _catalogToggle, settings, _pathText } };
     }
 
     private async Task PickFolderAsync()
@@ -79,6 +79,7 @@ public partial class MainWindow
         LoadRememberedCatalog();
         ForgetMotions();
         ResetPickers();
+        RefreshPlayButton();
 
         // 연출 층이면 열면서 합쳤다 — 들인 것이나 들이지 못한 까닭을 알린다.
         if (ComposeStatus() is { } composed)
