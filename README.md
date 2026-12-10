@@ -25,6 +25,6 @@ st set   대본폴더 ln_abc/start/expression/0 face 05
 2. 릴리스 노트 `docs/releases/<태그>.md`를 쓴다 — 받기 · 짝 · 들어 있는 것 · 없는 것.
 3. `dev`를 푸시하고 CI(test)가 통과하는 것을 본다.
 4. `git checkout main && git merge --ff-only dev && git push origin main`
-5. `git tag <태그> && git push origin <태그>` — release가 시험을 돌린 뒤 exe zip과 `release.json`을 붙인 릴리스를 만든다.
+5. `git tag <태그> && git push origin <태그>` — release가 시험을 돌린 뒤 exe zip과 `release.json`을 붙인 릴리스를 만든다. zip에는 화면 `St.App.exe`와 명령줄 `st.exe`가 한 폴더에 든다 — 화면이 켜질 때 곁의 `st.exe`의 자리를 PC에 적고(`%LOCALAPPDATA%\Ked\programs\st.txt`), ked-story-director가 그것으로 합치기를 부른다.
 
 `release.json`은 런처가 읽는 설명 파일이다 — 이 판의 zip · 여는 파일 · 짝(런타임의 부품과 커밋). 저장소 뿌리의 것은 바탕이고(`version` `0.0.0` · `{version}`), 판 번호와 zip의 지문은 워크플로가 채운다. 꼴은 [ked-launcher `docs/SPEC.md` §1](https://github.com/123456789qwaszx/ked-launcher/blob/main/docs/SPEC.md).

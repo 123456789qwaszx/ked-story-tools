@@ -1,4 +1,5 @@
 using Avalonia;
+using St.Authoring.Playing;
 
 namespace St.App;
 
@@ -14,6 +15,7 @@ internal static class Program
 
         try
         {
+            NoteStLocation();
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             return 0;
         }
@@ -21,6 +23,18 @@ internal static class Program
         {
             Report("시작", exception);
             return 1;
+        }
+    }
+
+    // 켜질 때 곁에 놓인 명령줄 st의 자리를 PC의 한 곳에 적는다(StLocation) — 릴리스의 묶음에는 St.App.exe 곁에 st.exe가 있다.
+    // ked-story-director가 그것을 읽어 합치기를 부른다: 작가의 PC에서는 이 화면을 한 번 켜는 것으로 자리가 적힌다.
+    // 곁에 st가 없으면(소스에서 지은 화면) 적지 않는다. 못 적어도 켜진다.
+    private static void NoteStLocation()
+    {
+        if (StLocation.Beside(AppContext.BaseDirectory) is { } executable
+            && StLocation.Write(PlayerOutside.DefaultProgramsFolder(), executable) is { } problem)
+        {
+            Report("자리 적기", new IOException(problem));
         }
     }
 

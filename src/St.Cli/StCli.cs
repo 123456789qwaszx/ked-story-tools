@@ -59,6 +59,7 @@ public static partial class StCli
           --dry-run         고친 결과만 보이고 파일에 쓰지 않는다
           --specs <파일>    명세 표를 command-specs.json에서 읽는다 (다른 판의 표)
           --catalog <폴더>  카드 카탈로그(cards.json · kinds.json이 든 작업공간 catalog/) — st cards의 이름 · 일부
+          --utf8            표준 출력 · 오류를 UTF-8로 낸다 (다른 프로그램이 받아 읽을 때)
         """;
 
     private static readonly JsonSerializerOptions Output = new()
@@ -66,6 +67,12 @@ public static partial class StCli
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
+
+    /// <summary>
+    /// 표준 출력 · 오류를 UTF-8로 낸다 — 다른 프로그램(ked-story-director)이 받아 읽을 때 준다. 주지 않으면 콘솔의 코드 페이지다
+    /// (한국어 Windows는 949 — 터미널에서 사람이 읽는 꼴). 진입점이 글을 쓰기 전에 받는다(<c>Program.Main</c>).
+    /// </summary>
+    public const string Utf8Option = "--utf8";
 
     public static int Run(string[] args, TextWriter stdout, TextWriter stderr) => Run(args, stdout, stderr, new PlayerOutside());
 
