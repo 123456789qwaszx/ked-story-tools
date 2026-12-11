@@ -3,11 +3,12 @@ using St.Authoring.Composing;
 namespace St.Authoring.Reading;
 
 /// <summary>
-/// 프로젝트의 그림 이름(플레이어 계획 P4 G6 — 런타임 docs/PLAN_player.md §5.2). 플레이어가 그림을 읽는 <c>&lt;프로젝트&gt;/assets/</c>를 훑어,
-/// 이름을 고르는 칸의 후보(<see cref="ValueCandidates"/>)에 더한다. 후보 목록이 이미 있던 칸만이다 — 배경 · 컷인 판 · 팝업의 그림, 캐스팅의 인물.
-/// 손으로 적는 칸에 목록을 새로 짓지는 않는다.
+/// 프로젝트의 그림 · 소리 이름(플레이어 계획 P4 G6 · P5 S4 — 런타임 docs/PLAN_player.md §5.2). 플레이어가 읽는 <c>&lt;프로젝트&gt;/assets/</c>를 훑어,
+/// 이름을 고르는 칸의 후보(<see cref="ValueCandidates"/>)에 더한다. 후보 목록이 이미 있던 칸만이다 — 배경 · 컷인 판 · 팝업의 그림, 캐스팅의 인물,
+/// 배경 음악 · 효과음 · 목소리. 손으로 적는 칸에 목록을 새로 짓지는 않는다.
 ///
-///   키는 플레이어의 것과 같다 — 종류 폴더 아래의 경로(확장자 없음 · 하위 폴더도 키의 일부 · 구분자 <c>/</c>). 인물은 <c>portraits/</c> 바로 아래의 폴더 이름.
+///   키는 플레이어의 것과 같다 — 그림은 종류 폴더 아래의 경로(확장자 없음 · 하위 폴더도 키의 일부 · 구분자 <c>/</c>), 인물은 <c>portraits/</c> 바로 아래의 폴더 이름,
+///   소리는 <c>assets/</c>에서 본 경로(<c>audio/&lt;이름&gt;</c> — WAV만 · 확장자 없음).
 ///   프로젝트 밖의 대본이거나 폴더가 없으면 비어 있다. 읽지 못한 폴더는 건너뛴다 — 후보일 뿐이다.
 /// </summary>
 public static class ProjectPictures
@@ -31,6 +32,15 @@ public static class ProjectPictures
 
     // 캐스팅의 인물 칸의 목록.
     private const string CharacterCatalog = "character";
+
+    /// <summary>소리가 든 곳 — <c>assets/</c> 바로 아래. 소리의 키는 이 이름으로 시작한다(<c>audio/&lt;이름&gt;</c>).</summary>
+    public const string AudioFolderName = "audio";
+
+    /// <summary>소리의 확장자 — 플레이어는 WAV만 읽는다(플레이어 0.3).</summary>
+    public const string SoundExtension = ".wav";
+
+    // 소리 칸의 목록 — 셋 다 같은 이름들을 고른다.
+    private static readonly string[] SoundCatalogs = ["bgm", "sfx", "voice"];
 
     /// <summary>그 대본이 든 프로젝트의 그림 이름 — 목록(catalog)마다, 이름 차례. 프로젝트 밖이면 빈 표.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> NamesFor(string scriptPath)
@@ -59,10 +69,23 @@ public static class ProjectPictures
             names[CharacterCatalog] = characters;
         }
 
+        if (Keys(Path.Combine(assets, AudioFolderName), SoundExtension) is { Count: > 0 } sounds)
+        {
+            List<string> keys = sounds.Select(k => AudioFolderName + "/" + k).ToList();
+
+            foreach (string catalog in SoundCatalogs)
+            {
+                names[catalog] = keys;
+            }
+        }
+
         return names;
     }
 
-    private static List<string> PictureKeys(string folder)
+    private static List<string> PictureKeys(string folder) => Keys(folder, PictureExtension);
+
+    // 그 폴더(하위 폴더까지)의 그 확장자 파일 — 폴더에서 본 경로(확장자 없음 · '/'), 이름 차례.
+    private static List<string> Keys(string folder, string extension)
     {
         if (!Directory.Exists(folder))
         {
@@ -71,9 +94,9 @@ public static class ProjectPictures
 
         try
         {
-            return Directory.EnumerateFiles(folder, "*" + PictureExtension, SearchOption.AllDirectories)
-                .Where(f => f.EndsWith(PictureExtension, StringComparison.OrdinalIgnoreCase))   // 운영체제의 패턴이 느슨할 때가 있다
-                .Select(f => Path.GetRelativePath(folder, f)[..^PictureExtension.Length].Replace('\\', '/'))
+            return Directory.EnumerateFiles(folder, "*" + extension, SearchOption.AllDirectories)
+                .Where(f => f.EndsWith(extension, StringComparison.OrdinalIgnoreCase))   // 운영체제의 패턴이 느슨할 때가 있다
+                .Select(f => Path.GetRelativePath(folder, f)[..^extension.Length].Replace('\\', '/'))
                 .OrderBy(k => k, StringComparer.Ordinal)
                 .ToList();
         }

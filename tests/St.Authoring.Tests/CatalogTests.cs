@@ -199,7 +199,7 @@ public class CatalogTests
         File.WriteAllText(Path.Combine(project, ProjectFolder.FileName), "{}");
         string assets = Path.Combine(project, "assets");
 
-        foreach (string file in new[] { "backgrounds/hall.png", "backgrounds/ep1/dusk.png", "backgrounds/notes.txt", "cutin-panels/p_ask.png", "portraits/hana/a/01.png", "portraits/sora/a/01.png" })
+        foreach (string file in new[] { "backgrounds/hall.png", "backgrounds/ep1/dusk.png", "backgrounds/notes.txt", "cutin-panels/p_ask.png", "portraits/hana/a/01.png", "portraits/sora/a/01.png", "audio/bazaar.wav", "audio/ep1/step.wav", "audio/note.mp3" })
         {
             string path = Path.Combine(assets, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -216,6 +216,11 @@ public class CatalogTests
             Assert.Equal(new[] { "p_ask" }, names["cutin_panel"]);
             Assert.Equal(new[] { "hana", "sora" }, names["character"]);
             Assert.False(names.ContainsKey("popup"));
+
+            // 소리는 assets/에서 본 키(audio/<이름>) — WAV만. 배경 음악 · 효과음 · 목소리 칸이 같은 이름들을 고른다.
+            Assert.Equal(new[] { "audio/bazaar", "audio/ep1/step" }, names["bgm"]);
+            Assert.Equal(names["bgm"], names["sfx"]);
+            Assert.Equal(names["bgm"], names["voice"]);
 
             // 대본에 쓰인 값이 앞이고, 같은 이름(대소문자를 가리지 않는다)은 거듭 서지 않는다.
             ValueCandidates candidates = ValueCandidates.Collect(YarnLineReader.ReadFile(Scripts.Sample).Lines,
