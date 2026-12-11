@@ -772,6 +772,8 @@ St.App.exe <경로>
 지은 모습: `App.StartPath`(인자 고르기) → `MainWindow(settingsPath, startPath)` → `MainWindow.OpenStartPath`(`MainWindow.Files.cs`). 시험 `StartPathTests`.
 받은 것을 열면 설정의 「마지막에 연 것」도 그것이 된다(「대본 폴더 열기…」와 같은 길이다).
 
+**그림의 이름을 프로젝트에서 (플레이어 계획 P4의 G6 — 2026-12-11, 총괄의 결정 `claude/결정-플레이어-P4-1211.md`).** 플레이어가 그림을 `<프로젝트>/assets/`에서 읽게 됐다(런타임 §5.2). **후보 목록이 이미 있던 칸만** 프로젝트의 그림 이름을 대본에 쓰인 값 뒤에 더한다 — 배경(`background`) · 컷인 판(`cutin_panel`) · 팝업(`popup`)의 그림은 그 종류 폴더의 PNG(키는 플레이어의 것 — 종류 폴더 아래의 경로, 확장자 없음), 캐스팅의 인물(`character`)은 `portraits/` 아래의 폴더. 손으로 적는 칸에 목록을 새로 짓지는 않는다 · 포즈 · 표정은 인물에 따라 달라 넣지 않았다. 지은 모습: `Reading/ProjectPictures.NamesFor` → `ValueCandidates.Collect`의 둘째 인자. 시험 `CatalogTests`.
+
 ## 3. 그림
 
 ```

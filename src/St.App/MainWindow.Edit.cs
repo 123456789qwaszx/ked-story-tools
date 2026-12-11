@@ -243,7 +243,7 @@ public partial class MainWindow
 
         if (_candidates is not { } cached || cached.Path != path || cached.Revision != _session.Revision)
         {
-            _candidates = cached = (path, _session.Revision, ValueCandidates.Collect(line.File.Read.Lines));
+            _candidates = cached = (path, _session.Revision, ValueCandidates.Collect(line.File.Read.Lines, ProjectPictures.NamesFor(path)));
         }
 
         return cached.Candidates.For(spec);

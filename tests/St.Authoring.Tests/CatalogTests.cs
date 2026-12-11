@@ -1,5 +1,6 @@
 using Ked.Presentation.Core;
 using St.Authoring.Catalog;
+using St.Authoring.Composing;
 using St.Authoring.Editing;
 using St.Authoring.Reading;
 using St.Authoring.Settings;
@@ -188,6 +189,47 @@ public class CatalogTests
         // 길이처럼 목록에서 고르지 않는 칸에는 후보가 없다.
         specs.TryGet("face_swap", out StageCommandSpec swap);
         Assert.Empty(candidates.For(swap.Args[2]));
+    }
+
+    [Fact]
+    public void 프로젝트_안의_대본은_그림의_이름을_후보_뒤에_더한다()
+    {
+        // 지어낸 프로젝트 — 그림은 빈 파일로 충분하다(이름만 훑는다).
+        string project = Directory.CreateTempSubdirectory("st-pictures-").FullName;
+        File.WriteAllText(Path.Combine(project, ProjectFolder.FileName), "{}");
+        string assets = Path.Combine(project, "assets");
+
+        foreach (string file in new[] { "backgrounds/hall.png", "backgrounds/ep1/dusk.png", "backgrounds/notes.txt", "cutin-panels/p_ask.png", "portraits/hana/a/01.png", "portraits/sora/a/01.png" })
+        {
+            string path = Path.Combine(assets, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, []);
+        }
+
+        try
+        {
+            string script = Path.Combine(project, "stories", "s1", "staging", "a.yarn");
+            IReadOnlyDictionary<string, IReadOnlyList<string>> names = ProjectPictures.NamesFor(script);
+
+            // 키는 플레이어의 것 — 종류 폴더 아래의 경로 · 확장자 없음. PNG만. 인물은 폴더 이름. 그림이 없는 종류는 없다.
+            Assert.Equal(new[] { "ep1/dusk", "hall" }, names["background"]);
+            Assert.Equal(new[] { "p_ask" }, names["cutin_panel"]);
+            Assert.Equal(new[] { "hana", "sora" }, names["character"]);
+            Assert.False(names.ContainsKey("popup"));
+
+            // 대본에 쓰인 값이 앞이고, 같은 이름(대소문자를 가리지 않는다)은 거듭 서지 않는다.
+            ValueCandidates candidates = ValueCandidates.Collect(YarnLineReader.ReadFile(Scripts.Sample).Lines,
+                new Dictionary<string, IReadOnlyList<string>> { ["emoji"] = new[] { "STAR", "new_one" } });
+            StageCommandSpecTable.Default.TryGet("emoji", out StageCommandSpec emoji);
+            Assert.Equal(new[] { "star", "new_one" }, candidates.For(emoji.Args[1]));
+
+            // 프로젝트 밖의 대본은 더할 것이 없다.
+            Assert.Empty(ProjectPictures.NamesFor(Scripts.Sample));
+        }
+        finally
+        {
+            Directory.Delete(project, recursive: true);
+        }
     }
 
     [Fact]
