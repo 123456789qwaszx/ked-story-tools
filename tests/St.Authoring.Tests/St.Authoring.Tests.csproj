@@ -27,4 +27,9 @@
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- 지어낸 그림 · 소리 — 두 시험 프로젝트가 함께 쓴다. -->
+    <Compile Include="..\Shared\FakeAssets.cs" Link="Shared\FakeAssets.cs" />
+  </ItemGroup>
+
 </Project>

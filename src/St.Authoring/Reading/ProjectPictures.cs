@@ -1,11 +1,10 @@
-using St.Authoring.Composing;
-
 namespace St.Authoring.Reading;
 
 /// <summary>
 /// 프로젝트의 그림 · 소리 이름(플레이어 계획 P4 G6 · P5 S4 — 런타임 docs/PLAN_player.md §5.2). 플레이어가 읽는 <c>&lt;프로젝트&gt;/assets/</c>를 훑어,
 /// 이름을 고르는 칸의 후보(<see cref="ValueCandidates"/>)에 더한다. 후보 목록이 이미 있던 칸만이다 — 배경 · 컷인 판 · 팝업의 그림, 캐스팅의 인물,
-/// 배경 음악 · 효과음 · 목소리. 손으로 적는 칸에 목록을 새로 짓지는 않는다.
+/// 배경 음악 · 효과음 · 목소리, 이모지(N1 — <c>game/emojis.json</c>의 이름). 손으로 적는 칸에 목록을 새로 짓지는 않는다.
+/// 이름이 가리키는 그림 · 소리(도감 — N1)는 <see cref="ProjectBook"/>이 안다 — 훑기는 거기 하나다.
 ///
 ///   키는 플레이어의 것과 같다 — 그림은 종류 폴더 아래의 경로(확장자 없음 · 하위 폴더도 키의 일부 · 구분자 <c>/</c>), 인물은 <c>portraits/</c> 바로 아래의 폴더 이름,
 ///   소리는 <c>assets/</c>에서 본 경로(<c>audio/&lt;이름&gt;</c> — WAV만 · 확장자 없음).
@@ -22,108 +21,16 @@ public static class ProjectPictures
     /// <summary>그림의 확장자 — 플레이어는 PNG만 읽는다.</summary>
     public const string PictureExtension = ".png";
 
-    // 명세 표의 목록(catalog) → assets/ 아래의 종류 폴더.
-    private static readonly (string Catalog, string Folder)[] PictureFolders =
-    [
-        ("background", "backgrounds"),
-        ("cutin_panel", "cutin-panels"),
-        ("popup", "popups"),
-    ];
-
-    // 캐스팅의 인물 칸의 목록.
-    private const string CharacterCatalog = "character";
-
     /// <summary>소리가 든 곳 — <c>assets/</c> 바로 아래. 소리의 키는 이 이름으로 시작한다(<c>audio/&lt;이름&gt;</c>).</summary>
     public const string AudioFolderName = "audio";
 
     /// <summary>소리의 확장자 — 플레이어는 WAV만 읽는다(플레이어 0.3).</summary>
     public const string SoundExtension = ".wav";
 
-    // 소리 칸의 목록 — 셋 다 같은 이름들을 고른다.
-    private static readonly string[] SoundCatalogs = ["bgm", "sfx", "voice"];
-
-    /// <summary>그 대본이 든 프로젝트의 그림 이름 — 목록(catalog)마다, 이름 차례. 프로젝트 밖이면 빈 표.</summary>
+    /// <summary>그 대본이 든 프로젝트의 이름 — 목록(catalog)마다, 이름 차례. 프로젝트 밖이면 빈 표. 훑는 것은 도감(<see cref="ProjectBook"/>)이다.</summary>
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> NamesFor(string scriptPath)
     {
         ArgumentNullException.ThrowIfNull(scriptPath);
-
-        Dictionary<string, IReadOnlyList<string>> names = new(StringComparer.Ordinal);
-
-        if (Path.GetDirectoryName(Path.GetFullPath(scriptPath)) is not { Length: > 0 } folder || ProjectFolder.Find(folder) is not { } project)
-        {
-            return names;
-        }
-
-        string assets = Path.Combine(project, AssetsFolderName);
-
-        foreach ((string catalog, string kind) in PictureFolders)
-        {
-            if (PictureKeys(Path.Combine(assets, kind)) is { Count: > 0 } keys)
-            {
-                names[catalog] = keys;
-            }
-        }
-
-        if (FolderNames(Path.Combine(assets, PortraitsFolderName)) is { Count: > 0 } characters)
-        {
-            names[CharacterCatalog] = characters;
-        }
-
-        if (Keys(Path.Combine(assets, AudioFolderName), SoundExtension) is { Count: > 0 } sounds)
-        {
-            List<string> keys = sounds.Select(k => AudioFolderName + "/" + k).ToList();
-
-            foreach (string catalog in SoundCatalogs)
-            {
-                names[catalog] = keys;
-            }
-        }
-
-        return names;
-    }
-
-    private static List<string> PictureKeys(string folder) => Keys(folder, PictureExtension);
-
-    // 그 폴더(하위 폴더까지)의 그 확장자 파일 — 폴더에서 본 경로(확장자 없음 · '/'), 이름 차례.
-    private static List<string> Keys(string folder, string extension)
-    {
-        if (!Directory.Exists(folder))
-        {
-            return [];
-        }
-
-        try
-        {
-            return Directory.EnumerateFiles(folder, "*" + extension, SearchOption.AllDirectories)
-                .Where(f => f.EndsWith(extension, StringComparison.OrdinalIgnoreCase))   // 운영체제의 패턴이 느슨할 때가 있다
-                .Select(f => Path.GetRelativePath(folder, f)[..^extension.Length].Replace('\\', '/'))
-                .OrderBy(k => k, StringComparer.Ordinal)
-                .ToList();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
-
-    private static List<string> FolderNames(string folder)
-    {
-        if (!Directory.Exists(folder))
-        {
-            return [];
-        }
-
-        try
-        {
-            return Directory.EnumerateDirectories(folder)
-                .Select(Path.GetFileName)
-                .OfType<string>()
-                .OrderBy(n => n, StringComparer.Ordinal)
-                .ToList();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        return ProjectBook.For(scriptPath).Names();
     }
 }
