@@ -42,7 +42,7 @@ namespace Ked.Presentation.Core
     {
         public readonly float Frame;
 
-        /// <summary>스프라이트 키 — Resources/Emojis/{키}.</summary>
+        /// <summary>스프라이트 키 — assets/emojis/{키}.png.</summary>
         public readonly string SpriteKey;
 
         public EmojiSpriteKey(float frame, string spriteKey)

@@ -137,6 +137,35 @@ namespace Ked.Presentation.Core
             return flattened;
         }
 
+        /// <summary>
+        /// 흐름 명령(if · elseif · else · endif · jump · stop)이 든 자리마다 경고 하나 — <b>선형으로만 읽는 쪽이 묻는다</b>
+        /// (등가성 하네스 — 조건 없이 줄의 묶음을 접는다. 그 결과를 믿으면 안 된다는 신호다).
+        /// 추출 자체는 이것을 경고하지 않는다: 굽기(EpisodeScriptReader)는 에피소드 전체를 감싼 if를 조건으로 받고,
+        /// 받지 않는 흐름은 스스로 알린다 — 거기서는 틀린 경고다.
+        /// </summary>
+        public static List<string> FlowControlWarnings(IEnumerable<YarnNodeGroups> nodes)
+        {
+            if (nodes == null)
+                throw new ArgumentNullException(nameof(nodes));
+
+            List<string> warnings = new();
+
+            foreach (YarnNodeGroups node in nodes)
+            {
+                foreach (YarnNodeStep step in node.Steps)
+                {
+                    if (step.Kind != YarnNodeStepKind.Command || !IsFlowControl(step.Command.Name))
+                        continue;
+
+                    warnings.Add(
+                        $"{step.Source} 분기/제어 커맨드 '{step.Command.Name}' — " +
+                        "이 추출기는 선형 파일 전용이다. 결과를 믿지 말 것.");
+                }
+            }
+
+            return warnings;
+        }
+
         /// <summary>노드별로 뽑는다. 한 파일에 Setup 노드와 Story 노드가 함께 있다.</summary>
         public static List<YarnNodeGroups> ExtractNodes(
             string yarnText, string sourceName, List<string> warnings = null)
@@ -276,13 +305,6 @@ namespace Ked.Presentation.Core
                         Raw = line,
                         Source = command.Source,
                     });
-
-                    if (IsFlowControl(command.Name))
-                    {
-                        warnings?.Add(
-                            $"{sourceName}:{i + 1} 분기/제어 커맨드 '{command.Name}' — " +
-                            "이 추출기는 선형 파일 전용이다. 결과를 믿지 말 것.");
-                    }
 
                     // 무대 명령이 아니다 — Yarn이 스스로 하거나 브리지가 쌓지 않고 바로 실행한다. 접을 것이 없다.
                     if (IsYarnControl(command.Name) || IsYarnStatement(command.Name) || IsImmediate(command.Name))
@@ -605,7 +627,7 @@ namespace Ked.Presentation.Core
         {
             switch (name)
             {
-                // 선형성을 깨는 것만 경고한다. detour · return은 갔다가 돌아오므로 선형 대본에서도 쓴다.
+                // 선형성을 깨는 것만 꼽는다(FlowControlWarnings). detour · return은 갔다가 돌아오므로 선형 대본에서도 쓴다.
                 case "if":
                 case "elseif":
                 case "else":

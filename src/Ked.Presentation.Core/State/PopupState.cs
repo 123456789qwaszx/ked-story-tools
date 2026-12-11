@@ -10,7 +10,7 @@ namespace Ked.Presentation.Core
     {
         public readonly bool IsOpen;
 
-        /// <summary>그림 키 — Resources/Popups/{키}.</summary>
+        /// <summary>그림 키 — assets/popups/{키}.png.</summary>
         public readonly string PictureKey;
 
         /// <summary>그림 중심. 무대 중심 기준 px, y 위.</summary>

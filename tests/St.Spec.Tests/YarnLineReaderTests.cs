@@ -422,7 +422,11 @@ namespace Ked.Presentation.Tests
                 YarnFileRead file = YarnLineReader.ReadFile(yarn, path);
 
                 // 분기 · 선택지가 있는 파일도 터지지 않는다. 차례의 대조는 선형인 파일에서만 한다.
-                if (warnings.Any(w => w.Contains("선형 파일 전용")) || yarn.Contains("<<detour"))
+                // 흐름 명령은 추출기가 경고하지 않는다 — 선형으로 읽는 쪽이 묻는다(FlowControlWarnings — 런타임 2026-12-04 뒤).
+                bool branching = YarnCommandTextExtractor.FlowControlWarnings(
+                    YarnCommandTextExtractor.ExtractNodes(yarn, path)).Count > 0;
+
+                if (branching || yarn.Contains("<<detour"))
                     continue;
 
                 Assert.That(file.Lines.Count, Is.EqualTo(groups.Count), path);

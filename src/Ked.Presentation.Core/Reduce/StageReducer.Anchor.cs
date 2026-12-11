@@ -40,8 +40,39 @@ namespace Ked.Presentation.Core
         private static void ApplyRoleAnchor(
             StageState state, in StageCommand cmd, string slotKey, StageReducerTuning tuning)
         {
-            // 역할 앵커: cast된 캐릭터의 튜닝. 배역이 없거나 엔트리가 없으면 Default —
-            // 그게 데이터의 의미다. 튜닝 파일 자체가 없으면 침묵하지 않는다.
+            NodeTarget[] targets = NodeTargets.SetAnchor(
+                StageState.NodeKeyOf(slotKey, "CharacterPortrait_VisualOffset"),
+                ResolveRoleAnchor(state, cmd, slotKey, tuning),
+                Prefixed(slotKey, SetAnchorResetPositionIds),
+                Prefixed(slotKey, SetAnchorResetEulerIds),
+                Prefixed(slotKey, SetAnchorResetScaleIds));
+
+            foreach (NodeTarget target in targets)
+                state.Apply(target);
+        }
+
+        /// <summary>
+        /// 역할 앵커만 — 되돌리기 없이. 대본 중간의 pose가 쓴다(런타임: pose → SetAnchor(두 리셋 플래그 모두 꺼짐)).
+        /// 옷마다 배율 · 자리가 다를 수 있어서 옷을 바꾸면 그 옷의 앵커로 다시 선다. 대본이 옮긴 자리 · 크기 · 움직임은
+        /// 다른 노드라 그대로 남는다(docs/PLAN_player.md §7.9 — N3).
+        /// </summary>
+        private static void ApplyRoleAnchorOnly(
+            StageState state, in StageCommand cmd, string slotKey, StageReducerTuning tuning)
+        {
+            NodeTarget[] targets = NodeTargets.SetAnchor(
+                StageState.NodeKeyOf(slotKey, "CharacterPortrait_VisualOffset"),
+                ResolveRoleAnchor(state, cmd, slotKey, tuning),
+                null, null, null);
+
+            foreach (NodeTarget target in targets)
+                state.Apply(target);
+        }
+
+        // 역할 앵커: cast된 캐릭터의 지금 옷의 튜닝. 배역이 없거나 엔트리가 없으면 Default —
+        // 그게 데이터의 의미다. 튜닝 파일 자체가 없으면 침묵하지 않는다.
+        private static NodeTargets.RoleAnchorTuning ResolveRoleAnchor(
+            StageState state, in StageCommand cmd, string slotKey, StageReducerTuning tuning)
+        {
             NodeTargets.RoleAnchorTuning anchorTuning = NodeTargets.RoleAnchorTuning.Default;
 
             if (tuning.RoleAnchors == null)
@@ -50,18 +81,10 @@ namespace Ked.Presentation.Core
             }
             else if (state.TryGetCharacter(slotKey, out string characterKey))
             {
-                tuning.RoleAnchors.TryGet(characterKey, out anchorTuning);
+                tuning.RoleAnchors.TryGet(characterKey, state.GetVariant(slotKey), out anchorTuning);
             }
 
-            NodeTarget[] targets = NodeTargets.SetAnchor(
-                StageState.NodeKeyOf(slotKey, "CharacterPortrait_VisualOffset"),
-                anchorTuning,
-                Prefixed(slotKey, SetAnchorResetPositionIds),
-                Prefixed(slotKey, SetAnchorResetEulerIds),
-                Prefixed(slotKey, SetAnchorResetScaleIds));
-
-            foreach (NodeTarget target in targets)
-                state.Apply(target);
+            return anchorTuning;
         }
 
         private static bool ApplyFade(StageState state, in StageCommand cmd, bool visible, out string reason)

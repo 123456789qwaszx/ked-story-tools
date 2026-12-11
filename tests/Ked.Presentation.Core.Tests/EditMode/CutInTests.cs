@@ -28,11 +28,11 @@ namespace Ked.Presentation.Tests
         [Test]
         public void 열면_무대에_열린_컷인이_남는다()
         {
-            StageState state = Fold(Cmd("cutin_open", "stage01", "pink_stars", "-16u", "1.25u", "0.86"));
+            StageState state = Fold(Cmd("cutin_open", "stage01", "panel_stars", "-16u", "1.25u", "0.86"));
 
             Assert.That(state.TryGetCutIn("stage01", out CutInState c), Is.True);
             Assert.That(c.IsOpen, Is.True);
-            Assert.That(c.PanelKey, Is.EqualTo("pink_stars"));
+            Assert.That(c.PanelKey, Is.EqualTo("panel_stars"));
             Assert.That(c.Center.X, Is.EqualTo(-640f).Within(1e-3f));
             Assert.That(c.Center.Y, Is.EqualTo(50f).Within(1e-3f));
             Assert.That(c.Scale, Is.EqualTo(0.86f).Within(1e-6f));
@@ -43,11 +43,11 @@ namespace Ked.Presentation.Tests
         public void 폴드는_여닫는_모션을_모른다_끝_상태가_같다()
         {
             StageState pop = Fold(
-                Cmd("cutin_open", "stage01", "pink_stars", "-16u", "1.25u", "1.3"),
+                Cmd("cutin_open", "stage01", "panel_stars", "-16u", "1.25u", "1.3"),
                 Cmd("cutin_close", "stage01"));
 
             StageState flash = Fold(
-                Cmd("cutin_open", "stage01", "pink_stars", "-16u", "1.25u", "1.3", "cutin_flash_in"),
+                Cmd("cutin_open", "stage01", "panel_stars", "-16u", "1.25u", "1.3", "cutin_flash_in"),
                 Cmd("cutin_close", "stage01", "cutin_fade_out"));
 
             Assert.That(flash.Unhandled.Count, Is.EqualTo(0), "모션 인자는 폴드를 막지 않는다");
@@ -61,26 +61,26 @@ namespace Ked.Presentation.Tests
         public void 닫으면_자리는_남고_닫힘이_된다()
         {
             StageState state = Fold(
-                Cmd("cutin_open", "stage01", "blue_question", "10u", "0u"),
+                Cmd("cutin_open", "stage01", "panel_ask", "10u", "0u"),
                 Cmd("cutin_close", "stage01"));
 
             Assert.That(state.TryGetCutIn("stage01", out CutInState c), Is.True);
             Assert.That(c.IsOpen, Is.False);
-            Assert.That(c.PanelKey, Is.EqualTo("blue_question"));
+            Assert.That(c.PanelKey, Is.EqualTo("panel_ask"));
             Assert.That(state.Unhandled, Is.Empty);
         }
 
         [Test]
         public void 무대를_생략하면_stage01이다()
         {
-            StageState state = Fold(Cmd("cutin_open", "", "pink_stars"));
+            StageState state = Fold(Cmd("cutin_open", "", "panel_stars"));
             Assert.That(state.TryGetCutIn("stage01", out CutInState c) && c.IsOpen, Is.True);
         }
 
         [Test]
         public void 본_무대에는_열_수_없다()
         {
-            StageState state = Fold(Cmd("cutin_open", "stage00", "pink_stars"));
+            StageState state = Fold(Cmd("cutin_open", "stage00", "panel_stars"));
 
             Assert.That(state.CutIns, Is.Empty);
             Assert.That(state.Unhandled.Count, Is.EqualTo(1));
@@ -100,20 +100,20 @@ namespace Ked.Presentation.Tests
         public void 판이_없거나_배율이_0이면_Unhandled다()
         {
             Assert.That(Fold(Cmd("cutin_open", "stage01")).Unhandled.Count, Is.EqualTo(1));
-            Assert.That(Fold(Cmd("cutin_open", "stage01", "pink_stars", "0u", "0u", "0")).Unhandled.Count, Is.EqualTo(1));
+            Assert.That(Fold(Cmd("cutin_open", "stage01", "panel_stars", "0u", "0u", "0")).Unhandled.Count, Is.EqualTo(1));
         }
 
         [Test]
         public void cutin_panel은_열린_컷인의_판만_바꾼다()
         {
             StageState state = Fold(
-                Cmd("cutin_open", "stage01", "pink_stars", "-16u", "1.25u", "0.86"),
-                Cmd("cutin_panel", "stage01", "blue_question"));
+                Cmd("cutin_open", "stage01", "panel_stars", "-16u", "1.25u", "0.86"),
+                Cmd("cutin_panel", "stage01", "panel_ask"));
 
             Assert.That(state.Unhandled, Is.Empty);
             Assert.That(state.TryGetCutIn("stage01", out CutInState c), Is.True);
             Assert.That(c.IsOpen, Is.True);
-            Assert.That(c.PanelKey, Is.EqualTo("blue_question"));
+            Assert.That(c.PanelKey, Is.EqualTo("panel_ask"));
             Assert.That(c.Center.X, Is.EqualTo(-640f).Within(1e-3f), "자리는 그대로");
             Assert.That(c.Scale, Is.EqualTo(0.86f).Within(1e-6f), "배율은 그대로");
         }
@@ -121,14 +121,14 @@ namespace Ked.Presentation.Tests
         [Test]
         public void cutin_panel은_열린_컷인이_없거나_판이_없으면_Unhandled다()
         {
-            Assert.That(Fold(Cmd("cutin_panel", "stage01", "blue_question")).Unhandled.Count, Is.EqualTo(1));
+            Assert.That(Fold(Cmd("cutin_panel", "stage01", "panel_ask")).Unhandled.Count, Is.EqualTo(1));
 
             Assert.That(
-                Fold(Cmd("cutin_open", "stage01", "pink_stars"), Cmd("cutin_close", "stage01"), Cmd("cutin_panel", "stage01", "blue_question"))
+                Fold(Cmd("cutin_open", "stage01", "panel_stars"), Cmd("cutin_close", "stage01"), Cmd("cutin_panel", "stage01", "panel_ask"))
                     .Unhandled.Count,
                 Is.EqualTo(1));
 
-            Assert.That(Fold(Cmd("cutin_open", "stage01", "pink_stars"), Cmd("cutin_panel", "stage01")).Unhandled.Count, Is.EqualTo(1));
+            Assert.That(Fold(Cmd("cutin_open", "stage01", "panel_stars"), Cmd("cutin_panel", "stage01")).Unhandled.Count, Is.EqualTo(1));
         }
 
         // ── 큰 카드(bigcard_open — docs/PLAN_cutin.md §5.2) ─────────────
@@ -172,7 +172,7 @@ namespace Ked.Presentation.Tests
         public void 컷인은_노드를_만들지_않는다()
         {
             // 창은 무대 루트 바깥이다 — 리그 노드 트리(리그 로컬 값)에 들지 않는다.
-            StageState state = Fold(Cmd("cutin_open", "stage01", "pink_stars", "-16u", "1u"), Cmd("cutin_close", "stage01"));
+            StageState state = Fold(Cmd("cutin_open", "stage01", "panel_stars", "-16u", "1u"), Cmd("cutin_close", "stage01"));
             Assert.That(state.Nodes.Count, Is.EqualTo(0));
         }
     }

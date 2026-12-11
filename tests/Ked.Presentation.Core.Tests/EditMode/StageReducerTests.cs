@@ -107,7 +107,7 @@ namespace Ked.Presentation.Tests
         /// <summary>
         /// 초상은 원본 픽셀 크기 그대로라 그려지는 폭이 곧 여기 적은 width다.
         /// tyrant는 변형·표정마다 폭이 다르다: **크기가 캐릭터당 하나라는 가정을 깨는 자리**다.
-        /// harin만 높이가 부모 rect(1080)와 다르다 — 높이 맞춤이 아니라는 것을 가르는 자리다.
+        /// hana만 높이가 부모 rect(1080)와 다르다 — 높이 맞춤이 아니라는 것을 가르는 자리다.
         /// </summary>
         private static PortraitDimensionsFileDto NewPortraitDimensions()
         {
@@ -119,7 +119,7 @@ namespace Ked.Presentation.Tests
                     new() { character = "tyrant", variant = "a", emotion = "02", width = 540f, height = 1080f },
                     new() { character = "tyrant", variant = "b", emotion = "01", width = 810f, height = 1080f },
                     new() { character = "parkeunseol", variant = "a", emotion = "01", width = 432f, height = 1080f },
-                    new() { character = "harin", variant = "a", emotion = "01", width = 1745f, height = 2170f },
+                    new() { character = "hana", variant = "a", emotion = "01", width = 1745f, height = 2170f },
                 },
             };
         }
@@ -300,7 +300,7 @@ namespace Ked.Presentation.Tests
         {
             // 높이 맞춤을 걷었다(2026-11-09) — 부모 높이(1080)와 다른 그림도 늘이거나 줄이지 않는다.
             // 화면에 서는 크기는 역할 앵커 visualScale이 정한다(CharacterPortrait_VisualOffset).
-            StageState state = Fold(Cmd("slot", "c1"), Cmd("cast", "c1", "harin"));
+            StageState state = Fold(Cmd("slot", "c1"), Cmd("cast", "c1", "hana"));
 
             Vec2 sizeDelta = state.Nodes.GetState("c1/CharacterPortraitSprite_Image").SizeDelta;
             Vec2 rect = state.Nodes.GetRectSize("c1/CharacterPortraitSprite_Image");
@@ -340,7 +340,7 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void pose는_변형만_갱신하고_폭은_다음_표정_커맨드가_바꾼다()
+        public void pose는_폭을_건드리지_않고_다음_표정_커맨드가_바꾼다()
         {
             // 런타임 실동작: SetPortraitPoseCommandCharR의 스프라이트 교체가 비활성이라
             // pose 시점에는 sizeDelta가 그대로다.
@@ -618,19 +618,127 @@ namespace Ked.Presentation.Tests
         [Test]
         public void 역할_앵커_키는_대소문자를_가리지_않고_나중_항목이_이긴다()
         {
-            // 런타임 RoleAnchorTuningDBSO: OrdinalIgnoreCase 사전에 `_map[key] = entry`로 덮는다.
+            // 런타임 RoleAnchorTuningDBSO: 키를 정규화해(Trim · 소문자) 사전에 덮는다.
             var anchors = new RoleAnchorTuningBodyDto
             {
                 entries = new List<RoleAnchorEntryDto>
                 {
-                    new() { key = "Harin", offset = F2(1f, 2f), visualScale = 0.5f },
-                    new() { key = " harin ", offset = F2(3f, 4f), visualScale = 0.25f },
+                    new() { key = "Hana", offset = F2(1f, 2f), visualScale = 0.5f },
+                    new() { key = " hana ", offset = F2(3f, 4f), visualScale = 0.25f },
                 },
             };
 
-            Assert.That(anchors.TryGet("HARIN", out NodeTargets.RoleAnchorTuning tuning), Is.True);
+            Assert.That(anchors.TryGet("HANA", "a", out NodeTargets.RoleAnchorTuning tuning), Is.True);
             Assert.That(tuning.Offset, Is.EqualTo(new Vec2(3f, 4f)));
             Assert.That(tuning.VisualScale, Is.EqualTo(0.25f).Within(Eps));
+        }
+
+        // ── 옷마다의 앵커 (N3 — docs/PLAN_player.md §7.9) ──
+        //
+        // 찾는 차례: 그 옷의 항목 → 인물의 항목(옷 칸이 빈 것). 옷이 비면 기본 옷(a).
+        // 대본 중간의 pose는 그 옷의 앵커로 다시 선다 — 되돌리기 없이(런타임: pose → SetAnchor(리셋 꺼짐)).
+
+        private static StageReducerTuning NewOutfitTuning()
+        {
+            StageReducerTuning tuning = NewTuning();
+
+            tuning.RoleAnchors.entries.Add(
+                new RoleAnchorEntryDto { key = "tyrant", variant = "b", offset = F2(0f, -600f), visualScale = 4f });
+
+            return tuning;
+        }
+
+        [Test]
+        public void 옷의_항목이_있으면_그_옷의_앵커를_쓰고_없으면_인물의_앵커를_쓴다()
+        {
+            RoleAnchorTuningBodyDto anchors = NewOutfitTuning().RoleAnchors;
+
+            Assert.That(anchors.TryGet("tyrant", " B ", out NodeTargets.RoleAnchorTuning b), Is.True);
+            Assert.That(b.Offset, Is.EqualTo(new Vec2(0f, -600f)));
+            Assert.That(b.VisualScale, Is.EqualTo(4f).Within(Eps));
+
+            Assert.That(anchors.TryGet("tyrant", "c", out NodeTargets.RoleAnchorTuning c), Is.True);
+            Assert.That(c.VisualScale, Is.EqualTo(5f).Within(Eps), "옷 항목이 없는 옷은 인물의 값");
+
+            Assert.That(anchors.TryGet("tyrant", "", out NodeTargets.RoleAnchorTuning none), Is.True);
+            Assert.That(none.VisualScale, Is.EqualTo(5f).Within(Eps), "옷이 비면 기본 옷(a) — 항목이 없으니 인물의 값");
+
+            Assert.That(anchors.TryGet("nobody", "b", out _), Is.False);
+        }
+
+        [Test]
+        public void 옷만_적힌_인물은_다른_옷에서_기본값이다()
+        {
+            var anchors = new RoleAnchorTuningBodyDto
+            {
+                entries = new List<RoleAnchorEntryDto>
+                {
+                    new() { key = "hana", variant = "b", offset = F2(1f, 2f), visualScale = 0.5f },
+                },
+            };
+
+            Assert.That(anchors.TryGet("hana", "a", out NodeTargets.RoleAnchorTuning tuning), Is.False);
+            Assert.That(tuning.VisualScale, Is.EqualTo(1f).Within(Eps));
+        }
+
+        [Test]
+        public void cast는_그_옷의_앵커로_선다()
+        {
+            StageState state = Fold(NewOutfitTuning(), Cmd("slot", "c1"), Cmd("cast", "c1", "tyrant", "b"));
+
+            RectNodeState anchor = state.Nodes.GetState("c1/CharacterPortrait_VisualOffset");
+            Assert.That(anchor.AnchoredPosition, Is.EqualTo(new Vec2(0f, -600f)));
+            Assert.That(anchor.LocalScale.XY, Is.EqualTo(new Vec2(4f, 4f)));
+            Assert.That(state.Unhandled, Is.Empty);
+        }
+
+        [Test]
+        public void 대본_중간의_pose는_그_옷의_앵커로_다시_서고_옮긴_것은_남긴다()
+        {
+            StageReducerTuning tuning = NewOutfitTuning();
+
+            StageState moved = Fold(
+                tuning,
+                Cmd("slot", "c1"),
+                Cmd("cast", "c1", "tyrant"),
+                Cmd("place", "c1", "3u", "0u", "0fr"),
+                Cmd("right", "c1", "2u"),
+                Cmd("char_scale_to", "c1", "2"));
+
+            StageState posed = StageReducer.Apply(moved, Cmd("pose", "c1", "b"), tuning);
+
+            RectNodeState anchor = posed.Nodes.GetState("c1/CharacterPortrait_VisualOffset");
+            Assert.That(anchor.AnchoredPosition, Is.EqualTo(new Vec2(0f, -600f)));
+            Assert.That(anchor.LocalScale.XY, Is.EqualTo(new Vec2(4f, 4f)));
+
+            foreach (string node in new[] { "CharSlot_Track", "CharSlot_Move_X", "CharSlot_Move_Y" })
+            {
+                Assert.That(posed.Nodes.GetState("c1/" + node).AnchoredPosition,
+                    Is.EqualTo(moved.Nodes.GetState("c1/" + node).AnchoredPosition), node + " — 옮긴 자리는 남는다");
+            }
+
+            Assert.That(posed.Nodes.GetState("c1/CharacterPortrait_ActingScale").LocalScale.XY,
+                Is.EqualTo(new Vec2(2f, 2f)), "대본이 키운 크기는 남는다");
+            Assert.That(posed.Unhandled, Is.Empty);
+
+            // 옷을 되돌리면 인물의 앵커로 돌아온다.
+            StageState back = StageReducer.Apply(posed, Cmd("pose", "c1", "a"), tuning);
+            Assert.That(back.Nodes.GetState("c1/CharacterPortrait_VisualOffset").AnchoredPosition,
+                Is.EqualTo(new Vec2(-30f, -800f)));
+        }
+
+        [Test]
+        public void 옷_항목이_없는_인물의_pose는_앵커를_바꾸지_않는다()
+        {
+            // 지금 대본의 모습이 바뀌지 않는다 — 같은 앵커를 다시 놓을 뿐이다.
+            StageState cast = Fold(Cmd("slot", "c1"), Cmd("cast", "c1", "tyrant"));
+            StageState posed = StageReducer.Apply(cast, Cmd("pose", "c1", "b"), NewTuning());
+
+            Assert.That(posed.Nodes.GetState("c1/CharacterPortrait_VisualOffset").AnchoredPosition,
+                Is.EqualTo(cast.Nodes.GetState("c1/CharacterPortrait_VisualOffset").AnchoredPosition));
+            Assert.That(posed.Nodes.GetState("c1/CharacterPortrait_VisualOffset").LocalScale,
+                Is.EqualTo(cast.Nodes.GetState("c1/CharacterPortrait_VisualOffset").LocalScale));
+            Assert.That(posed.Unhandled, Is.Empty);
         }
 
         // ── 초기 가시성 (첫 리포트의 최대 불일치 클래스) ────────────
@@ -1176,7 +1284,7 @@ namespace Ked.Presentation.Tests
                 Cmd("slot", "c1"),
                 Cmd("slot", "c2", "win"),
                 Cmd("slot", "c3", "side"),
-                Cmd("cutin_open", "win", "pink_stars"),
+                Cmd("cutin_open", "win", "panel_stars"),
                 Cmd("cutin_close", "win"));
 
             Assert.That(state.Unhandled, Is.Empty);

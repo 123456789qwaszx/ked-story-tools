@@ -158,7 +158,8 @@ yarn 4묶음 기준. "이관 안 함"은 **조용히 버린 것이 아니라 판
 |---|---|
 | `place` · `left` · `right` · `up` · `down` · `move_reset` | `NodeTargets.MoveBy` — 슬롯의 본래 자리(`CharSlot_Track` — `place`, 절대)와 그 위의 움직임(`CharSlot_Move_X` · `_Y` — 넷은 상대, `move_reset`은 둘을 0으로). 노드와 방향은 `NodeTargets.TryGetSlotMove`(docs/PLAN_move-axes.md) |
 | `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` | `NodeTargets.MoveBy` · `RotateTo` · `ScaleTo`(절대값) — 포커스 계층(`CharFocus_*`) |
-| `cast`(set_anchor) | `NodeTargets.SetAnchor` — 런타임 파서가 `cast`를 배역 → pose → face → SetAnchor로 팬아웃하므로 `cast`도 축 리셋 + 역할 앵커를 접는다(`StageReducer.ApplyRoleAnchor`) |
+| `cast`(set_anchor) | `NodeTargets.SetAnchor` — 런타임 파서가 `cast`를 배역 → pose → face → SetAnchor로 팬아웃하므로 `cast`도 축 리셋 + 역할 앵커를 접는다(`StageReducer.ApplyRoleAnchor`). 앵커는 (인물, 옷)으로 찾는다 — 옷의 항목 → 인물의 항목(N3) |
+| `pose`(set_anchor, 되돌리기 없음) | `NodeTargets.SetAnchor`에 리셋 목록 없이 — 런타임 파서가 `pose`를 pose → SetAnchor(두 리셋 플래그 꺼짐)로 팬아웃한다. 옷마다 배율 · 자리가 다를 수 있어서다(`StageReducer.ApplyRoleAnchorOnly` — N3) |
 | `fade_in` / `fade_out` | `NodeTargets.FadeIn` / `NodeTargets.FadeOut` (가시성 축) |
 | (보조 계산 — 커맨드 아님) | `NodeTargets.TrySolveFocusPlacement` → `SettledFocusMath.SolveFocusPlacement`. 초점이 화면 지점에 오는 이동 노드(`CharSlot_Track` · `CharFocus_Track`)의 값 — 도구가 부르고 대본에는 `place` · `focus_move`로 적힌다 |
 | `set_portrait_sprite` | `NodeTargets.SourcePixelsSizing` — 원본 픽셀 크기를 접는다(아래 참조) |
@@ -175,7 +176,7 @@ yarn 4묶음 기준. "이관 안 함"은 **조용히 버린 것이 아니라 판
 |---|---|---|---|
 | `cast (slot, char, var, emo)` | 갱신 | 인자 | ✅ |
 | `face` · `face_swap (target, emo)` | 유지 | 인자 | ✅ |
-| `pose (target, variant)` | 갱신 | — | ❌ |
+| `pose (target, variant)` | 갱신 | — | ❌ (역할 앵커는 다시 놓는다 — 위 placement 표) |
 
 **표정은 상태가 아니다** — 런타임 `CastBinding`도 변형만 들고, 표정은 커맨드마다 인자로 온다.
 **`pose`가 사이징을 다시 접지 않는 것도 실동작이다** — `SetPortraitPoseCommandCharR`의

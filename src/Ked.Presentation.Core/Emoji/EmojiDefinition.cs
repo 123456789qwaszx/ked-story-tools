@@ -29,7 +29,7 @@ namespace Ked.Presentation.Core
         /// <summary>이모지 안에서 리그를 가리키는 이름. 툴이 붙인다 — 키가 이 이름으로 리그를 찾는다.</summary>
         public string Name { get; }
 
-        /// <summary>기본 스프라이트 키 — Resources/Emojis/{키}. 그림 바꾸기 채널이 없으면 늘 이것이다.</summary>
+        /// <summary>기본 스프라이트 키 — assets/emojis/{키}.png. 그림 바꾸기 채널이 없으면 늘 이것이다.</summary>
         public string SpriteKey { get; }
 
         /// <summary>기본 자리(EmojiRig_Place). 오프셋 기준 px, y 위.</summary>

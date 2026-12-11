@@ -10,7 +10,7 @@ namespace Ked.Presentation.Core
     {
         public readonly bool IsOpen;
 
-        /// <summary>판 그림 키 — Resources/CutInPanels/{키}.</summary>
+        /// <summary>판 그림 키 — assets/cutin-panels/{키}.png.</summary>
         public readonly string PanelKey;
 
         /// <summary>판 중심. 무대 중심 기준 px, y 위.</summary>
@@ -20,7 +20,7 @@ namespace Ked.Presentation.Core
         public readonly float Scale;
 
         /// <summary>
-        /// 모양 — 보통 판인가 큰 카드인가(bigcard_open). 큰 카드면 PanelKey는 바탕 그림 키(Resources/Backgrounds),
+        /// 모양 — 보통 판인가 큰 카드인가(bigcard_open). 큰 카드면 PanelKey는 바탕 그림 키(assets/backgrounds),
         /// Center는 정해진 자리에서 옮긴 만큼, Scale은 정해진 크기에 곱한 배율이다 — 자리 · 모양 자체는 프리셋이 든다.
         /// </summary>
         public readonly CutInShape Shape;

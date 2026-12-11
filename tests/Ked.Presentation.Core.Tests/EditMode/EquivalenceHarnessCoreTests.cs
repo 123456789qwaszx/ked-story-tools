@@ -275,7 +275,7 @@ namespace Ked.Presentation.Tests
                 "---\n" +
                 "<<at b face s1 02>>\n" +
                 "<<at a face s1 03>>\n" +
-                "하린: [beat=a/]여기.\n" +
+                "하나: [beat=a/]여기.\n" +
                 "===\n";
 
             List<string> warnings = new();
@@ -335,7 +335,7 @@ namespace Ked.Presentation.Tests
                 "---\n" +
                 "<<at in fade_in s1>>\n" +
                 "<<at a face s1 02>>\n" +
-                "하린: [beat=in/]여[beat=a/]기.\n" +
+                "하나: [beat=in/]여[beat=a/]기.\n" +
                 "<<at in fade_out s1>>\n" +
                 "<<at z face s1 03>>\n" +
                 "[beat=in/]화자 없는 글[beat=z/]\n" +
@@ -385,7 +385,7 @@ namespace Ked.Presentation.Tests
                 "---\n" +
                 "<<gap start>>\n" +
                 "<<gap x 1s>>\n" +
-                "하린: 여기.\n" +
+                "하나: 여기.\n" +
                 "===\n";
 
             List<string> warnings = new();
@@ -427,7 +427,7 @@ namespace Ked.Presentation.Tests
                 "<<at a pause 1s>>\n" +
                 "<<at a face s1 03>>\n" +
                 "<<at end screen_cover white 0.2s>>\n" +
-                "하린: [beat=in/]여[beat=a/]기.\n" +
+                "하나: [beat=in/]여[beat=a/]기.\n" +
                 "===\n";
 
             List<string> warnings = new();
@@ -460,7 +460,7 @@ namespace Ked.Presentation.Tests
                 "title: Bare\n" +
                 "---\n" +
                 "<<at a>>\n" +
-                "하린: [beat=a/]여기.\n" +
+                "하나: [beat=a/]여기.\n" +
                 "===\n";
 
             List<string> warnings = new();
@@ -569,10 +569,17 @@ namespace Ked.Presentation.Tests
                 "===\n";
 
             List<string> warnings = new();
-            YarnCommandTextExtractor.Extract(branching, "b.yarn", warnings);
+            List<YarnNodeGroups> nodes = YarnCommandTextExtractor.ExtractNodes(branching, "b.yarn", warnings);
 
-            // 이 파일은 이 추출기로 접으면 안 된다는 신호다.
-            Assert.That(warnings.Count(w => w.Contains("분기/제어")), Is.EqualTo(2));
+            // 추출은 흐름 명령을 경고하지 않는다 — 굽기는 에피소드 전체를 감싼 if를 조건으로 받는다.
+            Assert.That(warnings.Count(w => w.Contains("분기/제어")), Is.EqualTo(0));
+
+            // 선형으로만 읽는 쪽(등가성 하네스)이 묻는다 — 이 파일은 조건 없이 접으면 안 된다는 신호다.
+            List<string> flow = YarnCommandTextExtractor.FlowControlWarnings(nodes);
+            Assert.That(flow.Count, Is.EqualTo(2));
+            Assert.That(flow[0], Does.StartWith("b.yarn:3 분기/제어 커맨드 'if'"));
+            Assert.That(flow[1], Does.StartWith("b.yarn:4 분기/제어 커맨드 'jump'"));
+
             Assert.That(warnings.Count(w => w.Contains("옵션")), Is.EqualTo(1));
         }
 

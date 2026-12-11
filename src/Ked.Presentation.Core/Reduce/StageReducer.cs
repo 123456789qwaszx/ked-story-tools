@@ -144,7 +144,7 @@ namespace Ked.Presentation.Core
 
                 // 초상 축. 브리지: pose(target, variant) / face(target, emotion) /
                 //                  face_swap(target, emotion, duration)
-                case "pose": return ApplyPose(state, cmd, out reason);
+                case "pose": return ApplyPose(state, cmd, tuning, out reason);
                 case "face": return ApplyFace(state, cmd, tuning, out reason);
                 case "face_swap": return ApplyFace(state, cmd, tuning, out reason);
 

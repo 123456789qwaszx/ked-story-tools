@@ -6,7 +6,7 @@ namespace Ked.Presentation.Core
     /// 배경도 캐릭터 리그지만 `bg_` 어휘를 둔다 — "이건 배경"이라는 저작 의도가 대본에 남는다.
     /// 그래서 여기 폴드는 새로 발명한 것이 없다: 슬롯 스폰 · 사이징 · fade · move · scale을
     /// 캐릭터 폴드와 **같은 노드, 같은 목표 계산**으로 접는다. 다른 것은 크기의 출처 하나다 —
-    /// 초상 DB가 아니라 background-dimensions.json. 사이징은 초상과 같은 원본 픽셀 크기 그대로 가운데
+    /// 초상 치수표가 아니라 background-dimensions.json. 사이징은 초상과 같은 원본 픽셀 크기 그대로 가운데
     /// (NodeTargets.SourcePixelsSizing). 화면보다 큰 배경은 화면 밖까지 걸친다(2026-11-09).
     ///
     /// 파서(StageCommandBridge.Background)와의 대응(PLAN_background-as-slot "명령 대응표"):
@@ -29,7 +29,7 @@ namespace Ked.Presentation.Core
         /// 거짓말이 된다. cast와 같은 규율로 못 접은 축만 기록한다.
         ///
         /// **배역 있는 슬롯을 덮으면 배역을 푼다.** 배경은 캐스팅하지 않은 슬롯이라는 정의를 지키려는 것이다 —
-        /// 배역이 남으면 `fade_in harin`이 배경을 페이드한다.
+        /// 배역이 남으면 `fade_in hana`이 배경을 페이드한다.
         /// 런타임 SetupCharRigCommand(asBackground)도 같은 자리에서 배역을 풀고 경고를 남긴다.
         /// 그림만 바꾸려면 `bg_sprite`를 쓴다. 같은 키로 `bg_spawn`을 다시 부르면 SpawnSlot의 재선언 규칙을 탄다 —
         /// 새 리그가 숨은 채 서므로(노드·α가 스키마로) 다시 `bg_fade_in`해야 보인다.

@@ -8,7 +8,7 @@ namespace Ked.Presentation.Core
     ///   커맨드                          변형    표정    사이징
     ///   cast (slot, char, var, emo)     갱신    인자    다시 계산
     ///   face / face_swap (target, emo)  유지    인자    다시 계산
-    ///   pose (target, variant)          갱신    —       안 함
+    ///   pose (target, variant)          갱신    —       안 함   (역할 앵커는 다시 놓는다 — 옷마다 배율 · 자리)
     ///
     /// **pose가 사이징을 다시 계산하지 않는 것은 런타임 실동작이다** —
     /// SetPortraitPoseCommandCharR의 스프라이트 교체가 지금 비활성이라 이 시점엔
@@ -18,13 +18,18 @@ namespace Ked.Presentation.Core
     /// </summary>
     public static partial class StageReducer
     {
-        /// <summary>pose (target, variant) — 변형만 갱신한다. 사이징은 다음 표정 커맨드의 몫이다.</summary>
-        private static bool ApplyPose(StageState state, in StageCommand cmd, out string reason)
+        /// <summary>
+        /// pose (target, variant) — 변형을 갱신하고 그 옷의 역할 앵커로 다시 선다(되돌리기 없이 — 런타임 브리지가
+        /// pose 뒤에 SetAnchor(리셋 꺼짐)를 건다). 사이징은 다음 표정 커맨드의 몫이다.
+        /// </summary>
+        private static bool ApplyPose(
+            StageState state, in StageCommand cmd, StageReducerTuning tuning, out string reason)
         {
             if (!TryGetSpawnedSlot(state, cmd, out string slotKey, out reason))
                 return false;
 
             state.SetVariant(slotKey, cmd.Arg(1, PortraitDimensionsFileDto.DefaultVariantKey));
+            ApplyRoleAnchorOnly(state, cmd, slotKey, tuning);
             return true;
         }
 

@@ -11,6 +11,6 @@
     }
   },
   "pins": [
-    { "repo": "ked-presentation-runtime", "part": "presentation-core", "commit": "7847bf63" }
+    { "repo": "ked-presentation-runtime", "part": "presentation-core", "commit": "f2b579d9" }
   ]
 }
