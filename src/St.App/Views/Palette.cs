@@ -18,6 +18,9 @@ internal static class Palette
     public static readonly IBrush Edited = Brush.Parse("#6FCF97");
     public static readonly IBrush Picked = Brush.Parse("#334A90D9");
 
+    /// <summary>고른 그림 딱지의 테두리(도감 — N1).</summary>
+    public static readonly IBrush PickedEdge = Brush.Parse("#4A90D9");
+
     /// <summary>덮는 화면 — 그 이름의 꼬리표 · 슬롯 후보의 자리 이름(§2.8 M1). 화면 종류의 색과 같다.</summary>
     public static readonly IBrush Overlay = Brush.Parse("#C58AF9");
 

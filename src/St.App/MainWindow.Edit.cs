@@ -26,7 +26,10 @@ public partial class MainWindow
     private IReadOnlyList<CommandClip> _clipboard = [];
 
     // 값의 후보는 파일이 바뀔 때만 다시 모은다 — 칸마다 대본을 훑지 않는다.
-    private (string Path, int Revision, ValueCandidates Candidates)? _candidates;
+    private (string Path, int Revision, ValueCandidates Candidates, ProjectBook Book)? _candidates;
+
+    // 도감(프로젝트의 그림 · 소리)은 고칠 때마다 다시 훑지 않는다 — 대본이 든 폴더가 바뀌거나, 창으로 돌아와 재료 폴더가 바뀌었을 때만(RefreshFromDisk).
+    private (string Folder, ProjectBook Book)? _book;
 
     /// <summary>마지막 고침이 거절된 까닭. 받아들여졌으면 null.</summary>
     internal string? EditMessage => _editMessage;
@@ -121,7 +124,8 @@ public partial class MainWindow
         {
             Control editor = ArgField.Create(
                 arg.Spec, arg.Written ? arg.Value : string.Empty,
-                new ArgFieldOptions(editable, Candidates: Candidates(arg.Spec), Describe: SlotExplainer(arg.Spec, command.Source), Slots: SlotChoicesFor(command.Name, arg.Spec, command.Source)),
+                new ArgFieldOptions(editable, Candidates: Candidates(arg.Spec), Describe: SlotExplainer(arg.Spec, command.Source), Slots: SlotChoicesFor(command.Name, arg.Spec, command.Source),
+                    Book: BookFor(command.Name, arg.Spec, name => command.Args.FirstOrDefault(a => a.Name == name) is { Written: true } a ? a.Value : null, command.Source)),
                 value => Commit(build, new SetValue(command.Address, arg.Name, value)));
 
             fields.Add(arg.Label, editor, arg.Spec.Note, arg.Spec);
@@ -232,21 +236,31 @@ public partial class MainWindow
     }
 
     /// <summary>그 칸에 적을 값의 후보 — 고른 줄이 든 파일에 이미 쓰인 값(슬롯 · 표정 · 모션 …).</summary>
-    private IReadOnlyList<string> Candidates(CommandArgSpec spec)
+    private IReadOnlyList<string> Candidates(CommandArgSpec spec) => Gathered()?.Candidates.For(spec) ?? [];
+
+    // 고른 줄이 든 파일의 후보와 도감 — 파일이 바뀌었거나 폴더가 바뀌었으면(Activated) 다시 모은다.
+    private (string Path, int Revision, ValueCandidates Candidates, ProjectBook Book)? Gathered()
     {
         if (_session is null || _lines.SelectedItem is not LibraryLine line)
         {
-            return [];
+            return null;
         }
 
         string path = line.File.Script.Path;
 
-        if (_candidates is not { } cached || cached.Path != path || cached.Revision != _session.Revision)
+        string folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? path;
+
+        if (_book is not { } held || held.Folder != folder)
         {
-            _candidates = cached = (path, _session.Revision, ValueCandidates.Collect(line.File.Read.Lines, ProjectPictures.NamesFor(path)));
+            _book = held = (folder, ProjectBook.For(path));
         }
 
-        return cached.Candidates.For(spec);
+        if (_candidates is not { } cached || cached.Path != path || cached.Revision != _session.Revision || cached.Book != held.Book)
+        {
+            _candidates = cached = (path, _session.Revision, ValueCandidates.Collect(line.File.Read.Lines, held.Book.Names()), held.Book);
+        }
+
+        return cached;
     }
 
     // ── 조작 ────────────────────────────────────────────────────────────────
@@ -428,8 +442,25 @@ public partial class MainWindow
     internal bool RefreshFromDisk()
     {
         ForgetMotions();
+
+        // 프로젝트의 그림 · 소리가 바뀌었으면(탐색기 · Story Assets로 넣고 뺐다) 도감을 다시 훑는다 — 칸은 아래에서 다시 선다.
+        bool restocked = _book is { Book.Project: { } project } held && ProjectBook.StampOf(project) != held.Book.Stamp;
+
+        if (restocked)
+        {
+            _book = null;
+            _candidates = null;
+        }
+
         bool refreshed = _session?.Refresh() == true;
-        return Moved(refreshed, ComposeStatus() ?? "바깥에서 바뀐 대본을 다시 읽었다 — 그 파일의 되돌리기는 비웠다");
+        bool moved = Moved(refreshed, ComposeStatus() ?? "바깥에서 바뀐 대본을 다시 읽었다 — 그 파일의 되돌리기는 비웠다");
+
+        if (restocked && !moved)
+        {
+            RefreshInspector();
+        }
+
+        return moved;
     }
 
     /// <summary>층을 둔 대본의 마지막 합치기를 한 줄로 — 들이지 못한 까닭, 없으면 대사 층에서 들인 것. 알릴 것이 없으면 null.</summary>

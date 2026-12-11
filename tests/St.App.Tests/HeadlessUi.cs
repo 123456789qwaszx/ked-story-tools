@@ -35,6 +35,29 @@ internal static class HeadlessUi
 
         task.GetAwaiter().GetResult();
     }
+
+    /// <summary>
+    /// UI 스레드 안에서 뒤에서 도는 일(도감의 작은 그림 풀기)이 끝날 때까지 디스패처를 돌린다 —
+    /// 그 일의 뒷부분이 UI 스레드로 돌아와야 끝나므로, 막고 기다리면 영영 끝나지 않는다.
+    /// </summary>
+    public static void Pump(Task task)
+    {
+        DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+
+        while (!task.IsCompleted)
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("화면의 뒤에서 도는 일이 30초 안에 끝나지 않았다.");
+            }
+
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(5);
+        }
+
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        task.GetAwaiter().GetResult();
+    }
 }
 
 /// <summary>
@@ -71,6 +94,9 @@ internal static class RenderShots
         }
 
         System.IO.Directory.CreateDirectory(directory);
+
+        // 도감의 작은 그림이 다 풀린 뒤에 찍는다.
+        HeadlessUi.Pump(Views.Thumbs.Pending);
         Bitmap? frame = window.CaptureRenderedFrame();
         frame?.Save(Path.Combine(directory, name + ".png"), new PngBitmapEncoderOptions());
     }

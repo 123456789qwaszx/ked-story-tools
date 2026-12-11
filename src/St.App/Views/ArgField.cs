@@ -16,16 +16,17 @@ namespace St.App.Views;
 /// <param name="Fill">카드의 채울 자리 이름(표정 · 인물 …). 빈 칸에 흐리게 보인다.</param>
 /// <param name="Describe">값에 대한 풀이 — 슬롯 칸이면 거기 누가 서 있는가. 칸과 후보 딱지에 마우스를 올리면 뜬다. 풀 것이 없으면 null을 돌려준다.</param>
 /// <param name="Slots">슬롯 칸의 후보를 자리별로 묶은 것 — 주면 <paramref name="Candidates"/> 대신 이것이 선다(본 무대 · 덮는 화면의 이름 아래에, "누구"를 앞세워).</param>
+/// <param name="Book">도감(N1) — 주면 후보가 그림 딱지 · 표정 격자 · 소리 딱지로 선다. 도감이 그 칸을 모르면(인물 · 옷을 모른다) <paramref name="Candidates"/>의 이름 딱지로.</param>
 internal sealed record ArgFieldOptions(
     bool Enabled = true, bool Live = false, IReadOnlyList<string>? Candidates = null, string? Fill = null, Func<string, string?>? Describe = null,
-    SlotChoices? Slots = null);
+    SlotChoices? Slots = null, BookChoices? Book = null);
 
 /// <summary>
 /// 커맨드의 인자 칸 하나를 화면의 칸으로 — 갈래가 모양을 정한다(docs/PLAN.md §4.5 · §4.6):
 /// 낱말 칸은 체크, 정해진 낱말은 고르는 칸, 이징은 곡선이 딸린 고르는 칸, 그 밖은 글 칸(후보가 있으면 딱지가 딸린다).
 /// 이미 있는 커맨드를 고치는 칸과 넣기 전에 채우는 칸이 같은 것을 쓴다.
 /// </summary>
-internal static class ArgField
+internal static partial class ArgField
 {
     private const string Unwritten = "(적지 않음)";
     private const int ShownCandidates = 14;
@@ -148,8 +149,8 @@ internal static class ArgField
 
     /// <summary>칸에 딸린 후보 딱지의 수(펴고 접는 딱지는 빼고). 후보가 없는 칸이면 0.</summary>
     public static int CandidateCount(Control cell)
-        => SlotsOf(cell) is { } slots
-            ? slots.Shown.Sum(g => g.Keys.Count)
+        => SlotsOf(cell) is { } slots ? slots.Shown.Sum(g => g.Keys.Count)
+            : BookOf(cell) is { } book ? book.Plain?.Children.Count(c => !Equals(c.Tag, MoreTag)) ?? book.Shown.Count
             : Chips(cell)?.Children.Count(c => !Equals(c.Tag, MoreTag)) ?? 0;
 
     /// <summary>후보를 모두 펴거나 다시 접는다 — 끝의 딱지를 누른 것과 같다. 펼 것이 없으면 false.</summary>
@@ -159,6 +160,13 @@ internal static class ArgField
         {
             slots.Toggle?.Invoke();
             return slots.Toggle is not null;
+        }
+
+        if (BookOf(cell) is { } book)
+        {
+            Action? flip = book.Plain is { Tag: Action plain } && book.Plain.Children.Any(c => Equals(c.Tag, MoreTag)) ? plain : book.Toggle;
+            flip?.Invoke();
+            return flip is not null;
         }
 
         if (Chips(cell) is not { Tag: Action toggle } chips || chips.Children.All(c => !Equals(c.Tag, MoreTag)))
@@ -329,12 +337,26 @@ internal static class ArgField
             return new StackPanel { Spacing = 3, Children = { box, SlotChips(box, slots, options.Describe, Send) } };
         }
 
+        // 도감 — 그림 딱지 · 표정 격자 · 소리 딱지(N1).
+        if (options.Enabled && options.Book is { } book)
+        {
+            return new StackPanel { Spacing = 3, Children = { box, BookChips(box, book, options.Candidates, options.Describe, Send) } };
+        }
+
         if (!options.Enabled || options.Candidates is not { Count: > 0 } candidates)
         {
             return box;
         }
 
-        // 후보를 누르면 그 값이 된다. 많으면 앞의 몇만 보이고, 끝의 딱지를 누르면 모두 펴진다(다시 누르면 접힌다).
+        return new StackPanel { Spacing = 3, Children = { box, PlainChips(box, candidates, options.Describe, Send) } };
+    }
+
+    /// <summary>
+    /// 이름 딱지 — 후보를 누르면 그 값이 된다. 많으면 앞의 몇만 보이고, 끝의 딱지를 누르면 모두 펴진다(다시 누르면 접힌다).
+    /// 펴고 접는 일은 <see cref="WrapPanel.Tag"/>에 든다.
+    /// </summary>
+    private static WrapPanel PlainChips(TextBox box, IReadOnlyList<string> candidates, Func<string, string?>? describe, Action send)
+    {
         WrapPanel chips = new();
         bool expanded = false;
 
@@ -350,7 +372,7 @@ internal static class ArgField
                 chip.Margin = new Thickness(0, 0, 4, 3);
                 chip.Cursor = new Cursor(StandardCursorType.Hand);
 
-                if (options.Describe?.Invoke(candidate) is { } about)
+                if (describe?.Invoke(candidate) is { } about)
                 {
                     ToolTip.SetTip(chip, about);
                 }
@@ -358,7 +380,7 @@ internal static class ArgField
                 chip.PointerPressed += (_, _) =>
                 {
                     box.Text = candidate;
-                    Send();
+                    send();
                 };
                 chips.Children.Add(chip);
             }
@@ -387,8 +409,7 @@ internal static class ArgField
 
         chips.Tag = (Action)Toggle;
         Fill();
-
-        return new StackPanel { Spacing = 3, Children = { box, chips } };
+        return chips;
     }
 
     // 자리의 이름이 서는 너비 — 딱지들의 왼쪽이 줄마다 맞는다.

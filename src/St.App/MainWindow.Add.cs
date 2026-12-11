@@ -321,20 +321,48 @@ public partial class MainWindow
         // 넣을 자리 — 그 앵커의 마지막 커맨드 뒤다. 슬롯의 후보와 풀이를 거기서 센다.
         int at = LineAfterAnchor(pending.Anchor);
 
+        // 도감의 표정 · 옷은 같은 커맨드의 다른 칸(캐릭터 · 포즈 · 슬롯)을 본다 — 그 칸을 채우면 다시 세운다.
+        List<BookChoices> books = [];
+
+        string? ValueOf(string name)
+        {
+            for (int a = 0; a < pending.Spec.Args.Count; a++)
+            {
+                if (pending.Spec.Args[a].Name == name)
+                {
+                    return pending.Values[a] is { Length: > 0 } written ? written : null;
+                }
+            }
+
+            return null;
+        }
+
         for (int i = 0; i < pending.Spec.Args.Count; i++)
         {
             int index = i;
             CommandArgSpec spec = pending.Spec.Args[i];
+            BookChoices? book = BookFor(pending.Spec.Name, spec, ValueOf, at);
+
+            if (book is not null)
+            {
+                books.Add(book);
+            }
 
             // 넣기 전이라 파일은 그대로다 — 적는 대로 채우던 것에 담긴다. 다시 지은 뒤에 오는 옛 칸의 글은 버린다.
             Control editor = ArgField.Create(
                 spec, pending.Values[i],
-                new ArgFieldOptions(Live: true, Candidates: Candidates(spec), Fill: pending.Placeholders[i], Describe: SlotExplainer(spec, at), Slots: SlotChoicesFor(pending.Spec.Name, spec, at)),
+                new ArgFieldOptions(Live: true, Candidates: Candidates(spec), Fill: pending.Placeholders[i], Describe: SlotExplainer(spec, at), Slots: SlotChoicesFor(pending.Spec.Name, spec, at),
+                    Book: book),
                 value =>
                 {
                     if (build == _inspectorBuild)
                     {
                         pending.Values[index] = value ?? string.Empty;
+
+                        if (spec.Name is "character" or "pose" or "slot")
+                        {
+                            books.ForEach(b => b.Refresh());
+                        }
                     }
                 });
 
@@ -513,6 +541,10 @@ public partial class MainWindow
         Pending[command].Values[arg] = value;
         RefreshInspector();
     }
+
+    /// <summary>채우고 있는 커맨드의 그 이름의 칸에 사람이 하듯 적는다 — 다시 짓지 않는다(칸이 제 손으로 알린다). 그런 칸이 없으면 false.</summary>
+    internal bool TypePending(int command, string label, string text)
+        => command < _pendingFields.Count && _pendingFields[command].Cell(label) is { } cell && ArgField.TrySet(cell, text);
 
     /// <summary>채우고 있는 커맨드를 넣을 앵커를 바꾼다.</summary>
     internal void PlacePending(int command, string anchor)
