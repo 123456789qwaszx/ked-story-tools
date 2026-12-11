@@ -47,7 +47,8 @@ public partial class MainWindow : Window
     }
 
     /// <param name="settingsPath">설정 파일 자리 — 테스트가 임시 경로를 준다.</param>
-    internal MainWindow(string settingsPath)
+    /// <param name="startPath">켤 때 받은 열 것(명령줄의 경로) — 있으면 마지막에 연 것 대신 이것을 연다(<see cref="OpenStartPath"/>).</param>
+    internal MainWindow(string settingsPath, string? startPath = null)
     {
         _settingsPath = settingsPath;
         _settings = ToolSettings.Load(settingsPath);
@@ -85,7 +86,11 @@ public partial class MainWindow : Window
 
         Root.Child = shell;
 
-        if (_settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
+        if (startPath is { Length: > 0 })
+        {
+            OpenStartPath(startPath);
+        }
+        else if (_settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
         {
             OpenPath(last);
         }
