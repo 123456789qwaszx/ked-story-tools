@@ -15,6 +15,7 @@ st delay  <경로> <주소> <길이>
 st gap    <경로> <LineId> <앵커> <길이>    (길이 대신 --clear)
 st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force]
 st play   <경로> [--line <LineId>]
+st assets <프로젝트 폴더나 그 안의 자리>
 공통: --json · --dry-run · --specs <command-specs.json> · --utf8
 ```
 
@@ -147,6 +148,49 @@ st play sample-project/stories/dune_bazaar/staging                   # 이야기
 | 종료 코드 | 0 보냈거나 켰다 · 1 못 했다(표준 오류에 `거절:` — 플레이어를 찾지 못했다 · 켜지 못했다 · 프로젝트 밖이다) · 2 쓰는 법 |
 | 알 수 없는 것 | 플레이어가 그 줄에 섰는지는 `st`가 알지 못한다 — 요청은 한쪽으로만 간다. 조건이 붙은 분기 카드 안의 줄은 플레이어가 그 조건만 맞은 것으로 치고 연다 — 스탯은 초기값 그대로다(`PLAN.md` §2.12) |
 | 합치기 | `st play`는 합치지 않는다 — 고친 것을 보려면 먼저 `st compose`(화면은 고칠 때마다 합친다) |
+
+## 재료의 목록 — 대본이 부르는 그림 · 소리 · 인물 (2026-12-11)
+
+설계는 [`PLAN.md`](PLAN.md) §2.14. 플레이어가 트는 대본이 무엇을 부르는지를 낸다 — **ked-story-assets가 `--json --utf8`로 받아 프로젝트의 `assets/`와 맞대 본다**(그 툴은 yarn을 읽지 않는다).
+그래서 `--json`의 꼴(`st-assets/1`)이 두 저장소의 약속이다 — **칸의 뜻을 바꾸면 `format`의 수를 올린다.** 칸을 더하는 것은 괜찮다(받는 쪽은 모르는 칸을 넘어간다).
+
+```
+st assets sample-project                  # 사람이 읽는 표 — 종류 · 이름 · 이야기 · 줄 · 커맨드
+st assets sample-project --json --utf8    # 받는 프로그램이 읽는 꼴
+```
+
+```json
+{
+  "format": "st-assets/1",
+  "ok": true,
+  "project": "C:\\…\\sample-project",
+  "uses": [
+    { "catalog": "background", "name": "dune_day", "story": "dune_bazaar",
+      "file": "game/story/dune_bazaar/dune_bazaar_01_bazaar.yarn", "line": "db01_001", "command": "bg_spawn" },
+    { "catalog": "face", "name": "06", "story": "dune_bazaar",
+      "file": "game/story/dune_bazaar/dune_bazaar_01_bazaar.yarn", "line": "db01_005", "command": "face",
+      "character": "maru", "pose": "a" }
+  ],
+  "problems": [ { "file": "game/story/…/x.yarn", "why": "…" } ]
+}
+```
+
+| | |
+|---|---|
+| `<경로>` | 프로젝트 폴더(뿌리에 `ked-project.json`)나 그 안의 아무 자리 — 위로 올라가며 프로젝트를 찾는다 |
+| 읽는 대본 | **플레이어가 트는 것** — `<프로젝트>/game/story/` 아래(하위 폴더까지)의 `*.yarn`, 경로의 차례. 연출 층(`stories/*/staging`)이 아니다 |
+| `catalog` | 명세 표의 그 칸에 붙은 목록 그대로 — `background`(배경 · 큰 카드의 바탕) · `cutin_panel` · `popup` · `character` · `pose` · `face` · `emoji` · `bgm` · `sfx` · `voice` · `motion` · `stage` · `layer` · 프리셋들(`screen_cover` …). **목록이 붙은 이름 칸이면 모두 낸다** — 받는 쪽이 모르는 목록은 넘어간다 |
+| `name` | 대본에 적힌 그대로(대소문자도 — 받는 쪽이 맞춘다). **비었거나 적지 않아 생략값으로 가는 칸은 내지 않는다**(`cast s1 hana`의 포즈 · 표정, `bg_sprite bg_main`) |
+| `story` | `game/story/` 아래 첫 폴더의 이름. 그 바로 아래에 둔 대본이면 `null` |
+| `file` | 프로젝트에서 본 경로(구분자 `/`) |
+| `line` | 그 커맨드가 딸린 줄의 ID — `#line:` 뒤의 글(앞의 `line:`은 뗐다). 앵커에 붙은 것 · 바로 실행하는 것 · at 없이 줄 앞에 선 것은 그 줄의 것이다. 노드 끝이나 선택지 앞에 서서 **줄에 딸리지 않으면 `null`** |
+| `command` | 커맨드의 이름 |
+| `character` · `pose` | **표정(`face`)과 포즈(`pose`)에만** — 그 슬롯의 인물(표정이면 옷까지). 같은 커맨드에 인물 칸이 있으면(`cast` · `portrait`) 그것 · 옷은 그 커맨드의 포즈(적지 않았으면 생략값 `a`). 없으면(`face` · `face_swap` · `pose`) 그 앞에서 그 슬롯(별칭이어도)에 세운 사람 — 슬롯의 칸에 뜨는 글과 같은 셈이다(`Reading/SlotCast`). 아무도 세우지 않은 슬롯 · 배경 슬롯이면 적지 않는다 |
+| `problems` | 읽지 못한 대본(UTF-8이 아니다 · 열리지 않는다) — 나머지는 낸다 |
+| 종료 코드 | 0 냈다(대본이 없으면 빈 목록) · 1 프로젝트 밖이다(표준 오류에 `거절:` — `--json`이면 `{ "format", "ok": false, "message" }`도) · 2 쓰는 법 |
+
+- 셈은 **파일 안 원문의 차례**로만 한다 — 다른 노드에서 건너오는 진행은 모른다. 장면마다 대본 파일이 하나이고 장면의 첫 줄이 무대를 세우므로 거의 맞는다. 장면의 처음에서 세우지 않고 앞 장면의 인물을 그대로 쓰는 표정이면 인물을 붙이지 못한다.
+- 읽기만 한다 — 조작(`LineEdit`)을 지나지 않고 아무것도 쓰지 않는다. 명세 표에 없는 커맨드는 칸을 몰라 내지 않는다.
 
 ## 자리 적기 — `st.txt` (2026-12-10)
 

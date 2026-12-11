@@ -35,59 +35,92 @@ public static class SlotCast
     {
         ArgumentNullException.ThrowIfNull(file);
 
-        Dictionary<string, string> aliases = new(StringComparer.Ordinal);
-        Dictionary<string, CastInfo> cast = new(StringComparer.Ordinal);
+        Tally tally = new();
 
         foreach (LineReadCommand command in file.Lines
                      .SelectMany(l => l.Steps.SelectMany(s => s.Commands).Concat(l.Immediate))
                      .Where(c => c.Line > 0 && c.Line < beforeLine)
                      .OrderBy(c => c.Line))
         {
+            tally.Apply(command);
+        }
+
+        return tally.Snapshot();
+    }
+
+    /// <summary>
+    /// 커맨드를 원문의 차례로 하나씩 받아 슬롯마다 누가 서 있는지 센다 — <see cref="Before"/>가 쓰는 셈 그대로다.
+    /// 커맨드마다 <see cref="Before"/>를 부르지 않고 한 번에 지나갈 때 쓴다(<see cref="ScriptAssets"/>).
+    /// </summary>
+    public sealed class Tally
+    {
+        private readonly Dictionary<string, string> _aliases = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, CastInfo> _cast = new(StringComparer.Ordinal);
+
+        /// <summary>그 슬롯(별칭이어도)에 지금 선 것 — 아무도 세우지 않았으면 null.</summary>
+        public CastInfo? Who(string slot)
+        {
+            ArgumentNullException.ThrowIfNull(slot);
+            return _cast.TryGetValue(Resolve(slot.Trim()), out CastInfo? info) ? info : null;
+        }
+
+        /// <summary>커맨드 하나를 센다 — 세우기 · 별칭 · 포즈 · 표정만 보고 나머지는 지나간다.</summary>
+        public void Apply(LineReadCommand command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+
             string? Arg(string name) => command.Bound.FirstOrDefault(b => b.Spec.Name == name) is { Spec: not null } b ? b.Value : null;
-            string Resolve(string slot) => aliases.TryGetValue(slot, out string? real) ? real : slot;
 
             switch (command.Name)
             {
                 case "actor" when Arg("alias") is { Length: > 0 } alias && Arg("slot") is { Length: > 0 } target:
-                    aliases[alias] = Resolve(target);
+                    _aliases[alias] = Resolve(target);
                     break;
 
                 case "cast" when Arg("slot") is { Length: > 0 } slot && Arg("character") is { Length: > 0 } character:
-                    cast[Resolve(slot)] = new CastInfo(Resolve(slot), character, Arg("pose") ?? "a", Arg("face") ?? "1", command.Line);
+                    _cast[Resolve(slot)] = new CastInfo(Resolve(slot), character, Arg("pose") ?? "a", Arg("face") ?? "1", command.Line);
                     break;
 
                 case "portrait" when Arg("character") is { Length: > 0 } character:
-                    cast[PortraitSlot] = new CastInfo(PortraitSlot, character, Arg("pose") ?? "a", Arg("face") ?? "1", command.Line);
+                    _cast[PortraitSlot] = new CastInfo(PortraitSlot, character, Arg("pose") ?? "a", Arg("face") ?? "1", command.Line);
                     break;
 
                 case "bg_spawn" when Arg("slot") is { Length: > 0 } slot && Arg("background") is { Length: > 0 } background:
-                    cast[Resolve(slot)] = new CastInfo(Resolve(slot), background, string.Empty, string.Empty, command.Line, Background: true);
+                    _cast[Resolve(slot)] = new CastInfo(Resolve(slot), background, string.Empty, string.Empty, command.Line, Background: true);
                     break;
 
                 case "portrait_close":
-                    cast.Remove(PortraitSlot);
+                    _cast.Remove(PortraitSlot);
                     break;
 
-                case "pose" when Arg("slot") is { Length: > 0 } slot && cast.TryGetValue(Resolve(slot), out CastInfo? posed) && Arg("pose") is { Length: > 0 } pose:
-                    cast[posed.Slot] = posed with { Pose = pose };
+                case "pose" when Arg("slot") is { Length: > 0 } slot && _cast.TryGetValue(Resolve(slot), out CastInfo? posed) && Arg("pose") is { Length: > 0 } pose:
+                    _cast[posed.Slot] = posed with { Pose = pose };
                     break;
 
-                case "face" or "face_swap" when Arg("slot") is { Length: > 0 } slot && cast.TryGetValue(Resolve(slot), out CastInfo? faced) && Arg("face") is { Length: > 0 } face:
-                    cast[faced.Slot] = faced with { Face = face };
+                case "face" or "face_swap" when Arg("slot") is { Length: > 0 } slot && _cast.TryGetValue(Resolve(slot), out CastInfo? faced) && Arg("face") is { Length: > 0 } face:
+                    _cast[faced.Slot] = faced with { Face = face };
                     break;
             }
         }
 
-        // 별칭으로도 찾게 — 별칭이 가리키는 슬롯에 선 사람.
-        foreach ((string alias, string slot) in aliases)
+        /// <summary>지금까지 센 것 — 슬롯마다, 별칭도 키로 든다.</summary>
+        internal Dictionary<string, CastInfo> Snapshot()
         {
-            if (cast.TryGetValue(slot, out CastInfo? info))
+            Dictionary<string, CastInfo> cast = new(_cast, StringComparer.Ordinal);
+
+            // 별칭으로도 찾게 — 별칭이 가리키는 슬롯에 선 사람.
+            foreach ((string alias, string slot) in _aliases)
             {
-                cast.TryAdd(alias, info);
+                if (_cast.TryGetValue(slot, out CastInfo? info))
+                {
+                    cast.TryAdd(alias, info);
+                }
             }
+
+            return cast;
         }
 
-        return cast;
+        private string Resolve(string slot) => _aliases.TryGetValue(slot, out string? real) ? real : slot;
     }
 
     /// <summary>

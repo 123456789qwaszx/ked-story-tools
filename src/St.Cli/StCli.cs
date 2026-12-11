@@ -51,6 +51,9 @@ public static partial class StCli
           st play   <경로> [--line <LineId>]            켜져 있으면 그 줄로 보내고, 꺼져 있으면 그 줄에서 켠다.
                                                        --line이 없으면 이야기의 처음부터(<경로>는 연출 층 폴더)
 
+        재료 — 플레이어가 트는 대본(game/story/**/*.yarn)이 부르는 재료의 목록(docs/CLI.md · ked-story-assets가 부른다)
+          st assets <프로젝트 폴더나 그 안의 자리>    종류(명세 표의 목록) · 이름 · 이야기 · 줄. --json이면 st-assets/1
+
           <경로>   yarn 파일 하나, 또는 대본 폴더(그 아래의 *.yarn — LineId로 파일을 찾는다)
           <주소>   LineId/앵커/종류/순번 — st read --line 이 커맨드마다 보여 준다 (예: ln_abc/start/acting/0)
           <종류>   camera · placement · expression · acting · emoji · screen · setup · sound · time
@@ -107,6 +110,7 @@ public static partial class StCli
                 "gap" => Edit(parsed, specs, stdout, stderr, GapOf),
                 "compose" => Compose(parsed, specs, stdout, stderr),
                 "play" => Play(parsed, stdout, stderr, player),
+                "assets" => Assets(parsed, specs, stdout, stderr),
                 _ => throw new UsageException($"모르는 명령 '{args[0]}'"),
             };
         }
