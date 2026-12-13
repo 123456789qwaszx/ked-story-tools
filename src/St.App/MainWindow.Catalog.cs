@@ -225,6 +225,7 @@ public partial class MainWindow
         }
 
         RefreshInspector();
+        SetConsoleOpen(true);
         return null;
     }
 

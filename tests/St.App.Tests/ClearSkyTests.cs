@@ -70,6 +70,20 @@ public class ClearSkyTests
                     Assert.Equal("Pretendard", new Typeface(window.FontFamily).GlyphTypeface.FamilyName);
                 }
                 RenderShots.Save(window, "ked-clear-sky");
+                var display = buttons.Single(b => b.Content is string label && label.StartsWith("표시 "));
+                var menu = Assert.IsType<Flyout>(display.Flyout);
+                menu.ShowAt(display);
+                NarrowTests.Settle(window);
+                var options = Assert.IsType<StackPanel>(menu.Content).GetVisualDescendants().OfType<CheckBox>().ToList();
+                var summary = options.Single(c => Equals(c.Content, "연출 요약"));
+                var add = options.Single(c => Equals(c.Content, "연출 추가 링크"));
+                summary.IsChecked = add.IsChecked = false;
+                menu.Hide();
+                NarrowTests.Settle(window);
+                RenderShots.Save(window, "focus-read");
+                summary.IsChecked = add.IsChecked = true;
+                Assert.True(window.SelectCommand("t2/a/expression/0"));
+                NarrowTests.Settle(window);
                 RenderShots.Save(inspector, "ked-inspector");
                 var command = window.PickedCommand;
                 Window settings = window.ShowSettings(SettingsTab.Other);

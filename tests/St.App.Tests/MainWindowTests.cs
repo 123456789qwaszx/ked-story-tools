@@ -79,12 +79,12 @@ public class MainWindowTests
             window.Show();
             window.OpenPath(folder);
 
-            // 위쪽의 고르는 칸 — 첫 챕터 · 장면 · 에피소드. 줄은 아직 고르지 않았다(Space로 첫 줄).
+            // 위쪽의 고르는 칸 — 첫 챕터 · 장면 · 에피소드. 첫 줄도 함께 고른다.
             Assert.Equal(SearchScope.Chapter, window.Scope);
             Assert.Equal("ch01", window.Chapter!.Id);
             Assert.Equal("stage", window.Scene!.Id);
             Assert.Equal("막이 오른다", window.Episode!.Title);
-            Assert.Null(window.SelectedLine);
+            Assert.Equal("t1", window.SelectedLine!.Id);
             Assert.Equal(new[] { "t1", "t2" }, window.EpisodeLines.Select(l => l.Id));
             Assert.Equal(new[] { "t1", "t2", "t3", "u1" }, window.StepLines.Select(l => l.Id));
             Assert.Equal(folder, ToolSettings.Load(settings).LastPath);
@@ -92,6 +92,7 @@ public class MainWindowTests
 
             MainWindow again = new(settings);
             again.Show();
+            Assert.Equal("t1", again.SelectedLine!.Id);
             Assert.Equal(4, again.StepLines.Count);
             again.Close();
         });

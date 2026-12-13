@@ -73,9 +73,8 @@ public class NavigationTests
         {
             MainWindow window = Open();
 
-            // 고른 줄이 없으면 고른 에피소드의 첫 줄.
-            Assert.Equal("—/2줄 ▾", window.LineCountText);
-            Assert.True(window.PressKey(Key.Space));
+            // 열자마자 첫 줄이다. Space는 다음 줄부터 밟는다.
+            Assert.False(window.PressKey(Key.R));
             Assert.Equal("line:a1", Shown(window));
             Assert.Equal("1/2줄 ▾", window.LineCountText);
 
@@ -152,7 +151,8 @@ public class NavigationTests
             window.SetOnlyWithKind(true);
             Assert.True(window.FilterOn);
             Assert.Equal("거르기 1 ▾", window.FilterText);
-            Assert.Equal(new[] { "a3", "c1" }, window.StepLines.Select(l => l.Id));
+            // 거르기에 들지 않는 현재 줄도 이동의 기준으로 남는다.
+            Assert.Equal(new[] { "a1", "a3", "c1" }, window.StepLines.Select(l => l.Id));
 
             Assert.True(window.PressKey(Key.Space));
             Assert.Equal("line:a3", Shown(window));
@@ -378,6 +378,57 @@ public class NavigationTests
             Assert.False(camera.IsChecked);
             Assert.Equal("line:c1", Shown(window));
             window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(420)]
+    [InlineData(1100)]
+    public void 대사_표시는_양쪽_폭에서_종류와_독립이며_번호는_에피소드의_순번이다(int width)
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            window.Width = width;
+            window.Height = 760;
+            window.SetContinuousView(true);
+            NarrowTests.Settle(window);
+            IEnumerable<string?> Texts() => window.LineScroll.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text);
+            Assert.Equal("line:a1", Shown(window));
+            Assert.Contains("001", Texts());
+            Assert.Contains("002", Texts());
+            Assert.Contains("가", Texts());
+            Assert.NotEmpty(window.BodyAddLinkText);
+            Assert.Contains(Texts(), t => t?.Contains("카메라") == true);
+            var button = window.GetVisualDescendants().OfType<Button>().Single(b =>
+                b.IsEffectivelyVisible && b.Content is string label && (label.StartsWith("표시 ") || label.StartsWith("대사 표시")));
+            var flyout = Assert.IsType<Flyout>(button.Flyout);
+            flyout.ShowAt(button);
+            NarrowTests.Settle(window);
+            var panel = Assert.IsType<StackPanel>(flyout.Content);
+            var options = panel.GetVisualDescendants().OfType<CheckBox>().ToList();
+            foreach (string name in new[] { "화자", "연출 요약", "연출 추가 링크", "줄 번호", "원본 정보" })
+            {
+                var option = options.Single(c => Equals(c.Content, name));
+                option.IsChecked = name == "원본 정보";
+            }
+            flyout.Hide();
+            NarrowTests.Settle(window);
+            Assert.DoesNotContain("001", Texts());
+            Assert.DoesNotContain("가", Texts());
+            Assert.DoesNotContain(Texts(), t => t?.Contains("카메라") == true);
+            Assert.Contains(Texts(), t => t?.Contains(".yarn") == true);
+            Assert.Empty(window.BodyAddLinkText);
+            Assert.True(window.AddLinkEnabled);
+            Assert.Contains(CommandKind.Camera, window.TimelineTracks);
+            string settings = SettingsOf(window);
+            window.Close();
+            MainWindow again = new(settings);
+            again.Show();
+            NarrowTests.Settle(again);
+            Assert.Empty(again.BodyAddLinkText);
+            Assert.True(again.AddLinkEnabled);
+            again.Close();
         });
     }
 }

@@ -223,9 +223,11 @@ public partial class MainWindow
         _locationPicker.HorizontalAlignment = HorizontalAlignment.Stretch;
         _locationPicker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         _locationPicker.IsVisible = false;
-        _kindPicker.IsVisible = false;
+        StackPanel display = BuildDisplayOptions();
+        TextBlock trackLabel = new() { Text = "연출 종류", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 2) };
         Flyout kinds = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
         _kindPicker.Flyout = kinds;
+        kinds.Content = display;
         _findButton.IsVisible = false;
         _findButton.Click += (_, _) => FocusSearch();
         _search.LostFocus += (_, _) =>
@@ -251,7 +253,9 @@ public partial class MainWindow
             }
 
             left.IsVisible = !compact;
-            _locationPicker.IsVisible = _kindPicker.IsVisible = compact;
+            _locationPicker.IsVisible = compact;
+            kinds.Hide();
+            UpdateDisplayLabel();
             SetFindVisible(!compact || _search.IsFocused || _searchPopup.IsOpen);
             if (compact)
             {
@@ -259,13 +263,14 @@ public partial class MainWindow
                 _lineBar.Children.Remove(_kindBar);
                 _lineBar.Children.Insert(0, _lineSteps);
                 _kindBar.Width = 256;
-                kinds.Content = _kindBar;
+                display.Children.Add(trackLabel);
+                display.Children.Add(_kindBar);
             }
             else
             {
-                kinds.Hide();
                 locations.Hide();
-                kinds.Content = null;
+                display.Children.Remove(trackLabel);
+                display.Children.Remove(_kindBar);
                 _kindBar.Width = double.NaN;
                 _lineBar.Children.Remove(_lineSteps);
                 _lineBar.Children.Insert(0, _kindBar);
@@ -276,6 +281,37 @@ public partial class MainWindow
         return new StackPanel { Children = { row, BuildHeldBar() } };
 
         static TextBlock Slash() => new() { Text = "/", Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    private void UpdateDisplayLabel()
+        => _kindPicker.Content = CompactNavigation ? $"표시 {Kinds.Count}종 ▾" : "대사 표시 ▾";
+
+    private StackPanel BuildDisplayOptions()
+    {
+        StackPanel panel = new() { Width = 256, Spacing = 4 };
+        panel.Children.Add(new TextBlock { Text = "대사 표시", FontWeight = FontWeight.SemiBold });
+        WrapPanel options = new();
+        panel.Children.Add(options);
+
+        Add("줄 번호", _settings.ShowLineNumbers, on => _settings.ShowLineNumbers = on);
+        Add("화자", _settings.ShowDialogueSpeaker, on => _settings.ShowDialogueSpeaker = on);
+        Add("연출 요약", _settings.ShowDirectionSummary, on => _settings.ShowDirectionSummary = on);
+        Add("연출 추가 링크", _settings.ShowDialogueAdd, on => _settings.ShowDialogueAdd = on);
+        Add("원본 정보", _settings.ShowLineSource, on => _settings.ShowLineSource = on);
+        return panel;
+
+        void Add(string label, bool value, Action<bool> set)
+        {
+            CheckBox box = new() { Content = label, IsChecked = value, Width = 128 };
+            box.IsCheckedChanged += (_, _) =>
+            {
+                set(box.IsChecked == true);
+                _settings.Save(_settingsPath);
+                _revealLine = true;
+                ShowSelectedLine();
+            };
+            options.Children.Add(box);
+        }
     }
 
     // 찾기 칸 — 쳐 넣으면 밑에 찾은 줄이 뜬다. ↓로 목록에, Enter로 고른(없으면 첫) 줄에, Esc로 닫는다.
@@ -511,7 +547,7 @@ public partial class MainWindow
         return _search.Focus();
     }
 
-    /// <summary>대본을 새로 열었다 — 챕터의 목록을 채우고 첫 챕터 · 첫 장면 · 첫 에피소드를 고른다. 줄은 아직 고르지 않는다(Space로 첫 줄).</summary>
+    /// <summary>대본을 새로 열었다 — 챕터의 목록을 채우고 첫 챕터 · 첫 장면 · 첫 에피소드를 고른다. 줄이 있으면 그 에피소드의 첫 줄에 선다.</summary>
     private void ResetPickers()
     {
         _refreshing = true;
@@ -521,7 +557,10 @@ public partial class MainWindow
             FillChapters();
             _chapters.SelectedIndex = Library is { Chapters.Count: > 0 } ? 0 : -1;
             FillScenes();
-            _currentLine = null;
+            // 같은 경로를 명시적으로 다시 열어도 이전 선택과 초안을 물려받지 않는다.
+            _shownLine = null;
+            _draftLine = null;
+            _currentLine = EpisodeLines.FirstOrDefault();
         }
         finally
         {
@@ -569,7 +608,7 @@ public partial class MainWindow
         try
         {
             fill();
-            _currentLine = Library?.StoryLines.FirstOrDefault(p => SamePlace(p.Episode, p.Scene, p.Chapter))?.Line;
+            _currentLine = EpisodeLines.FirstOrDefault();
         }
         finally
         {
@@ -656,7 +695,7 @@ public partial class MainWindow
             }
 
             StoryPlace? place = CurrentPlace;
-            _kindPicker.Content = $"표시 {Kinds.Count}종 ▾";
+            UpdateDisplayLabel();
             _locationPicker.IsEnabled = Library is not null;
             _locationPicker.Content = new TextBlock
             {

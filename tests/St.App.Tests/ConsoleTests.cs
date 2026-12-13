@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -56,19 +57,17 @@ public class ConsoleTests
     }
 
     [Fact]
-    public void 처음_속성_창은_떠_있고_비어_있다가_커맨드를_고르면_그_칸이_서며_고쳐도_그대로다()
+    public void 처음_속성_창은_숨겨져_있다가_커맨드를_고르면_그_칸이_서며_고쳐도_그대로다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, _, _) = Open();
 
-            // 이 툴 창이 주인인 별도의 창 — 아무것도 고르지 않았으면 비어 있다.
+            Assert.False(window.ConsoleOpen);
+            Assert.True(window.ConsoleEmpty);
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
             Assert.True(window.ConsoleOpen);
             Assert.Same(window, window.ConsoleWindow!.Owner);
-            Assert.True(window.ConsoleEmpty);
-            Assert.Equal("속성", window.ConsoleWindow.Title);
-
-            Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
             Assert.Equal("표정 변경 · dain", window.ConsoleTitle);
             Assert.Equal("표정 변경 · dain", window.ConsoleWindow.Title);
@@ -258,7 +257,7 @@ public class ConsoleTests
     }
 
     [Fact]
-    public void 다른_줄로_가면_채우던_것만_버리고_창은_그대로다()
+    public void 다른_줄로_가면_채우던_것을_버리고_임시_창을_숨긴다()
     {
         HeadlessUi.Run(() =>
         {
@@ -269,7 +268,7 @@ public class ConsoleTests
 
             Assert.True(window.PressKey(Key.R));
             Assert.Equal("line:t0", window.ShownOutline!.Line.LineId);
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.True(window.ConsoleEmpty);
             Assert.Empty(window.Pending);
 
@@ -312,21 +311,22 @@ public class ConsoleTests
     }
 
     [Fact]
-    public void F4와_창의_닫기는_창을_숨기고_고르기로는_뜨지_않으며_넣으려고_누르면_다시_뜬다()
+    public void F4와_창의_닫기는_창을_숨기고_커맨드와_연출_추가로_다시_뜬다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _, string settings) = Open();
-            Window console = window.ConsoleWindow!;
             Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Window console = window.ConsoleWindow!;
 
             // F4 — 숨긴다. 고른 것은 그대로다.
             Assert.True(window.PressKey(Key.F4));
             Assert.False(window.ConsoleOpen);
             Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
 
-            // 고르기 · 줄 넘기기로는 뜨지 않는다(§2.28 C4).
+            // 커맨드 선택으로 열리고 줄을 넘기면 숨는다.
             Assert.True(window.SelectCommand("t1/start/expression/0"));
+            Assert.True(window.ConsoleOpen);
             Assert.True(window.PressKey(Key.R));
             Assert.False(window.ConsoleOpen);
 
@@ -354,6 +354,7 @@ public class ConsoleTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _, string settings) = Open();
+            Assert.True(window.PressKey(Key.F4));
             Window console = window.ConsoleWindow!;
             console.Width = 480;
             console.Height = 600;
@@ -386,6 +387,7 @@ public class ConsoleTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _, string settings) = Open();
+            window.SetConsoleOpen(true);
             Assert.True(window.ConsoleOnTop);
             Assert.True(window.ConsoleWindow!.Topmost);
 
@@ -396,6 +398,7 @@ public class ConsoleTests
             Assert.False(ToolSettings.Load(settings).ConsoleOnTop);
 
             (MainWindow again, _, _, _) = Open(settings);
+            again.SetConsoleOpen(true);
             Assert.False(again.ConsoleWindow!.Topmost);
             again.Close();
         });
@@ -407,12 +410,12 @@ public class ConsoleTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, _, _) = Open();
-            Window console = window.ConsoleWindow!;
             string original = File.ReadAllText(path);
 
             // 속성 창의 칸을 고친 뒤 — 그 창에서 Ctrl+Z로 되돌리고 Space로 다음 줄로 간다.
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Assert.True(window.EditField("표정", "06"));
+            Window console = window.ConsoleWindow!;
             console.Activate();
             console.Focus();
             console.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
@@ -459,6 +462,64 @@ public class ConsoleTests
             Assert.True(window.Undo());
             Assert.Equal(Script, File.ReadAllText(path));
             window.Close();
+        });
+    }
+
+    [Fact]
+    public void 바깥을_눌러_숨겨도_초안이_남고_고정은_줄을_넘기거나_다시_켜도_유지된다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path, _, string settings) = Open();
+            string original = File.ReadAllText(path);
+            Assert.False(window.ConsoleOpen);
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Settle(window);
+
+            void Outside()
+            {
+                var point = new Avalonia.Point(3, 3);
+                window.MouseDown(point, MouseButton.Left);
+                window.MouseUp(point, MouseButton.Left);
+                Settle(window);
+            }
+
+            Outside();
+            Assert.False(window.ConsoleOpen);
+            Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
+            Assert.True(window.OpenAdd());
+            Assert.True(window.QuickAdd("face"));
+            Assert.True(window.TypePending(0, "표정", "07"));
+            Settle(window);
+            Outside();
+            Assert.False(window.ConsoleOpen);
+            Assert.True(window.OpenAdd());
+            Settle(window);
+            Assert.Contains("07", Assert.Single(window.Pending).Values);
+            Assert.Equal(original, File.ReadAllText(path));
+            var pin = window.ConsoleWindow!.GetVisualDescendants().OfType<CheckBox>().Single(b => Equals(b.Content, "고정"));
+            pin.IsChecked = true;
+            Outside();
+            Assert.True(window.ConsoleOpen);
+            Assert.True(window.StepLine(1));
+            Assert.True(window.ConsoleOpen);
+            Assert.Empty(window.Pending);
+            window.Close();
+
+            MainWindow again = new(settings);
+            again.Show();
+            Settle(again);
+            Assert.True(again.ConsoleOpen);
+            var restored = again.ConsoleWindow!.GetVisualDescendants().OfType<CheckBox>().Single(b => Equals(b.Content, "고정"));
+            Assert.True(restored.IsChecked);
+            restored.IsChecked = false;
+            again.Close();
+
+            MainWindow last = new(settings);
+            last.Show();
+            Settle(last);
+            Assert.False(last.ConsoleOpen);
+            last.Close();
         });
     }
 }

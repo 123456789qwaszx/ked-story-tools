@@ -111,7 +111,10 @@ public partial class MainWindow : Window
 
         RestoreLayout();
 
-        // 속성 창은 본창이 뜬 뒤에 띄운다 — 주인이 있어야 그 위에 선다.
+        // 원래 누른 곳의 클릭도 그대로 처리한다. 커맨드를 누르면 새 대상의 속성이 다시 열린다.
+        AddHandler(PointerPressedEvent, (_, _) => HideTransientConsole(),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        Deactivated += OnEditorDeactivated;
         Opened += (_, _) => SetConsoleOpen(_consoleWanted);
         Closing += (_, _) =>
         {
@@ -153,7 +156,7 @@ public partial class MainWindow : Window
             _consoleSize = new Size(layout.ConsoleWidth, layout.ConsoleHeight);
         }
 
-        SetConsoleOpen(!layout.ConsoleClosed);
+        SetConsoleOpen(_settings.ConsolePinned && !layout.ConsoleClosed);
     }
 
     /// <summary>창의 꼴을 설정에 남긴다 — 창을 닫을 때.</summary>

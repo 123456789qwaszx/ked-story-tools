@@ -2,6 +2,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using St.App.Views;
 using St.Authoring.Settings;
 
 namespace St.App.Tests;
@@ -142,7 +144,8 @@ public class TimelineDockTests
             Assert.Equal("hop", window.ShownMotion!.Clip.Name);
             Assert.Contains("hop", window.MotionCaptionText);
 
-            // 대본을 다시 열어 고른 줄이 없다 — 이전 줄의 커브가 남지 않는다.
+            // 빈 에피소드를 열면 이전 줄의 커브가 남지 않는다.
+            File.WriteAllText(path, "title: empty\n---\n===\n");
             window.OpenPath(Path.GetDirectoryName(path)!);
 
             Assert.Null(window.ShownOutline);
@@ -154,7 +157,9 @@ public class TimelineDockTests
             Assert.False(window.TimelineCanvas.IsHitTestVisible);
             RenderShots.Save(window, "t1-dock-empty");
 
-            Assert.True(window.SelectLine("t1"));
+            File.WriteAllText(path, Script);
+            window.OpenPath(Path.GetDirectoryName(path)!);
+            Assert.Equal("t1", window.SelectedLine!.Id);
             Assert.NotNull(window.ShownTimeline);
             window.Close();
         });
@@ -235,6 +240,33 @@ public class TimelineDockTests
             from = InWindow(window, splitter, new Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2));
             Drag(window, from, from + new Point(0, 2000));
             Assert.Equal(MainWindow.TimelineMin, window.TimelineShownHeight, 0);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 고르기_전에도_시작이_보이고_커맨드가_있는_앵커의_글자색은_비지_않는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open();
+            window.Width = 420;
+            Settle(window);
+            ComboBox picker = window.GetVisualDescendants().OfType<ComboBox>()
+                .Single(c => c.ItemsSource is IReadOnlyList<MainWindow.AnchorChoice>);
+            Assert.Null(window.PickedAnchor);
+            Assert.Equal("시작", picker.PlaceholderText);
+            Assert.Equal("열리기 전", window.TimelineAnchorChoices.First().Label);
+            Assert.Equal("끝", window.TimelineAnchorChoices.Last().Label);
+            RenderShots.Save(window, "focus-anchor");
+            foreach (var choice in window.TimelineAnchorChoices)
+            {
+                var label = Assert.IsType<TextBlock>(picker.ItemTemplate!.Build(choice));
+                Assert.Equal(choice.Label, label.Text);
+                Assert.Same(choice.Empty ? Palette.Faint : Palette.Strong, label.Foreground);
+            }
+            Assert.True(window.ChooseTimelineAnchor("시작"));
+            Assert.Equal("start", window.PickedAnchor);
             window.Close();
         });
     }

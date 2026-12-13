@@ -63,15 +63,15 @@ public class PlayTests
     }
 
     /// <summary>이야기 하나를 열어 둔 창 — 프로젝트 안이면 연출 층으로 열리고(합쳐 game/에 쓴다), 밖이면 그냥 대본 폴더다.</summary>
-    private static MainWindow Open(out Story story, out FakeOutside outside, bool project = true)
+    private static MainWindow Open(out Story story, out FakeOutside outside, bool project = true, string script = Dialogue)
     {
         string root = Directory.CreateTempSubdirectory("st-play-ui-").FullName;
         string dialogue = Path.Combine(root, "stories", "eunseol", "exported", "yarn");
         story = new Story(root, Path.Combine(dialogue, Scene), Path.Combine(root, "stories", "eunseol", "staging"));
         Directory.CreateDirectory(dialogue);
         Directory.CreateDirectory(story.Staging);
-        File.WriteAllText(story.DialogueFile, Dialogue);
-        File.WriteAllText(Path.Combine(story.Staging, Scene), Dialogue);
+        File.WriteAllText(story.DialogueFile, script);
+        File.WriteAllText(Path.Combine(story.Staging, Scene), script);
 
         if (project)
         {
@@ -175,10 +175,8 @@ public class PlayTests
     {
         HeadlessUi.Run(() =>
         {
-            MainWindow window = Open(out Story story, out FakeOutside outside);
-
-            // 다시 볼 것만 거른다 — 그런 줄이 없어 밟을 줄이 없다.
-            window.SetTodos(MainWindow.Todo.Review);
+            MainWindow window = Open(out Story story, out FakeOutside outside, script: Head + "===\n");
+            Assert.Null(window.SelectedLine);
             Assert.Empty(window.StepLines);
 
             Assert.Equal(PlayOutcome.Started, window.Play()!.Outcome);

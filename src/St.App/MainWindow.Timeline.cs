@@ -99,6 +99,7 @@ public partial class MainWindow
     // 대사 줄 왼쪽의 앵커 고르기(§2.19) — 줄의 모든 앵커(빈 것도). 고른 커맨드의 앵커, 없으면 고른 앵커를 보인다.
     private readonly ComboBox _anchorPicker = new()
     {
+        Classes = { "anchor" },
         FontSize = 11,
         MinHeight = 0,
         Height = TimelineLayout.PinHeight - 2,
@@ -230,14 +231,14 @@ public partial class MainWindow
     private Control BuildTimelinePanel()
     {
         _timeline.BarPicked += PickCommand;
-        _timeline.AnchorPicked += PickStep;
+        _timeline.AnchorPicked += OpenStep;
         _timeline.Edited += OnTimelineEdited;
         BuildPlayhead();
         _timeline.SizeChanged += (_, _) => PlaceAnchorPicker();
 
         // 앵커 고르기 — 대사의 낱말(§2.24). 연출이 없는 낱말은 흐리다.
         _anchorPicker.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
-            (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, Foreground = choice?.Empty == true ? Palette.Faint : null });
+            (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, Foreground = choice?.Empty == true ? Palette.Faint : Palette.Strong });
         _anchorPicker.SelectionBoxItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
             (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
         _anchorPicker.SelectionChanged += (_, _) =>
@@ -479,6 +480,10 @@ public partial class MainWindow
         {
             List<AnchorChoice> choices = AnchorChoices();
             _anchorPicker.ItemsSource = choices;
+            // 실제로 고르기 전에도 추가 대상은 보인다. 시작을 직접 고르면 간격을 편집할 수 있어야 한다.
+            string? target = AddTarget()?.Anchor;
+            _anchorPicker.PlaceholderText = choices.FirstOrDefault(c => c.Name == target)?.Label ?? "앵커";
+            _anchorPicker.PlaceholderForeground = Palette.Strong;
             _anchorPicker.SelectedItem = choices.FirstOrDefault(c => c.Name is not null && c.Name == CurrentAnchor)
                                          ?? choices.FirstOrDefault(c => c.Word is not null && c.Word == _pickedWord);
             _anchorPicker.IsVisible = choices.Count > 0;

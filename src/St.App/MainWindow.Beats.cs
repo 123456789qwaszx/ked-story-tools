@@ -143,14 +143,12 @@ public partial class MainWindow
             Button end = new() { Content = "⏎ 글 끝", Classes = { "small" }, Margin = new Thickness(4, 2, 0, 2), VerticalAlignment = VerticalAlignment.Bottom };
             ToolTip.SetTip(end, "글 끝에 밀린 앵커 — 누르고 칸의 「자리」에서 낱말로 옮긴다");
             string name = beat.Name;
-            end.Click += (_, _) => PickStep(name);
+            end.Click += (_, _) => OpenStep(name);
             body.Children.Add(end);
         }
 
         ApplyBodyReveal();
-        RefreshBodyAddLink();
-        (_bodyAddLink.Parent as Panel)?.Children.Remove(_bodyAddLink);
-        return new StackPanel { Spacing = 2, Children = { body, _bodyAddLink } };
+        return body;
     }
 
     // 글자 하나 — 줄 높이를 고정한다(글자마다 따로 서서, 대신 쓰는 글꼴의 높이가 달라도 바닥이 맞게).
@@ -206,7 +204,7 @@ public partial class MainWindow
     private void RefreshBodyAddLink()
     {
         bool editable = ShownOutline?.Editable == true;
-        _bodyAddLink.IsVisible = editable && AddLinkTarget() is not null;
+        _bodyAddLink.IsVisible = _settings.ShowDialogueAdd && editable && AddLinkTarget() is not null;
         _bodyAddLink.Content = AddLinkTarget() is { } where ? $"＋ {where}에 연출 추가" : null;
     }
 

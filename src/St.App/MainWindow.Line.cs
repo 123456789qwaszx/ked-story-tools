@@ -124,6 +124,7 @@ public partial class MainWindow
             // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 채우던 것을 그대로 둔다(곧 같은 줄이 다시 골라진다).
             if (!_reloading)
             {
+                HideTransientConsole();
                 _draftLine = null;
                 DiscardDraft();
                 RefreshInspector();
@@ -133,7 +134,7 @@ public partial class MainWindow
 
             _lineHost.Children.Add(new TextBlock
             {
-                Text = Library is null ? "☰에서 대본 폴더를 열면 위에 챕터 · 장면 · 에피소드가 선다." : Episode is { Missing: true } ? "이 에피소드는 대본에 없다 — 위에서 다른 에피소드를 고른다." : "Space로 이 에피소드의 첫 줄에 선다 — 위에서 고르거나 찾아도 된다.",
+                Text = Library is null ? "☰에서 대본 폴더를 열면 위에 챕터 · 장면 · 에피소드가 선다." : Episode is { Missing: true } ? "이 에피소드는 대본에 없다 — 위에서 다른 에피소드를 고른다." : "이 에피소드에 대사가 없습니다.",
                 Foreground = Palette.Dim,
                 Margin = new Thickness(0, 40, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -153,12 +154,16 @@ public partial class MainWindow
 
         if (otherLine)
         {
+            if (!_reloading)
+            {
+                HideTransientConsole();
+            }
             _picked.Clear();
             PickedAnchor = null;
             _comparing = false;
         }
 
-        // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버린다(§2.20 B5). 속성 창은 그대로다(§2.28 C4). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
+        // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버린다(§2.20 B5). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
         if (key != _draftLine)
         {
             _draftLine = key;
@@ -338,22 +343,34 @@ public partial class MainWindow
     {
         StackPanel header = new() { Spacing = 4 };
 
-        if (line.Read.Speaker.Length > 0)
+        if (_settings.ShowDialogueSpeaker && line.Read.Speaker.Length > 0)
         {
-            header.Children.Add(new TextBlock { Text = line.Read.Speaker, Foreground = Palette.PickedEdge, FontWeight = FontWeight.SemiBold, FontSize = 15 });
+            header.Children.Add(new TextBlock { Text = line.Read.Speaker, Foreground = Palette.PickedEdge, FontWeight = FontWeight.SemiBold, FontSize = 14 });
         }
 
         header.Children.Add(BuildBody(line, outline));
 
-        StackPanel meta = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
-        meta.Children.Add(new TextBlock
+        if (DirectionSummary(line) is { } summary)
         {
-            Text = $"{line.Id ?? "LineId 없음"} · {line.Read.NodeName} · {Path.GetFileName(line.File.Script.Path)} {line.Read.Line}행",
-            FontFamily = Palette.Mono,
-            FontSize = 11,
-            Foreground = Palette.Faint,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+            header.Children.Add(summary);
+        }
+
+        RefreshBodyAddLink();
+        (_bodyAddLink.Parent as Panel)?.Children.Remove(_bodyAddLink);
+        header.Children.Add(_bodyAddLink);
+
+        WrapPanel meta = new() { ItemSpacing = 8, LineSpacing = 4 };
+        if (_settings.ShowLineSource)
+        {
+            meta.Children.Add(new TextBlock
+            {
+                Text = $"{line.Id ?? "LineId 없음"} · {line.Read.NodeName} · {Path.GetFileName(line.File.Script.Path)} {line.Read.Line}행",
+                FontFamily = Palette.Mono,
+                FontSize = 11,
+                Foreground = Palette.Faint,
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
 
         ShownBox = BoxLabel(line);
 
@@ -384,7 +401,10 @@ public partial class MainWindow
             meta.Children.Add(cards);
         }
 
-        header.Children.Add(meta);
+        if (meta.Children.Count > 0)
+        {
+            header.Children.Add(meta);
+        }
 
         if (!outline.Editable)
         {
@@ -398,7 +418,7 @@ public partial class MainWindow
             });
         }
 
-        return header;
+        return CurrentPlace is { } place ? NumberedRow(place, header, current: true) : header;
     }
 
     // 고치기 전과 뒤 — 앵커마다 빠진 것(−)과 더해진 것(+).
@@ -451,7 +471,7 @@ public partial class MainWindow
         }
 
         StackPanel block = new() { Spacing = 3 };
-        block.Children.Add(Pickable(head, _picked.Count == 0 && PickedAnchor == step.Anchor, _ => PickStep(step.Anchor)));
+        block.Children.Add(Pickable(head, _picked.Count == 0 && PickedAnchor == step.Anchor, _ => OpenStep(step.Anchor)));
 
         foreach (Control row in _cardView ? CardViewRows(step) : step.Commands.Select(BuildCommand))
         {
@@ -625,7 +645,20 @@ public partial class MainWindow
         _editMessage = null;
         _replacingCard = null;
         ShowSelectedLine();
+        if (PickedCommand is not null)
+        {
+            SetConsoleOpen(true);
+        }
+        else
+        {
+            HideTransientConsole();
+        }
+    }
 
+    private void OpenStep(string anchor)
+    {
+        PickStep(anchor);
+        SetConsoleOpen(true);
     }
 
     private void PickStep(string anchor)

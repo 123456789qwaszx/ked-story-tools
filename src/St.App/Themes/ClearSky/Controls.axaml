@@ -101,6 +101,10 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
+    <!-- 선택 전에도 실제 연출 추가 위치를 나타낸다. -->
+    <Style Selector="ComboBox.anchor /template/ TextBlock#PlaceholderTextBlock">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
     <Style Selector="CheckBox">
         <Setter Property="CornerRadius" Value="4" />
     </Style>

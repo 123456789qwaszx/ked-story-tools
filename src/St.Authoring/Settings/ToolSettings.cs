@@ -40,6 +40,16 @@ public sealed class ToolSettings
     /// <summary>카드의 위키 주소 틀(<see cref="Settings.CardWiki"/>) — 설정 창의 "기타". 비어 있으면 링크가 서지 않는다.</summary>
     public string? CardWiki { get; set; }
 
+    // 대사 본문 옆의 표시 항목. 찾기 목록의 ShowSpeaker와 트랙 필터는 독립이다.
+    public bool ShowLineNumbers { get; set; } = true;
+    public bool ShowDialogueSpeaker { get; set; } = true;
+    public bool ShowDirectionSummary { get; set; } = true;
+    public bool ShowDialogueAdd { get; set; } = true;
+    public bool ShowLineSource { get; set; }
+
+    /// <summary>속성 창을 바깥 클릭에도 열어 둔다. 처음은 필요할 때만 연다.</summary>
+    public bool ConsolePinned { get; set; }
+
     /// <summary>연속 보기 — 고른 줄의 앞뒤 대사를 함께 본다(docs/PLAN.md §2.21 W4). 처음은 한 줄 보기.</summary>
     public bool ContinuousView { get; set; }
 

@@ -69,8 +69,8 @@ public class SizeTests
             Assert.True(center >= 320, $"가운데 {center}");
             Assert.True(center + catalog <= width + 0.5 + 12, $"{center} + {catalog} > {width}");
 
-            // 고르기 — Space로 첫 줄.
-            Assert.True(window.PressKey(Key.Space));
+            // 열자마자 첫 줄이다.
+            Assert.False(window.ConsoleOpen);
             Assert.Equal("line:ln_a1", window.ShownOutline!.Line.LineId);
 
             // 더하기 — 「대사 시작에 연출 추가」 → 빠른 추가 → 넣기.

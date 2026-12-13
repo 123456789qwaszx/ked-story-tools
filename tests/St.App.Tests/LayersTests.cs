@@ -70,10 +70,14 @@ public class LayersTests
             Assert.Contains("대사 층과 합쳤다", window.StatusLine);
             RenderShots.Save(window, "k8-i4-todo");
 
+            // 현재 줄은 거르기 밖에 있어도 길잡이로 남는다.
             window.SetTodos(MainWindow.Todo.Review);
+            Assert.Equal(new string?[] { "ln_a1", "ln_a2" }, window.StepLines.Select(l => l.Id));
+            Assert.True(window.StepLine(1));
             Assert.Equal(new string?[] { "ln_a2" }, window.StepLines.Select(l => l.Id));
 
             window.SetTodos(MainWindow.Todo.NoStaging);
+            Assert.True(window.StepLine(-1));
             Assert.Equal(new string?[] { "ln_a3" }, window.StepLines.Select(l => l.Id));
 
             // 둘을 켜면 어느 하나라도 있는 줄.

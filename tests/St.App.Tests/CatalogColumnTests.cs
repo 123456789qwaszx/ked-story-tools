@@ -230,15 +230,19 @@ public class CatalogColumnTests
     {
         HeadlessUi.Run(() =>
         {
-            (MainWindow window, _, _) = Open();
-
+            (MainWindow window, _, _) = Open(out string script);
+            File.WriteAllText(script, "title: empty\n---\n===\n");
+            window.OpenPath(script);
+            Assert.Null(window.SelectedLine);
             // 고른 줄이 없다 — 상태 줄에 까닭.
             window.ChooseCatalogKind(CommandKind.Camera);
             Assert.False(window.AddFromCatalog("shot_zoom"));
             Assert.Contains("줄을 먼저 고른다", window.StatusLine);
 
             // 지금 칸에 보이지 않는 항목은 누를 수 없다.
-            window.SelectLine("t1");
+            File.WriteAllText(script, Script);
+            window.OpenPath(script);
+            Assert.Equal("t1", window.SelectedLine!.Id);
             Assert.False(window.AddFromCatalog("motion"));
             Assert.Empty(window.Pending);
 

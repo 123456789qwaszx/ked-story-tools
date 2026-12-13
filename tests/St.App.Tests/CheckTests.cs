@@ -40,6 +40,8 @@ public class CheckTests
             Assert.Equal(new[] { "t1", "t2", "t3", "t4" }, ListedIds(window));
 
             window.SetCheckFilter(true);
+            Assert.Equal(new[] { "t1", "t2", "t3" }, ListedIds(window));
+            Assert.True(window.StepLine(1));
             Assert.Equal(new[] { "t2", "t3" }, ListedIds(window));
             RenderShots.Save(window, "k11-check-filter");
 

@@ -148,42 +148,88 @@ public partial class MainWindow
     private static TextBlock SkippedRow(int count)
         => new() { Text = $"… 건너뛴 대사 {count}줄", FontSize = 11, Foreground = Palette.Faint, Margin = new Thickness(10, 0, 0, 0) };
 
+    // 거르기와 관계없이 자리 막대와 같은 에피소드 내 순번을 쓴다.
+    private Control NumberedRow(StoryPlace place, StackPanel body, bool current)
+    {
+        if (!SamePlace(place.Episode, place.Scene, place.Chapter))
+        {
+            body.Children.Insert(0, new TextBlock
+            {
+                Text = place.Episode.Title, Foreground = Palette.Faint, FontSize = 11,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            });
+        }
+
+        if (!_settings.ShowLineNumbers)
+        {
+            return body;
+        }
+
+        TextBlock number = new()
+        {
+            Text = (place.Index + 1).ToString("D3"),
+            FontFamily = Palette.Mono,
+            FontSize = 12,
+            FontWeight = current ? FontWeight.Bold : FontWeight.Normal,
+            Foreground = current ? Palette.PickedEdge : Palette.Faint,
+            Margin = new Thickness(0, 2, 10, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        ToolTip.SetTip(number, $"{place.Episode.Title} · {place.Index + 1}/{place.Episode.Lines.Count}줄");
+        Grid.SetColumn(body, 1);
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { number, body } };
+    }
+
+    private WrapPanel? DirectionSummary(LibraryLine line)
+    {
+        if (!_settings.ShowDirectionSummary)
+        {
+            return null;
+        }
+
+        var summary = SummaryOf(line);
+        if (summary.Count == 0)
+        {
+            return null;
+        }
+
+        WrapPanel chips = new() { ItemSpacing = 4, LineSpacing = 3, Margin = new Thickness(0, 3, 0, 0) };
+        foreach ((CommandKind kind, string text) in summary.Take(4))
+        {
+            chips.Children.Add(new Border
+            {
+                Background = Palette.Fill(kind), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 2),
+                Child = new TextBlock { Text = text, FontSize = 11, Foreground = Palette.Of(kind), TextTrimming = TextTrimming.CharacterEllipsis },
+            });
+        }
+
+        if (summary.Count > 4)
+        {
+            var more = Palette.Chip($"+{summary.Count - 4}", Palette.Dim);
+            ToolTip.SetTip(more, string.Join("\n", summary.Skip(4).Select(s => s.Text)));
+            chips.Children.Add(more);
+        }
+        return chips;
+    }
+
     // 앞뒤 줄 — 화자 · 본문 · 연출 요약. 누르면 그 줄로 간다.
     private Control NeighborRow(Neighbor neighbor)
     {
         LibraryLine line = neighbor.Line;
         StackPanel body = new() { Spacing = 2 };
 
-        if (line.Read.Speaker.Length > 0)
+        if (_settings.ShowDialogueSpeaker && line.Read.Speaker.Length > 0)
         {
-            body.Children.Add(new TextBlock { Text = line.Read.Speaker, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Palette.Dim });
+            body.Children.Add(new TextBlock { Text = line.Read.Speaker, FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Palette.PickedEdge });
         }
 
         body.Children.Add(new TextBlock { Text = line.Read.Body, FontSize = 14, Foreground = Palette.Dim, TextWrapping = TextWrapping.Wrap });
 
-        WrapPanel chips = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 3 };
-        IReadOnlyList<(CommandKind Kind, string Text)> summary = SummaryOf(line);
-
-        foreach ((CommandKind kind, string text) in summary.Take(4))
+        if (DirectionSummary(line) is { } summary)
         {
-            chips.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 3,
-                Children = { Palette.Dot(kind, 6), new TextBlock { Text = text, FontSize = 11, Foreground = Palette.Faint } },
-            });
-        }
-
-        if (summary.Count > 4)
-        {
-            chips.Children.Add(new TextBlock { Text = $"+{summary.Count - 4}", FontSize = 11, Foreground = Palette.Faint });
-        }
-
-        if (chips.Children.Count > 0)
-        {
-            chips.IsVisible = LineScroll.Bounds.Height >= 200;
-            _neighborSummaries.Add(chips);
-            body.Children.Add(chips);
+            summary.IsVisible = LineScroll.Bounds.Height >= 200;
+            _neighborSummaries.Add(summary);
+            body.Children.Add(summary);
         }
 
         Border row = new()
@@ -191,9 +237,10 @@ public partial class MainWindow
             Background = Brushes.Transparent,
             BorderBrush = Palette.Line,
             BorderThickness = new Thickness(3, 0, 0, 0),
-            Padding = new Thickness(8, 3),
+            Padding = new Thickness(7, 4, 10, 4),
+            Margin = new Thickness(-10, 0),
             Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-            Child = body,
+            Child = NumberedRow(neighbor.Place, body, current: false),
         };
         ToolTip.SetTip(row, $"{line.Id ?? "LineId 없음"} — 누르면 이 줄로 간다");
         row.PointerPressed += (_, _) => GoToNeighbor(line);
