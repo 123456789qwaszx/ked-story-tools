@@ -226,4 +226,52 @@ public class NarrowTests
             window.Close();
         });
     }
+    [Fact]
+    public void 처음은_한_줄_보기이고_연속_보기는_앞뒤_대사를_요약으로_세우며_누르면_그_줄로_간다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, string settings) = Open(494, 750);
+            Assert.False(window.ContinuousView);
+            Assert.Empty(window.ShownNeighbors);
+
+            window.SetContinuousView(true);
+
+            // t1의 앞은 t0 하나(처음 줄), 뒤는 t2 · t3 — 이야기 차례.
+            Assert.Equal(new[] { "t0", "t2", "t3" }, window.ShownNeighbors.Select(n => n.Line.Id));
+            Assert.Equal(new[] { true, false, false }, window.ShownNeighbors.Select(n => n.Before));
+            Assert.Equal(new[] { "표정 05" }, MainWindow.SummaryOf(window.ShownNeighbors[2].Line).Select(s => s.Text));
+            Assert.Empty(MainWindow.SummaryOf(window.ShownNeighbors[1].Line));
+            RenderShots.Save(window, "w4-continuous");
+
+            // 누르면 그 줄로 — 고치는 대상은 목록의 고른 줄이다.
+            Assert.True(window.GoToNeighbor("t3"));
+            Assert.Equal("line:t3", window.ShownOutline!.Line.LineId);
+            Assert.Equal(new[] { "t1", "t2" }, window.ShownNeighbors.Select(n => n.Line.Id));
+            window.Close();
+
+            Assert.True(ToolSettings.Load(settings).ContinuousView);
+        });
+    }
+
+    [Fact]
+    public void 좁힌_목록의_연속_보기는_목록의_차례이고_건너뛴_대사를_센다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open(494, 750);
+            window.SetContinuousView(true);
+
+            // 「다인」으로 찾으면 t0 · t1 · t3 — t1의 뒤 t3 사이에 t2 하나를 건너뛴다.
+            window.SearchFor("다인");
+            Assert.True(window.SelectLine("t1"));
+            Assert.Equal(new[] { "t0", "t3" }, window.ShownNeighbors.Select(n => n.Line.Id));
+            Assert.Equal(new[] { 0, 1 }, window.ShownNeighbors.Select(n => n.Skipped));
+            RenderShots.Save(window, "w4-continuous-skipped");
+
+            Assert.True(window.GoToNeighbor("t3"));
+            Assert.Equal("line:t3", window.ShownOutline!.Line.LineId);
+            window.Close();
+        });
+    }
 }

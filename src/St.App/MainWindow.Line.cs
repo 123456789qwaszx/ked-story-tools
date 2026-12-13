@@ -68,6 +68,7 @@ public partial class MainWindow
     {
         _lineBar.Children.Add(_placeText);
         _lineBar.Children.Add(_kindBar);
+        BuildContinuousToggle();
 
         Border bar = new()
         {
@@ -107,6 +108,7 @@ public partial class MainWindow
             _shownLine = null;
             _picked.Clear();
             PickedAnchor = null;
+            ShownNeighbors = [];
             RefreshTimeline(null);
             RefreshAddLink();
 
@@ -165,7 +167,11 @@ public partial class MainWindow
         }
 
         bool edited = _session?.IsEdited(line) == true;
-        _lineHost.Children.Add(BuildLineHeader(line, outline, edited));
+        Control header = BuildLineHeader(line, outline, edited);
+        _lineHost.Children.Add(header);
+
+        // 연속 보기면 머리 앞뒤에 앞뒤 대사(§2.21 W4).
+        AddNeighbors(line, header);
 
         if (BuildReview(line) is { } review)
         {

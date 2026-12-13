@@ -40,6 +40,9 @@ public sealed class ToolSettings
     /// <summary>카드의 위키 주소 틀(<see cref="Settings.CardWiki"/>) — 설정 창의 "기타". 비어 있으면 링크가 서지 않는다.</summary>
     public string? CardWiki { get; set; }
 
+    /// <summary>연속 보기 — 고른 줄의 앞뒤 대사를 함께 본다(docs/PLAN.md §2.21 W4). 처음은 한 줄 보기.</summary>
+    public bool ContinuousView { get; set; }
+
     /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2) — 처음은 챕터.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Reading.SearchScope>))]
     public Reading.SearchScope ListScope { get; set; } = Reading.SearchScope.Chapter;

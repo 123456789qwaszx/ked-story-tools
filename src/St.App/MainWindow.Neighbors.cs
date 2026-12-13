@@ -1,0 +1,220 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Ked.Presentation.Core;
+using St.App.Views;
+using St.Authoring.Reading;
+
+namespace St.App;
+
+/// <summary>
+/// 한 줄 보기와 연속 보기(docs/PLAN.md §2.21 W4 — 세로형 연출 편집기 4단계). 처음은 한 줄 보기 — 고른 줄만 편다.
+/// 연속 보기는 고른 줄의 머리 앞뒤에 앞 대사 둘 · 뒤 대사 둘을 화자 · 본문 · 연출 요약으로 세운다 — 읽는 흐름은 위에, 고치는 것(박자 · 스텝)은 그 아래에.
+/// 차례는 Space · R과 같다 — 목록을 좁혀 두었으면 목록에 선 줄의 차례이고 그 사이에 건너뛴 대사가 있으면 「… 건너뛴 대사 N줄」이 선다.
+/// 앞뒤 줄을 누르면 그 줄로 간다(Space · R과 같은 길 — 고치는 대상은 여전히 목록의 고른 줄 하나다).
+/// </summary>
+public partial class MainWindow
+{
+    private const int NeighborCount = 2;
+
+    private readonly ToggleButton _continuousToggle = new() { Content = "연속 보기", Padding = new Thickness(8, 3), FontSize = 12 };
+
+    /// <summary>앞뒤 줄 하나 — 줄과, 그 줄과 고른 줄 사이에 건너뛴 대사의 수(좁힌 목록에서).</summary>
+    internal sealed record Neighbor(LibraryLine Line, int Skipped, bool Before);
+
+    /// <summary>연속 보기인가. 아니면 한 줄 보기.</summary>
+    internal bool ContinuousView => _settings.ContinuousView;
+
+    /// <summary>연속 보기에서 고른 줄 앞뒤에 선 줄 — 위에서부터. 한 줄 보기면 빈 것.</summary>
+    internal IReadOnlyList<Neighbor> ShownNeighbors { get; private set; } = [];
+
+    private void BuildContinuousToggle()
+    {
+        _continuousToggle.IsChecked = _settings.ContinuousView;
+        _continuousToggle.IsCheckedChanged += (_, _) => SetContinuousView(_continuousToggle.IsChecked == true);
+        ToolTip.SetTip(_continuousToggle, "켜면 고른 줄의 앞뒤 대사(둘씩)를 화자 · 본문 · 연출 요약으로 함께 본다 — 누르면 그 줄로 간다. 끄면 고른 줄만(한 줄 보기)");
+        _lineBar.Children.Add(_continuousToggle);
+    }
+
+    /// <summary>연속 보기를 켜고 끈다 — 설정에 남는다.</summary>
+    internal void SetContinuousView(bool on)
+    {
+        _continuousToggle.IsChecked = on;
+
+        if (_settings.ContinuousView != on)
+        {
+            _settings.ContinuousView = on;
+            _settings.Save(_settingsPath);
+            ShowSelectedLine();
+        }
+    }
+
+    /// <summary>
+    /// 고른 줄의 앞뒤 줄 — Space · R의 차례(좁힌 목록이면 목록의 차례, 아니면 이야기 차례). 좁힌 목록이면 이야기 차례로 그 사이에 든 줄의 수를 센다.
+    /// </summary>
+    private IReadOnlyList<Neighbor> NeighborsOf(LibraryLine line)
+    {
+        if (Library is null)
+        {
+            return [];
+        }
+
+        IReadOnlyList<StoryPlace> places = Library.StoryLines;
+        int StoryIndex(LibraryLine l) => places.ToList().FindIndex(p => p.Line == l);
+
+        IReadOnlyList<LibraryLine> order = ListNarrowed ? ListedLines : [.. places.Select(p => p.Line)];
+        int at = ListNarrowed ? order.ToList().IndexOf(line) : PlaceIndex(line);
+
+        if (at < 0)
+        {
+            return [];
+        }
+
+        List<Neighbor> found = [];
+
+        for (int i = Math.Max(0, at - NeighborCount); i < at; i++)
+        {
+            int skipped = ListNarrowed ? Math.Max(0, StoryIndex(order[i + 1]) - StoryIndex(order[i]) - 1) : 0;
+            found.Add(new Neighbor(order[i], skipped, Before: true));
+        }
+
+        for (int i = at + 1; i <= Math.Min(order.Count - 1, at + NeighborCount); i++)
+        {
+            int skipped = ListNarrowed ? Math.Max(0, StoryIndex(order[i]) - StoryIndex(order[i - 1]) - 1) : 0;
+            found.Add(new Neighbor(order[i], skipped, Before: false));
+        }
+
+        return found;
+    }
+
+    // 연속 보기 — 머리 앞에 앞 줄, 뒤에 뒷 줄, 그리고 「이 줄의 연출」의 가름. 한 줄 보기면 아무것도 더하지 않는다.
+    private void AddNeighbors(LibraryLine line, Control header)
+    {
+        ShownNeighbors = _settings.ContinuousView ? NeighborsOf(line) : [];
+
+        if (ShownNeighbors.Count == 0)
+        {
+            return;
+        }
+
+        int index = _lineHost.Children.IndexOf(header);
+
+        foreach (Neighbor before in ShownNeighbors.Where(n => n.Before))
+        {
+            _lineHost.Children.Insert(index++, NeighborRow(before));
+
+            if (before.Skipped > 0)
+            {
+                _lineHost.Children.Insert(index++, SkippedRow(before.Skipped));
+            }
+        }
+
+        int after = _lineHost.Children.IndexOf(header) + 1;
+
+        foreach (Neighbor next in ShownNeighbors.Where(n => !n.Before))
+        {
+            if (next.Skipped > 0)
+            {
+                _lineHost.Children.Insert(after++, SkippedRow(next.Skipped));
+            }
+
+            _lineHost.Children.Insert(after++, NeighborRow(next));
+        }
+
+        _lineHost.Children.Insert(after, new Border
+        {
+            BorderBrush = Palette.Line,
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(0, 6, 0, 0),
+            Child = new TextBlock { Text = "이 줄의 연출", FontSize = 11, Foreground = Palette.Faint },
+        });
+    }
+
+    private static TextBlock SkippedRow(int count)
+        => new() { Text = $"… 건너뛴 대사 {count}줄", FontSize = 11, Foreground = Palette.Faint, Margin = new Thickness(10, 0, 0, 0) };
+
+    // 앞뒤 줄 — 화자 · 본문 · 연출 요약. 누르면 그 줄로 간다.
+    private Control NeighborRow(Neighbor neighbor)
+    {
+        LibraryLine line = neighbor.Line;
+        StackPanel body = new() { Spacing = 2 };
+
+        if (line.Read.Speaker.Length > 0)
+        {
+            body.Children.Add(new TextBlock { Text = line.Read.Speaker, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Palette.Dim });
+        }
+
+        body.Children.Add(new TextBlock { Text = line.Read.Body, FontSize = 13, Foreground = Palette.Dim, TextWrapping = TextWrapping.Wrap });
+
+        WrapPanel chips = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 3 };
+        IReadOnlyList<(CommandKind Kind, string Text)> summary = SummaryOf(line);
+
+        foreach ((CommandKind kind, string text) in summary.Take(4))
+        {
+            chips.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 3,
+                Children = { Palette.Dot(kind, 6), new TextBlock { Text = text, FontSize = 11, Foreground = Palette.Faint } },
+            });
+        }
+
+        if (summary.Count > 4)
+        {
+            chips.Children.Add(new TextBlock { Text = $"+{summary.Count - 4}", FontSize = 11, Foreground = Palette.Faint });
+        }
+
+        if (chips.Children.Count > 0)
+        {
+            body.Children.Add(chips);
+        }
+
+        Border row = new()
+        {
+            Background = Brushes.Transparent,
+            BorderBrush = Palette.Line,
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            Padding = new Thickness(8, 3),
+            Opacity = 0.85,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Child = body,
+        };
+        ToolTip.SetTip(row, $"{line.Id ?? "LineId 없음"} — 누르면 이 줄로 간다");
+        row.PointerPressed += (_, _) => GoToNeighbor(line);
+        return row;
+    }
+
+    /// <summary>앞뒤 줄을 누른 것과 같다 — Space · R과 같은 길로 그 줄에 간다. 연속 보기에 선 줄이 아니면 false.</summary>
+    internal bool GoToNeighbor(LibraryLine line)
+    {
+        if (ShownNeighbors.All(n => n.Line != line))
+        {
+            return false;
+        }
+
+        if (ListNarrowed)
+        {
+            return Reveal(line);
+        }
+
+        int index = Library!.StoryLines.ToList().FindIndex(p => p.Line == line);
+        return index >= 0 && GoTo(Library.StoryLines[index]);
+    }
+
+    /// <summary>연속 보기의 그 줄(LineId)로 간다(시험 손잡이).</summary>
+    internal bool GoToNeighbor(string lineId)
+        => ShownNeighbors.FirstOrDefault(n => n.Line.Id == lineId) is { } neighbor && GoToNeighbor(neighbor.Line);
+
+    /// <summary>
+    /// 줄의 연출 요약 — 연출가의 종류만, 줄에 쓴 차례. 「표정 04」(종류 + 슬롯 · 길이 · 이징 밖의 첫 적힌 값), 값이 없으면 커맨드 이름.
+    /// </summary>
+    internal static IReadOnlyList<(CommandKind Kind, string Text)> SummaryOf(LibraryLine line)
+        => [.. line.Read.Steps
+            .SelectMany(s => s.Commands)
+            .Where(c => c.Spec is { } spec && CommandKinds.IsDirectorKind(spec.Kind))
+            .Select(c => (c.Spec!.Kind, c.Bound.Where(b => b.Token is not null && b.Spec.Kind is not (ArgKind.Slot or ArgKind.Duration or ArgKind.Ease)).Select(b => b.Value).FirstOrDefault() is { Length: > 0 } value
+                ? $"{CommandKinds.Label(c.Spec.Kind)} {value}"
+                : c.Name))];
+}
