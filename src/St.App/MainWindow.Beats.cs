@@ -142,7 +142,7 @@ public partial class MainWindow
                     Padding = new Thickness(3, 0),
                     Margin = new Thickness(1, 3),
                     VerticalAlignment = VerticalAlignment.Center,
-                    Child = new TextBlock { Text = beat.Name, FontFamily = Palette.Mono, FontSize = 10, Foreground = beat.Index == _pickedBeat ? Brushes.Black : Palette.Dim },
+                    Child = new TextBlock { Text = beat.Name, FontFamily = Palette.Mono, FontSize = 10, Foreground = beat.Index == _pickedBeat ? Palette.OnColor : Palette.Dim },
                 });
             }
 

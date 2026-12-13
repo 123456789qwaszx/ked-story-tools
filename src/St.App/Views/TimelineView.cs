@@ -25,10 +25,10 @@ internal sealed class TimelineView : Control
     // 아직 자리를 잡지 못했을 때의 폭.
     private const double DefaultWidth = 800;
 
-    private static readonly IBrush Back = Brush.Parse("#17181B");
-    private static readonly IBrush Lane = Brush.Parse("#202226");
-    private static readonly IBrush Rule = Brush.Parse("#44888888");
-    private static readonly IBrush Ink = Brush.Parse("#C8CCD0");
+    private static readonly IBrush Back = Palette.Canvas;
+    private static readonly IBrush Lane = Palette.CanvasLane;
+    private static readonly IBrush Rule = Palette.CanvasRule;
+    private static readonly IBrush Ink = Palette.CanvasInk;
     private static readonly Typeface Face = new(FontFamily.Default);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 
@@ -338,7 +338,7 @@ internal sealed class TimelineView : Control
             bool current = anchor.Name == _anchor;
 
             context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), chip, 4, 4);
-            Text(context, anchor.Name, new Point(chip.Left + 5, chip.Top + 1), 11, current ? Brushes.White : Ink, MonoFace);
+            Text(context, anchor.Name, new Point(chip.Left + 5, chip.Top + 1), 11, current ? Palette.Strong : Ink, MonoFace);
         }
     }
 
@@ -393,7 +393,7 @@ internal sealed class TimelineView : Control
 
         IBrush color = Palette.Of(bar.Kind);
         bool picked = _picked.Contains(bar.Address);
-        Pen? outline = picked ? new Pen(Brushes.White, 1.5) : null;
+        Pen? outline = picked ? new Pen(Palette.Strong, 1.5) : null;
 
         if (bar.Duration is null)
         {
@@ -419,7 +419,7 @@ internal sealed class TimelineView : Control
 
             using (context.PushClip(room))
             {
-                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 10, picked ? Brushes.White : Ink, MonoFace);
+                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 10, picked ? Palette.Strong : Ink, MonoFace);
             }
 
             return;
@@ -430,7 +430,7 @@ internal sealed class TimelineView : Control
         using (context.PushClip(rect))
         {
             string value = _labels.TryGetValue(bar.Address, out string? label) && label != bar.Name ? $"{bar.Name} {label}" : bar.Name;
-            Text(context, value, new Point(rect.Left + 4, rect.Top), 10, Brushes.Black, MonoFace);
+            Text(context, value, new Point(rect.Left + 4, rect.Top), 10, Palette.OnColor, MonoFace);
         }
     }
 

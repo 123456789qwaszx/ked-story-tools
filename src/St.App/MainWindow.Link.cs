@@ -75,7 +75,7 @@ public partial class MainWindow
         _linkGame = new TextBox { Text = game, PlaceholderText = LinkGamePlaceholder };
         _linkMotions = new TextBox { Text = string.Join("\n", motions), AcceptsReturn = true, MinHeight = 60, PlaceholderText = LinkMotionsPlaceholder };
         _linkProblem = new TextBlock { FontSize = 12, Foreground = Palette.Warning, TextWrapping = TextWrapping.Wrap, IsVisible = false };
-        _linkHint = FormGrid.Hint(LinkHintText, Brushes.White);
+        _linkHint = FormGrid.Hint(LinkHintText, Palette.Strong);
 
         // 이야기 폴더 칸의 글이 바뀌는 그 자리에서 맞춘다 — 고르거나 적는 대로 안내가 따라온다.
         _linkStory.PropertyChanged += (_, change) =>

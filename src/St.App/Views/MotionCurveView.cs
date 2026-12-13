@@ -16,10 +16,10 @@ internal sealed class MotionCurveView : Control
     public const double RowHeight = 46;
     private const double Pad = 6;
 
-    private static readonly IBrush Back = Brush.Parse("#17181B");
-    private static readonly IBrush Lane = Brush.Parse("#202226");
-    private static readonly IBrush Rule = Brush.Parse("#44888888");
-    private static readonly IBrush Ink = Brush.Parse("#C8CCD0");
+    private static readonly IBrush Back = Palette.Canvas;
+    private static readonly IBrush Lane = Palette.CanvasLane;
+    private static readonly IBrush Rule = Palette.CanvasRule;
+    private static readonly IBrush Ink = Palette.CanvasInk;
     private static readonly Typeface Face = new(FontFamily.Default);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 

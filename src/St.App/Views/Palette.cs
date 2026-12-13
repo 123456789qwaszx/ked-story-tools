@@ -24,6 +24,32 @@ internal static class Palette
     /// <summary>덮는 화면 — 그 이름의 꼬리표 · 슬롯 후보의 자리 이름(§2.8 M1). 화면 종류의 색과 같다.</summary>
     public static readonly IBrush Overlay = Brush.Parse("#C58AF9");
 
+    /// <summary>강한 글 — 고른 것의 글과 테두리, 설정 · 잇기 창의 설명 글.</summary>
+    public static readonly IBrush Strong = Brushes.White;
+
+    /// <summary>종류의 색 위에 쓰는 글 — 막대 · 고른 박자 딱지의 글.</summary>
+    public static readonly IBrush OnColor = Brushes.Black;
+
+    /// <summary>옅은 경고 바탕 — 다시 볼 줄의 머리.</summary>
+    public static readonly IBrush WarningSoft = Brush.Parse("#33E0B15A");
+
+    /// <summary>좁은 창의 겹친 칸 뒤의 흐린 바탕(§2.21 W2).</summary>
+    public static readonly IBrush Scrim = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0));
+
+    // 직접 그리는 면(타임라인 · 모션 커브) — 바탕 · 트랙 · 눈금 · 글. 테마를 바꿀 때 여기서 함께 바꾼다(§2.21 W5).
+
+    /// <summary>그리는 면의 바탕.</summary>
+    public static readonly IBrush Canvas = Brush.Parse("#17181B");
+
+    /// <summary>그리는 면의 트랙 · 줄의 바탕.</summary>
+    public static readonly IBrush CanvasLane = Brush.Parse("#202226");
+
+    /// <summary>그리는 면의 눈금 · 세로줄.</summary>
+    public static readonly IBrush CanvasRule = Brush.Parse("#44888888");
+
+    /// <summary>그리는 면의 글.</summary>
+    public static readonly IBrush CanvasInk = Brush.Parse("#C8CCD0");
+
     public static readonly FontFamily Mono = new("Cascadia Mono,Consolas,Menlo,monospace");
 
     /// <summary>종류의 색. 연출가의 종류가 아닌 것(세우기 · 소리 · 시간)은 회색이다.</summary>

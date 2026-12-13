@@ -49,7 +49,7 @@ public partial class MainWindow
     // 몸 위에 겹친 칸의 자리를 얹는다 — 흐린 바탕을 누르면 닫힌다.
     private Control BuildBodyHost(Control body)
     {
-        Border scrim = new() { Background = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0)) };
+        Border scrim = new() { Background = Palette.Scrim };
         scrim.PointerPressed += (_, _) => CloseDrawer();
         _drawerLayer.Children.Add(scrim);
         _drawerLayer.Children.Add(_drawer);

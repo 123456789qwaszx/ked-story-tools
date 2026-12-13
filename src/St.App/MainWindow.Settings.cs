@@ -100,14 +100,14 @@ public partial class MainWindow
 
         foreach (Shortcut shortcut in Shortcuts)
         {
-            keys.Add(shortcut.Keys, FormGrid.Hint(shortcut.Does, Brushes.White));
+            keys.Add(shortcut.Keys, FormGrid.Hint(shortcut.Does, Palette.Strong));
         }
 
         FormGrid gestures = new();
 
         foreach ((string name, string does) in Gestures)
         {
-            gestures.Add(name, FormGrid.Hint(does, Brushes.White));
+            gestures.Add(name, FormGrid.Hint(does, Palette.Strong));
         }
 
         return new ScrollViewer

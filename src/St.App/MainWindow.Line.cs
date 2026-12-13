@@ -274,7 +274,7 @@ public partial class MainWindow
         {
             header.Children.Add(new Border
             {
-                Background = Brush.Parse("#33E0B15A"),
+                Background = Palette.WarningSoft,
                 CornerRadius = new CornerRadius(4),
                 Padding = new Thickness(8, 4),
                 Margin = new Thickness(0, 4, 0, 0),
