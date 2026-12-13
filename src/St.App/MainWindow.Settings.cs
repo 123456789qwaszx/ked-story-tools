@@ -129,6 +129,16 @@ public partial class MainWindow
 
     private Control OtherPage()
     {
+        CheckBox dark = new() { Content = "다크 모드", IsChecked = _settings.DarkMode };
+        dark.IsCheckedChanged += (_, _) =>
+        {
+            _settings.DarkMode = dark.IsChecked == true;
+            Palette.ApplyTheme(_settings.DarkMode);
+            _timeline.InvalidateVisual();
+            _curves.InvalidateVisual();
+            _settings.Save(_settingsPath);
+        };
+
         CheckBox onTop = new() { Content = "속성 창을 늘 맨 위에 두기", IsChecked = _settings.ConsoleOnTop };
         onTop.IsCheckedChanged += (_, _) => SetConsoleOnTop(onTop.IsChecked == true);
 
@@ -145,6 +155,9 @@ public partial class MainWindow
             Spacing = 6,
             Children =
             {
+                dark,
+                FormGrid.Hint("끄면 밝은 ClearSky로 돌아갑니다. 다음 실행에도 선택한 테마를 사용합니다.", Palette.Faint),
+                new Border { Height = 6 },
                 onTop,
                 FormGrid.Hint("켜 두면 유니티 · 디렉터를 눌러도 속성 창이 위에 남는다. 끄면 이 툴 창보다만 위에 선다.", Palette.Faint),
                 new Border { Height = 6 },

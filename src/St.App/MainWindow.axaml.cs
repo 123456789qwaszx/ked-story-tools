@@ -54,6 +54,7 @@ public partial class MainWindow : Window
     {
         _settingsPath = settingsPath;
         _settings = ToolSettings.Load(settingsPath);
+        Palette.ApplyTheme(_settings.DarkMode);
         InitializeComponent();
 
         DockPanel shell = new();

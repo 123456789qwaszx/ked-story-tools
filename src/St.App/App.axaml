@@ -4,9 +4,11 @@
              RequestedThemeVariant="Light">
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <ResourceInclude Source="avares://St.App/Themes/ClearSky/Tokens.axaml" />
-            </ResourceDictionary.MergedDictionaries>
+            <FontFamily x:Key="UiFont">avares://St.App/Themes/ClearSky/Fonts#Pretendard, fonts:Inter#Inter, Segoe UI Symbol</FontFamily>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceInclude x:Key="Light" Source="avares://St.App/Themes/ClearSky/Tokens.axaml" />
+                <ResourceInclude x:Key="Dark" Source="avares://St.App/Themes/Dark/Tokens.axaml" />
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
     <Application.Styles>

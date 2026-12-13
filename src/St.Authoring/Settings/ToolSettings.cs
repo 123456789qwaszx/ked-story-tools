@@ -53,6 +53,9 @@ public sealed class ToolSettings
     /// <summary>창의 꼴 — 크기와 양쪽 칸의 폭. 한 번도 닫지 않았으면 null.</summary>
     public WindowLayout? Window { get; set; }
 
+    /// <summary>다크 모드 — 이 PC의 모든 대본에 같은 테마를 쓴다. 처음은 밝은 ClearSky.</summary>
+    public bool DarkMode { get; set; }
+
     /// <summary>속성 창을 늘 맨 위에 두는가 — 끄면 이 툴 창보다만 위(docs/PLAN.md §2.28 C2). 처음은 켜져 있다.</summary>
     public bool ConsoleOnTop { get; set; } = true;
 

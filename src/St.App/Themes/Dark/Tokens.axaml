@@ -1,0 +1,110 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- 검은 창 바탕에 대사와 타임라인을 차콜로 나눈다. -->
+    <SolidColorBrush x:Key="WindowBackground" Color="#08090B" />
+    <SolidColorBrush x:Key="TopBarBackground" Color="#0D0E10" />
+    <Color x:Key="SystemAccentColor">#80C5FF</Color>
+    <Color x:Key="SystemAccentColorDark1">#69B6F7</Color>
+    <Color x:Key="SystemAccentColorDark2">#55A6E5</Color>
+    <Color x:Key="SystemAccentColorDark3">#3996DE</Color>
+    <Color x:Key="SystemAccentColorLight1">#90CCFF</Color>
+    <Color x:Key="SystemAccentColorLight2">#AFDAFF</Color>
+    <Color x:Key="SystemAccentColorLight3">#173C5B</Color>
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    <SolidColorBrush x:Key="ChunkyPrimaryBackground" Color="#80C5FF" />
+    <SolidColorBrush x:Key="ChunkyPrimaryBackgroundHover" Color="#A0D5FF" />
+    <SolidColorBrush x:Key="ChunkyPrimaryBorder" Color="#55A6E5" />
+    <SolidColorBrush x:Key="ChunkyPrimaryForeground" Color="#0A1C2B" />
+    <SolidColorBrush x:Key="ChunkyDangerBackground" Color="#43262A" />
+    <SolidColorBrush x:Key="ChunkyDangerBorder" Color="#41454C" />
+    <SolidColorBrush x:Key="ChunkyDangerBorderHover" Color="#B15C59" />
+    <SolidColorBrush x:Key="ChunkyDangerForeground" Color="#FF9995" />
+    <SolidColorBrush x:Key="ChunkyDisabledBackground" Color="#1C1E21" />
+    <SolidColorBrush x:Key="ChunkyDisabledBorder" Color="#303237" />
+    <SolidColorBrush x:Key="ChunkyDisabledForeground" Color="#848B94" />
+    <SolidColorBrush x:Key="ButtonBackground" Color="#24262A" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#31353B" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#383F48" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#474B53" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7B8998" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#7B8998" />
+    <SolidColorBrush x:Key="ButtonForeground" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#F2F4F6" />
+    <Thickness x:Key="ButtonBorderThemeThickness">1.5</Thickness>
+    <Thickness x:Key="TextControlBorderThemeThickness">1.5</Thickness>
+    <Thickness x:Key="TextControlBorderThemeThicknessFocused">2</Thickness>
+    <Thickness x:Key="ComboBoxBorderThemeThickness">1.5</Thickness>
+    <SolidColorBrush x:Key="TextControlBackground" Color="#111215" />
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#191B1E" />
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#0E0F11" />
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#474B53" />
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#7B8998" />
+    <SolidColorBrush x:Key="TextControlForeground" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#A5ADB7" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#A5ADB7" />
+    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#A5ADB7" />
+    <SolidColorBrush x:Key="ToggleButtonBackground" Color="#24262A" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#31353B" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#383F48" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundChecked" Color="#173C5B" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver" Color="#1C4D74" />
+    <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed" Color="#245E8E" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrush" Color="#474B53" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#7B8998" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#7B8998" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushChecked" Color="#80C5FF" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPointerOver" Color="#80C5FF" />
+    <SolidColorBrush x:Key="ToggleButtonBorderBrushCheckedPressed" Color="#80C5FF" />
+    <SolidColorBrush x:Key="ToggleButtonForeground" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ToggleButtonForegroundChecked" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#24262A" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#31353B" />
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#383F48" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#474B53" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#7B8998" />
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPressed" Color="#7B8998" />
+    <SolidColorBrush x:Key="ComboBoxForeground" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#A5ADB7" />
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#41454C" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundPointerOver" Color="#31353B" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelected" Color="#173C5B" />
+    <SolidColorBrush x:Key="ComboBoxItemBackgroundSelectedPointerOver" Color="#1C4D74" />
+    <SolidColorBrush x:Key="ComboBoxItemForeground" Color="#F2F4F6" />
+    <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="#F2F4F6" />
+
+    <!-- 대사 · 타임라인 · 커맨드. 종류마다 글과 표시용 밝은 색, 막대용 어두운 색을 짝지어 둔다. -->
+    <SolidColorBrush x:Key="StageSurface" Color="#1E1F22" />
+    <SolidColorBrush x:Key="StageRaised" Color="#2A2C30" />
+    <SolidColorBrush x:Key="StageDivider" Color="#393C42" />
+    <SolidColorBrush x:Key="StageDim" Color="#C0C6CE" />
+    <SolidColorBrush x:Key="StageFaint" Color="#9CA6B2" />
+    <SolidColorBrush x:Key="StageWarning" Color="#E5B661" />
+    <SolidColorBrush x:Key="StageEdited" Color="#6FCF97" />
+    <SolidColorBrush x:Key="StageWarningSoft" Color="#3C301F" />
+    <SolidColorBrush x:Key="StageScrim" Color="#88000000" />
+    <SolidColorBrush x:Key="StagePlayhead" Color="#FF796C" />
+    <SolidColorBrush x:Key="StageCanvas" Color="#17181B" />
+    <SolidColorBrush x:Key="StageCanvasLane" Color="#202226" />
+    <SolidColorBrush x:Key="StageCanvasRule" Color="#3B3F46" />
+    <SolidColorBrush x:Key="StageCanvasInk" Color="#D6DAE0" />
+    <SolidColorBrush x:Key="StagePaperBlue" Color="#1C3043" />
+    <SolidColorBrush x:Key="StageCamera" Color="#77C2FF" />
+    <SolidColorBrush x:Key="StagePlacement" Color="#90D995" />
+    <SolidColorBrush x:Key="StageExpression" Color="#FF96BB" />
+    <SolidColorBrush x:Key="StageActing" Color="#FFB46C" />
+    <SolidColorBrush x:Key="StageEmoji" Color="#65DFD3" />
+    <SolidColorBrush x:Key="StageScreen" Color="#D5A3FF" />
+    <SolidColorBrush x:Key="StageCameraFill" Color="#193951" />
+    <SolidColorBrush x:Key="StagePlacementFill" Color="#203F2D" />
+    <SolidColorBrush x:Key="StageExpressionFill" Color="#48273A" />
+    <SolidColorBrush x:Key="StageActingFill" Color="#4B311D" />
+    <SolidColorBrush x:Key="StageEmojiFill" Color="#153F40" />
+    <SolidColorBrush x:Key="StageScreenFill" Color="#3C2B51" />
+</ResourceDictionary>

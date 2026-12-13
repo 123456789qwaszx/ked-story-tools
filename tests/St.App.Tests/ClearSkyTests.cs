@@ -4,6 +4,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using St.App.Views;
+using St.Authoring.Settings;
 
 namespace St.App.Tests;
 
@@ -70,28 +71,121 @@ public class ClearSkyTests
                 }
                 RenderShots.Save(window, "ked-clear-sky");
                 RenderShots.Save(inspector, "ked-inspector");
+                var command = window.PickedCommand;
+                Window settings = window.ShowSettings(SettingsTab.Other);
+                CheckBox dark = DarkOption(settings);
+                Assert.False(dark.IsChecked);
+                dark.IsChecked = true;
+                NarrowTests.Settle(window);
+                Assert.Equal(ThemeVariant.Dark, settings.ActualThemeVariant);
+                Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+                Assert.Equal(ThemeVariant.Dark, inspector.ActualThemeVariant);
+                Assert.Equal(Color.Parse("#1E1F22"), Assert.IsAssignableFrom<ISolidColorBrush>(inspector.Background).Color);
+                Assert.Equal(command, window.PickedCommand);
+                Assert.Same(inspector, window.ConsoleWindow);
+                RenderShots.Save(window, "ked-dark");
+                RenderShots.Save(inspector, "ked-dark-inspector");
+                RenderShots.Save(settings, "ked-dark-settings");
                 window.Width = 1120;
+                NarrowTests.Settle(window);
+                RenderShots.Save(window, "ked-dark-wide");
+                dark.IsChecked = false;
+                Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
+                Assert.Equal(ThemeVariant.Light, inspector.ActualThemeVariant);
+                Assert.Equal(Color.Parse("#FFFEFA"), Assert.IsAssignableFrom<ISolidColorBrush>(inspector.Background).Color);
+                settings.Close();
                 NarrowTests.Settle(window);
                 RenderShots.Save(window, "ked-wide");
             }
             finally
             {
                 window.Close();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Palette.ApplyTheme(false);
                 root.Delete(true);
             }
         });
     }
 
+    private static CheckBox DarkOption(Window settings)
+    {
+        settings.UpdateLayout();
+        return settings.GetVisualDescendants().OfType<CheckBox>().Single(box => Equals(box.Content, "다크 모드"));
+    }
+
     [Fact]
-    public void 여섯_종류의_막대와_고른_앵커의_글은_바탕과_대비가_충분하다()
+    public void 테마는_다시_열어도_남고_바꿔도_넣기_전의_입력과_대본이_그대로다()
     {
         HeadlessUi.Run(() =>
         {
-            foreach (var kind in MainWindow.DirectorKinds)
+            DirectoryInfo root = Directory.CreateTempSubdirectory("st-dark-");
+            string path = Path.Combine(root.FullName, "settings.json");
+            string yarn = Path.Combine(root.FullName, "sample.yarn");
+            File.WriteAllText(yarn, Script);
+            MainWindow window = new(path);
+            try
             {
-                Assert.True(Contrast(Palette.Of(kind), Palette.Fill(kind)) >= 4.5, kind.ToString());
+                window.Show();
+                window.OpenPath(root.FullName);
+                NarrowTests.Settle(window);
+                Assert.True(window.SelectLine("t2"));
+                Assert.True(window.SelectStep("a"));
+                Assert.True(window.OpenAdd());
+                Assert.True(window.QuickAdd("face"));
+                Assert.True(window.TypePending(0, "표정", "07"));
+                var pending = Assert.Single(window.Pending);
+                Window settings = window.ShowSettings(SettingsTab.Other);
+                DarkOption(settings).IsChecked = true;
+                NarrowTests.Settle(window);
+                Assert.True(ToolSettings.Load(path).DarkMode);
+                Assert.Same(pending, Assert.Single(window.Pending));
+                Assert.Contains("07", pending.Values);
+                Assert.Equal(Script, File.ReadAllText(yarn));
+                settings.Close();
+                window.Close();
+
+                window = new MainWindow(path);
+                window.Show();
+                NarrowTests.Settle(window);
+                Assert.Equal(ThemeVariant.Dark, window.ActualThemeVariant);
+                settings = window.ShowSettings(SettingsTab.Other);
+                CheckBox dark = DarkOption(settings);
+                Assert.True(dark.IsChecked);
+                dark.IsChecked = false;
+                Assert.False(ToolSettings.Load(path).DarkMode);
+                Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
             }
-            Assert.True(Contrast(Palette.OnAccent, Palette.PickedEdge) >= 4.5);
+            finally
+            {
+                window.Close();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                Palette.ApplyTheme(false);
+                root.Delete(true);
+            }
+        });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 여섯_종류의_막대와_고른_앵커의_글은_바탕과_대비가_충분하다(bool dark)
+    {
+        HeadlessUi.Run(() =>
+        {
+            try
+            {
+                Palette.ApplyTheme(dark);
+                foreach (var kind in MainWindow.DirectorKinds)
+                {
+                    Assert.True(Contrast(Palette.Of(kind), Palette.Fill(kind)) >= 4.5, kind.ToString());
+                }
+                Assert.True(Contrast(Palette.OnAccent, Palette.PickedEdge) >= 4.5);
+                Assert.True(Contrast(Palette.Faint, Palette.Panel) >= 4.5);
+            }
+            finally
+            {
+                Palette.ApplyTheme(false);
+            }
         });
     }
 

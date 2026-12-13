@@ -1,7 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- ked-story-director의 ClearSky에서 공통으로 쓰는 색과 치수. -->
-    <FontFamily x:Key="UiFont">avares://St.App/Themes/ClearSky/Fonts#Pretendard, fonts:Inter#Inter, Segoe UI Symbol</FontFamily>
     <SolidColorBrush x:Key="WindowBackground" Color="#FAF8F4" />
     <SolidColorBrush x:Key="TopBarBackground" Color="#EEF1F4" />
     <Color x:Key="SystemAccentColor">#0067C0</Color>
