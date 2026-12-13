@@ -78,6 +78,23 @@ public sealed class LineTimeline
         return visible;
     }
 
+    /// <summary>
+    /// 본문의 그 자리(0부터)의 글자가 드러나는 때(초) — 대사의 낱말을 고르면 타임라인에 그 자리를 보인다(docs/PLAN.md §2.25).
+    /// 기준 속도의 보통 재생의 어림이다. 글 밖이면 null.
+    /// </summary>
+    public float? RevealTimeOf(int position)
+    {
+        foreach ((float at, int count) in Reveals)
+        {
+            if (count > position)
+            {
+                return at;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>타자기가 첫 글자를 치는 때(초).</summary>
     public float TypingStart { get; }
 

@@ -1019,6 +1019,14 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 
 **지은 것(2026-12-13).** 도메인 `Composing/BeatWords`(`Split` — 낱말 · 자리 · 이름, `WordAt` — 박자의 자리가 든 낱말, `FirstLabel`). 화면 `MainWindow.Beats.cs`를 낱말로 다시 지었다(`BuildBody` · `ClickWord` · `PickWord` · `PlaceWordBeat` · `MoveBeatToWord` · `AnchorWord`) — 글자 칸은 바늘의 밝힘 때문에 그대로 두고 낱말의 칸으로 묶었다. 고른 낱말(`_pickedWord`)은 앵커 · 커맨드를 고르면 풀린다(`PickedAnchor`의 setter). `OpenAdd`가 고른 낱말이면 박자를 놓고 연다. 타임라인의 `AnchorChoice`가 낱말을 든다(`Name` 없음 + `Word`). `TimelineLayout.PinLabel`은 박자면 그 조각의 첫 낱말. 커맨드의 「앵커」 칸은 `AnchorChoice`로(ArgField는 보이는 이름으로도 고른다). 시험: 도메인 2(`BeatWordsTests`), 화면 `WordTests`(옛 `GlyphTests` — 진짜 마우스로 낱말 누르기 · 고르기만 하고 연출 추가에서 박자 · 되돌리기 · 자리 옮기기 · 비게 된 자리와 Delete · 레일과 고르기 칸의 낱말), 이름을 기대한 시험의 기댓값을 낱말로 고쳤다(`TimelineAnchorTests` · `PaneTests` · `LayersTests` · `MoveAnchorTests` · `StepListTests`).
 
+### 2.25 고른 낱말의 자리를 타임라인에 보인다 (2026-12-13)
+
+**까닭(소유자 12-13)**: "특정 문장을 클릭하면 타임라인의 줄에서 그 문장의 위치가 표기되는 기능도 좋아 보이니 추가하라" — 시안 그림(「온다고만」을 고르면 레일에 칠한 핀과 점선).
+
+**정한 것.** 연출이 없는 낱말을 고르면(§2.24 W1) 레일에 **그 낱말의 첫 글자가 드러나는 때**에 칠한 핀(낱말의 이름)과 점선이 선다. 연출이 걸린 낱말은 이미 그 앵커의 핀이 칠해진다. 어림이다(기준 속도의 보통 재생). 핀은 누를 것이 없다 — 마우스를 올리면 몇 초쯤인지.
+
+**지은 것(2026-12-13).** 도메인 `LineTimeline.RevealTimeOf(자리)`(§2.22 ②의 `Reveals`에서 — 그 글자가 드러나는 때). 화면 `TimelineLayout`의 `WordPin` · `WordPinRect`(앵커의 핀과 겹치면 다음 줄 — 시각의 차례로 놓인 핀들 사이에 끼므로 줄의 끝이 아니라 그 줄의 핀들과 견준다), `TimelineView.DrawWordPin` · `WordPinTipAt`, `MainWindow.WordPin`(다시 볼 줄처럼 타임라인의 글과 대사의 글이 다르면 서지 않는다). 시험: 도메인 1(`RevealTimeOf`), 화면 1(`WordTests` — 진짜 마우스로 낱말을 고르면 핀의 때 · 자리 · 겹치지 않음 · 다른 낱말 · 앵커를 고르면 사라짐), 그림 `r10-word-pin`.
+
 ## 3. 그림
 
 ```

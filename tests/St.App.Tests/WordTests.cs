@@ -122,6 +122,41 @@ public class WordTests
     }
 
     [Fact]
+    public void 낱말을_고르면_타임라인의_레일에_그_낱말이_드러나는_자리가_핀으로_선다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            string original = File.ReadAllText(path);
+            Assert.Null(window.TimelineWordPin);
+
+            int word = Word(window, "온다고만");
+            Click(window, window.WordAt(word));
+
+            // 그 낱말의 첫 글자가 드러나는 때 — 글의 속도로 셈한 어림. 파일은 그대로다.
+            (float seconds, string label) = window.TimelineWordPin!.Value;
+            Assert.Equal("온다고만", label);
+            Assert.Equal(window.ShownTimeline!.RevealTimeOf(window.ShownWords[word].Position)!.Value, seconds, 3);
+            Assert.True(seconds > window.ShownTimeline.Anchors.First(a => a.Name == "a").Open);
+
+            TimelineLayout layout = ((TimelineView)window.TimelineCanvas).Layout!;
+            Assert.True(layout.WordPinRect.Width > 0);
+            Assert.Equal(layout.X(seconds), layout.WordPinRect.Center.X, 0);
+            Assert.False(layout.WordPinRect.Intersects(window.AnchorChipOf("a")!.Value));
+            Assert.Contains("「온다고만」", ((TimelineView)window.TimelineCanvas).WordPinTipAt(layout.WordPinRect.Center));
+            Assert.Equal(original, File.ReadAllText(path));
+            RenderShots.Save(window, "r10-word-pin");
+
+            // 다른 낱말이면 핀이 따라가고, 앵커를 고르면 사라진다(앵커의 핀이 칠해진다).
+            Click(window, window.WordAt(Word(window, "물으면")));
+            Assert.Equal("물으면", window.TimelineWordPin!.Value.Label);
+            Click(window, window.WordAt(Word(window, "손님이")));
+            Assert.Null(window.TimelineWordPin);
+            window.Close();
+        });
+    }
+
+    [Fact]
     public void 새_박자에_아무것도_넣지_않고_다른_낱말이나_다른_줄로_가면_되돌린다()
     {
         HeadlessUi.Run(() =>

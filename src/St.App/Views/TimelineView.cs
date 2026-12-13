@@ -40,6 +40,7 @@ internal sealed class TimelineView : Control
     private IReadOnlySet<CommandAddress> _picked = new HashSet<CommandAddress>();
     private string? _anchor;
     private IReadOnlyDictionary<CommandAddress, string> _labels = new Dictionary<CommandAddress, string>();
+    private (float Seconds, string Label)? _wordPin;
 
     // 점 옆 글이 길면 이만큼에서 자른다 — 고른 점은 다 보인다. 전체는 마우스를 올리면 툴팁으로.
     private const double PointLabelMax = 120;
@@ -86,8 +87,10 @@ internal sealed class TimelineView : Control
         IReadOnlyList<CommandKind> tracks,
         IReadOnlySet<CommandAddress> picked,
         string? anchor = null,
-        IReadOnlyDictionary<CommandAddress, string>? labels = null)
+        IReadOnlyDictionary<CommandAddress, string>? labels = null,
+        (float Seconds, string Label)? wordPin = null)
     {
+        _wordPin = wordPin;
         _timeline = timeline;
         _tracks = tracks;
         _picked = picked;
@@ -114,7 +117,7 @@ internal sealed class TimelineView : Control
 
     /// <summary>지금의 자리 셈. 보일 줄이 없으면 null.</summary>
     internal TimelineLayout? Layout
-        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width, _zoom, _viewStart);
+        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width, _zoom, _viewStart, _wordPin);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -125,7 +128,7 @@ internal sealed class TimelineView : Control
 
         // 폭이 끝없는 자리라면 정한 폭(Width), 없으면 기본 폭. 넓히기는 폭을 늘리지 않는다 — 배수로 셈한다.
         double width = double.IsFinite(availableSize.Width) ? availableSize.Width : double.IsNaN(Width) ? DefaultWidth : Width;
-        return new Size(width, new TimelineLayout(_timeline, _tracks, width).Height);
+        return new Size(width, new TimelineLayout(_timeline, _tracks, width, _zoom, _viewStart, _wordPin).Height);
     }
 
     // ── 입력 ────────────────────────────────────────────────────────────────
@@ -195,7 +198,7 @@ internal sealed class TimelineView : Control
         };
 
         // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다. 눈금 위면 그 자리의 프레임과 초.
-        string? tip = TipOf(hit) ?? RulerTipAt(point) ?? RailTipAt(point);
+        string? tip = TipOf(hit) ?? WordPinTipAt(point) ?? RulerTipAt(point) ?? RailTipAt(point);
 
         if (!Equals(ToolTip.GetTip(this), tip))
         {
@@ -232,6 +235,12 @@ internal sealed class TimelineView : Control
                 return null;
         }
     }
+
+    /// <summary>고른 낱말의 핀 위면 그 설명. 아니면 null.</summary>
+    internal string? WordPinTipAt(Point point)
+        => Layout is { WordPin: { } pin } layout && layout.WordPinRect.Width > 0 && layout.WordPinRect.Contains(point)
+            ? $"「{pin.Label}」 — {TimeText.Format(pin.Seconds)}쯤 드러난다(글의 속도로 셈한 어림) · 「…에 연출 추가」로 여기에 넣는다"
+            : null;
 
     /// <summary>레일 위의 그 자리에서 쳐지는 대사 조각 — 「「손님이 물으면…」 — a 뒤의 글」. 레일 밖이거나 글이 쳐지지 않는 때면 null.</summary>
     internal string? RailTipAt(Point point)
@@ -401,6 +410,7 @@ internal sealed class TimelineView : Control
             }
 
             DrawAnchorChips(context, layout);
+            DrawWordPin(context, layout);
 
             // 줄의 끝 — 넘김을 받는 때.
             double ready = layout.X(timeline.Ready);
@@ -415,6 +425,22 @@ internal sealed class TimelineView : Control
 
             DrawPlayhead(context, layout);
         }
+    }
+
+    // 고른 낱말의 핀(§2.25) — 아직 앵커가 없어 점선으로 내리긋고, 핀은 칠한다(지금 고른 자리).
+    private static void DrawWordPin(DrawingContext context, TimelineLayout layout)
+    {
+        if (layout.WordPin is not { } pin || layout.WordPinRect.Width <= 0)
+        {
+            return;
+        }
+
+        double x = layout.X(pin.Seconds);
+        context.DrawLine(new Pen(Palette.PickedEdge, 1, DashStyle.Dash), new Point(x, 0), new Point(x, layout.Height));
+
+        Rect chip = layout.WordPinRect;
+        context.DrawRectangle(Palette.PickedEdge, new Pen(Palette.PickedEdge, 1), chip, 4, 4);
+        Text(context, pin.Label, new Point(chip.Left + 5, chip.Top + 2), 11, Palette.Strong, MonoFace);
     }
 
     // 바늘 — 눈금의 머리(아래로 향한 세모)와 끝까지 내리긋는 줄.

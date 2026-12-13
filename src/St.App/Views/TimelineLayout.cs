@@ -66,8 +66,10 @@ internal sealed class TimelineLayout
 
     /// <param name="zoom">넓힌 배수 — 1이면 줄 전체가 폭에 맞는다. 1 아래는 1로.</param>
     /// <param name="viewStart">시간 칸의 왼쪽 끝에 오는 시각(초) — 보이는 자리 밖이면 맞춘다.</param>
-    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width, double zoom = 1, float viewStart = 0f)
+    /// <param name="wordPin">고른 낱말(아직 앵커가 없다)의 핀 — 그 낱말이 드러나는 때와 이름(§2.25). 없으면 null.</param>
+    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width, double zoom = 1, float viewStart = 0f, (float Seconds, string Label)? wordPin = null)
     {
+        WordPin = wordPin;
         Timeline = timeline;
         Tracks = tracks;
         Width = Math.Max(width, LabelWidth + RightMargin + 100);
@@ -103,6 +105,28 @@ internal sealed class TimelineLayout
             }
 
             _chips.Add(new Rect(left, RailTop + 2 + row * ChipHeight, chip, ChipHeight - 4));
+        }
+
+        // 고른 낱말의 핀 — 앵커의 핀과 같은 줄 나누기로(겹치면 다음 줄).
+        if (wordPin is { } pin && X(pin.Seconds) >= LabelWidth - 0.5 && X(pin.Seconds) <= Width)
+        {
+            // 시각의 차례로 놓인 앵커의 핀 사이에 끼므로 줄의 끝이 아니라 그 줄의 핀들과 겹치는지 본다.
+            double chip = ChipWidth(pin.Label);
+            double left = Math.Clamp(X(pin.Seconds) - chip / 2, LabelWidth, Math.Max(LabelWidth, Width - chip - 2));
+            int row = 0;
+
+            while (_chips.Any(c => c.Width > 0 && Math.Abs(c.Top - (RailTop + 2 + row * ChipHeight)) < 0.5
+                                   && c.Left < left + chip + ChipGap && left < c.Right + ChipGap))
+            {
+                row++;
+            }
+
+            while (chipEnds.Count <= row)
+            {
+                chipEnds.Add(0);
+            }
+
+            WordPinRect = new Rect(left, RailTop + 2 + row * ChipHeight, chip, ChipHeight - 4);
         }
 
         AnchorRows = Math.Max(1, chipEnds.Count);
@@ -157,6 +181,12 @@ internal sealed class TimelineLayout
         LineAnchorKind.Pre => "열리기 전",
         _ => St.Authoring.Composing.BeatWords.FirstLabel(anchor.Text) ?? anchor.Name,
     };
+
+    /// <summary>고른 낱말의 핀 — 때와 이름. 없으면 null.</summary>
+    public (float Seconds, string Label)? WordPin { get; }
+
+    /// <summary>고른 낱말의 핀의 자리. 없거나 보이는 자리 밖이면 빈 자리(폭 0).</summary>
+    public Rect WordPinRect { get; }
 
     /// <summary>핀이 차지하는 줄의 수.</summary>
     public int AnchorRows { get; }

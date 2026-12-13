@@ -431,7 +431,7 @@ public partial class MainWindow
         // 더할 때는 아래 칸에서 종류를 고르니 빈 트랙이 없어도 된다.
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
         CommandKind[] tracks = DirectorKinds.Where(k => Kinds.Contains(k) && ShownTimeline.Bars.Any(b => b.Kind == k)).ToArray();
-        _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels());
+        _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels(), WordPin());
         SyncAnchorPicker();
 
         // 고른 것이 모션 하나면 그 커브를 막대 아래에 편다 — 같은 시간의 눈금으로.
@@ -452,6 +452,19 @@ public partial class MainWindow
         RefreshTimelineHead();
         RefreshTimingPlay();
     }
+
+    /// <summary>
+    /// 고른 낱말(아직 앵커가 없다)이 타임라인의 어디인가(§2.25) — 그 낱말의 첫 글자가 드러나는 때와 이름. 고른 낱말이 없거나,
+    /// 타임라인의 글과 대사의 글이 다르면(다시 볼 줄의 새 글) null.
+    /// </summary>
+    private (float Seconds, string Label)? WordPin()
+        => _pickedWord is { } index && index < ShownWords.Count && ShownTimeline is { } timeline && timeline.Line.Body == _bodyString
+           && timeline.RevealTimeOf(ShownWords[index].Position) is { } seconds
+            ? (seconds, ShownWords[index].Label)
+            : null;
+
+    /// <summary>타임라인에 선 고른 낱말의 핀 — 때와 이름. 없으면 null(시험 손잡이).</summary>
+    internal (float Seconds, string Label)? TimelineWordPin => _timeline.Layout?.WordPin;
 
     /// <summary>
     /// 타임라인의 지금 앵커 — 고른 커맨드가 있으면 그 커맨드의 앵커, 없으면 고른 앵커(§2.19). 둘 다 없으면 null.

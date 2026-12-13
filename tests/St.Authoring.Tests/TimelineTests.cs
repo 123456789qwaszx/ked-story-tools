@@ -60,6 +60,14 @@ public class TimelineTests
         Assert.Equal(body.Length, timeline.VisibleAt(timeline.TypingEnd));
         Assert.Equal(body.Length, timeline.VisibleAt(99f));
 
+        // 그 자리의 글자가 드러나는 때 — 보이는 글자 수와 맞는다. 글 밖이면 없다.
+        int position = body.IndexOf('둘');
+        float shown = timeline.RevealTimeOf(position)!.Value;
+        Assert.Equal(position + 1, timeline.VisibleAt(shown));
+        Assert.True(timeline.VisibleAt(shown - 0.001f) <= position);
+        Assert.Equal(a.Open, timeline.RevealTimeOf(atA - 1)!.Value, 3);
+        Assert.Null(timeline.RevealTimeOf(body.Length));
+
         // 늦을수록 줄지 않는다.
         int[] visible = Enumerable.Range(0, 60).Select(i => timeline.VisibleAt(i * 0.05f)).ToArray();
         Assert.Equal(visible.OrderBy(v => v), visible);
