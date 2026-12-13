@@ -18,6 +18,7 @@ namespace St.App.Views;
 ///   타임라인에서 끌지 않는다(docs/PLAN.md §2.22 R1 — 속성 칸과 st로 고친다).
 ///   끄는 동안에는 그림만 따라오고, 놓을 때 한 번 고친다 — 끄는 내내 파일에 쓰지 않는다.
 ///   넓힌 배수와 보이는 왼쪽 끝(<see cref="Zoom"/> · <see cref="ViewStart"/>)은 창이 정한다 — 이름 칸은 늘 제자리다.
+///   눈금을 누르고 끌면 바늘이 따른다(<see cref="Scrubbed"/> — §2.22 R3). 바늘은 파일에 쓰지 않는다.
 /// </summary>
 internal sealed class TimelineView : Control
 {
@@ -47,6 +48,9 @@ internal sealed class TimelineView : Control
     private double _zoom = 1;
     private float _viewStart;
 
+    private float? _playhead;
+    private bool _scrubbing;
+
     private TimelineHit _drag = TimelineHit.None;
     private double _dragFrom;
     private double _dragTo;
@@ -57,6 +61,19 @@ internal sealed class TimelineView : Control
 
     /// <summary>앵커의 이름 딱지를 눌렀다 — 그 앵커를 고른다. 파일은 바뀌지 않는다.</summary>
     public event Action<string>? AnchorPicked;
+
+    /// <summary>눈금을 누르거나 끌었다 — 그 시각(초 — 프레임에 맞춘다). 끄는 동안 이어 온다.</summary>
+    public event Action<float>? Scrubbed;
+
+    /// <summary>바늘의 시각(초). 없으면 null.</summary>
+    public float? Playhead => _playhead;
+
+    /// <summary>바늘을 놓거나 걷는다 — 그림만 바뀐다.</summary>
+    public void SetPlayhead(float? seconds)
+    {
+        _playhead = seconds;
+        InvalidateVisual();
+    }
 
     /// <summary>끌어서 고쳤다 — 조작들과, 끈 막대의 주소(막대가 아니면 null).</summary>
     public event Action<IReadOnlyList<LineEdit>, CommandAddress?>? Edited;
@@ -123,6 +140,17 @@ internal sealed class TimelineView : Control
         }
 
         Point point = e.GetPosition(this);
+
+        // 눈금 — 바늘을 그 자리로, 끄는 동안 따른다.
+        if (point.Y < TimelineLayout.RulerHeight && point.X >= TimelineLayout.LabelWidth)
+        {
+            _scrubbing = true;
+            e.Pointer.Capture(this);
+            e.Handled = true;
+            Scrub(layout, point.X);
+            return;
+        }
+
         _drag = layout.HitTest(point);
         _dragFrom = _dragTo = point.X;
         _dragTogether = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -140,6 +168,16 @@ internal sealed class TimelineView : Control
         base.OnPointerMoved(e);
         Point point = e.GetPosition(this);
 
+        if (_scrubbing)
+        {
+            if (Layout is { } scrubbing)
+            {
+                Scrub(scrubbing, point.X);
+            }
+
+            return;
+        }
+
         if (_drag.Kind != TimelineHitKind.None)
         {
             _dragTo = point.X;
@@ -148,7 +186,8 @@ internal sealed class TimelineView : Control
         }
 
         TimelineHit hit = Layout?.HitTest(point) ?? TimelineHit.None;
-        Cursor = hit.Kind switch
+        bool onRuler = point.Y < TimelineLayout.RulerHeight && point.X >= TimelineLayout.LabelWidth;
+        Cursor = onRuler ? new Cursor(StandardCursorType.SizeWestEast) : hit.Kind switch
         {
             TimelineHitKind.Bar or TimelineHitKind.AnchorName => new Cursor(StandardCursorType.Hand),
             TimelineHitKind.BarEnd => new Cursor(StandardCursorType.SizeWestEast),
@@ -214,6 +253,12 @@ internal sealed class TimelineView : Control
         _drag = TimelineHit.None;
         e.Pointer.Capture(null);
 
+        if (_scrubbing)
+        {
+            _scrubbing = false;
+            return;
+        }
+
         if (drag.Kind == TimelineHitKind.None || _timeline is null)
         {
             return;
@@ -246,6 +291,15 @@ internal sealed class TimelineView : Control
         {
             InvalidateVisual();
         }
+    }
+
+    // 바늘을 x의 시각으로 — 프레임에 맞추고 시간축 안으로.
+    private void Scrub(TimelineLayout layout, double x)
+    {
+        float seconds = Math.Min(TimelineEdits.Snap(layout.Seconds(x)), layout.Span);
+        _playhead = seconds;
+        InvalidateVisual();
+        Scrubbed?.Invoke(seconds);
     }
 
     /// <summary>
@@ -338,7 +392,33 @@ internal sealed class TimelineView : Control
             {
                 DrawBar(context, layout, i, dragDelta);
             }
+
+            DrawPlayhead(context, layout);
         }
+    }
+
+    // 바늘 — 눈금의 머리(아래로 향한 세모)와 끝까지 내리긋는 줄.
+    private void DrawPlayhead(DrawingContext context, TimelineLayout layout)
+    {
+        if (_playhead is not { } seconds)
+        {
+            return;
+        }
+
+        double x = layout.X(seconds);
+        context.DrawLine(new Pen(Palette.Playhead, 1.5), new Point(x, TimelineLayout.RulerHeight - 8), new Point(x, layout.Height));
+
+        StreamGeometry head = new();
+
+        using (StreamGeometryContext path = head.Open())
+        {
+            path.BeginFigure(new Point(x - 5, TimelineLayout.RulerHeight - 12), isFilled: true);
+            path.LineTo(new Point(x + 5, TimelineLayout.RulerHeight - 12));
+            path.LineTo(new Point(x, TimelineLayout.RulerHeight - 5));
+            path.EndFigure(isClosed: true);
+        }
+
+        context.DrawGeometry(Palette.Playhead, null, head);
     }
 
     private void DrawRuler(DrawingContext context, TimelineLayout layout)

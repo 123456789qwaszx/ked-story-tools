@@ -44,6 +44,28 @@ public class TimelineTests
     }
 
     [Fact]
+    public void 그_때에_보이는_글자_수는_타자기를_따르고_글자_앵커가_열릴_때_그_글자에_닿는다()
+    {
+        LineTimeline timeline = Timeline(Scripts.Sample);
+        string body = timeline.Line.Body;
+        TimelineAnchor a = timeline.Anchors.Single(x => x.Name == "a");
+
+        Assert.Equal(0, timeline.VisibleAt(0f));
+        Assert.Equal(0, timeline.VisibleAt(timeline.TypingStart - 0.01f));
+        Assert.Equal(1, timeline.VisibleAt(timeline.TypingStart));
+
+        // a가 열리는 때 — a의 글자가 막 보인다. 그 앞까지가 a 앞의 글이다.
+        int atA = timeline.VisibleAt(a.Open);
+        Assert.Equal(a.Text[0], body[atA - 1]);
+        Assert.Equal(body.Length, timeline.VisibleAt(timeline.TypingEnd));
+        Assert.Equal(body.Length, timeline.VisibleAt(99f));
+
+        // 늦을수록 줄지 않는다.
+        int[] visible = Enumerable.Range(0, 60).Select(i => timeline.VisibleAt(i * 0.05f)).ToArray();
+        Assert.Equal(visible.OrderBy(v => v), visible);
+    }
+
+    [Fact]
     public void 막대는_앵커가_열린_때에_지연을_더한_자리에_서고_pause는_막대가_아니다()
     {
         LineTimeline timeline = Timeline(Scripts.Sample);

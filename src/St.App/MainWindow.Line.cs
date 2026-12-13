@@ -225,7 +225,7 @@ public partial class MainWindow
             header.Children.Add(new TextBlock { Text = line.Read.Speaker, FontWeight = FontWeight.SemiBold, FontSize = 15 });
         }
 
-        header.Children.Add(new TextBlock { Text = line.Read.Body, FontSize = 17, TextWrapping = TextWrapping.Wrap });
+        header.Children.Add(BodyTextOf(line));
 
         StackPanel meta = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
         meta.Children.Add(new TextBlock

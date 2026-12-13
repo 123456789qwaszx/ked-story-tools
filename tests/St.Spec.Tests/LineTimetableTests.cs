@@ -35,6 +35,24 @@ namespace Ked.Presentation.Tests
         private static TimetableCommand Command(LineTimetable table, string name) => table.Commands.Single(c => c.Command.Name == name);
 
         [Test]
+        public void 타자기가_덩어리를_보인_때가_차례로_남는다()
+        {
+            // 글: "아, 음…… " 7자 + "이건 비밀인데." 8자. 타자기는 1초에 시작해 글자마다 0.1초.
+            LineRead line = Read(
+                "<<at in fade s2 0.72 0.5s>>",
+                "<<gap in 1s>>",
+                "<<at a face_swap s2 03 0.3s>>",
+                "세이나: [beat=in/]아, 음…… [beat=a/]이건 비밀인데. #line:t");
+
+            LineTimetable table = LineTimetable.Build(line, Flat());
+
+            Assert.That(table.Reveals.Select(r => r.Visible), Is.EqualTo(Enumerable.Range(1, 15)));
+            Assert.That(table.Reveals[0].At, Is.EqualTo(1f).Within(Tolerance), "첫 글자는 타자기가 시작하는 때");
+            Assert.That(table.Reveals[7].At, Is.EqualTo(1.7f).Within(Tolerance), "a가 열리는 때에 여덟째 글자");
+            Assert.That(table.Reveals[14].At, Is.EqualTo(2.4f).Within(Tolerance));
+        }
+
+        [Test]
         public void 앞_앵커와_글_표지와_end의_때()
         {
             // 글: "아, 음…… " 7자 + "이건 비밀인데." 8자.

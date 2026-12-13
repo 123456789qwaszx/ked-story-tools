@@ -125,6 +125,16 @@ namespace Ked.Presentation.Core
         public int OpenFrame => LineTimetable.Frame(Open);
     }
 
+    /// <summary>타자기가 한 덩어리를 보인 때 — 그때부터 글의 앞 Visible 글자가 보인다.</summary>
+    public sealed class TimetableReveal
+    {
+        /// <summary>줄이 도착한 때부터(초).</summary>
+        public float At;
+
+        /// <summary>보이는 글자 수(본문의 앞에서부터).</summary>
+        public int Visible;
+    }
+
     /// <summary>시간표의 커맨드 하나 — 시작하는 때와 길이.</summary>
     public sealed class TimetableCommand
     {
@@ -162,6 +172,9 @@ namespace Ked.Presentation.Core
     {
         public readonly List<TimetableStep> Steps = new();
         public readonly List<TimetableCommand> Commands = new();
+
+        /// <summary>타자기가 덩어리를 보인 때들 — 이른 차례. 툴의 바늘 미리 보기가 "이 때 어디까지 보이나"를 여기서 읽는다.</summary>
+        public readonly List<TimetableReveal> Reveals = new();
 
         /// <summary>타자기가 첫 글자를 치는 때(초).</summary>
         public float TypingStart;
@@ -232,6 +245,7 @@ namespace Ked.Presentation.Core
                         break;
 
                     visible = reveal[unit];
+                    table.Reveals.Add(new TimetableReveal { At = (float)clock, Visible = visible });
                     clock += pacing.DelayAfter(body, reveal, unit);
                     unit++;
                 }

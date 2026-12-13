@@ -40,6 +40,7 @@ public sealed class LineTimeline
         Line = line;
         Anchors = anchors;
         Bars = bars;
+        Reveals = table.Reveals.Select(r => (r.At, r.Visible)).ToArray();
         TypingStart = table.TypingStart;
         TypingEnd = table.TypingEnd;
         Ready = table.Ready;
@@ -52,6 +53,30 @@ public sealed class LineTimeline
 
     /// <summary>막대 — 고른 종류의 커맨드. <c>pause</c>는 막대가 아니라 뒤 막대의 지연이다.</summary>
     public IReadOnlyList<TimelineBar> Bars { get; }
+
+    /// <summary>타자기가 덩어리를 보인 때와 그때 보이는 글자 수 — 이른 차례.</summary>
+    public IReadOnlyList<(float At, int Visible)> Reveals { get; }
+
+    /// <summary>
+    /// 그 때(초)에 본문(<see cref="LineRead.Body"/>)의 앞 몇 글자가 보이는가 — 바늘 미리 보기(docs/PLAN.md §2.22 R3).
+    /// 첫 덩어리 전이면 0, 타자기가 끝났으면 본문 전체. 기준 속도의 보통 재생의 어림이다.
+    /// </summary>
+    public int VisibleAt(float seconds)
+    {
+        int visible = 0;
+
+        foreach ((float at, int count) in Reveals)
+        {
+            if (at > seconds + 0.0005f)
+            {
+                break;
+            }
+
+            visible = count;
+        }
+
+        return visible;
+    }
 
     /// <summary>타자기가 첫 글자를 치는 때(초).</summary>
     public float TypingStart { get; }

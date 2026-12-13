@@ -201,6 +201,14 @@ public partial class MainWindow
             return true;
         }
 
+        // 바늘(미리 보기 · 타이밍 재생)을 걷는다.
+        if (TimelinePlayhead is not null)
+        {
+            StopTimelinePlayback();
+            ShowPlayhead(null);
+            return true;
+        }
+
         return ReleasePicks();
     }
 

@@ -34,6 +34,9 @@ internal static class Palette
     public static readonly IBrush WarningSoft = Brush.Parse("#33E0B15A");
 
     /// <summary>좁은 창의 겹친 칸 뒤의 흐린 바탕(§2.21 W2).</summary>
+    /// <summary>타임라인의 바늘(미리 보기 · 타이밍 재생의 지금) — 노란 끝줄과 갈리게 붉다.</summary>
+    public static readonly IBrush Playhead = Brush.Parse("#E5484D");
+
     public static readonly IBrush Scrim = new SolidColorBrush(Color.FromArgb(0x55, 0, 0, 0));
 
     // 직접 그리는 면(타임라인 · 모션 커브) — 바탕 · 트랙 · 눈금 · 글. 테마를 바꿀 때 여기서 함께 바꾼다(§2.21 W5).

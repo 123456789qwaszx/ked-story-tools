@@ -43,7 +43,7 @@ public partial class MainWindow
         new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
         new(Key.Right, KeyModifiers.Alt, "Alt+→", "고른 커맨드를 뒤 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(+1) is not null),
         new(Key.H, KeyModifiers.Control, "Ctrl+H", "고른 커맨드를 이 줄에서 접어 두거나 꺼낸다(카드를 골랐으면 카드째 — 되돌리기 한 칸)", false, w => w.FoldPicked() is not null),
-        new(Key.Escape, KeyModifiers.None, "Esc", "좁은 창의 겹친 칸을 닫는다 → 아래 칸을 닫는다(쓴 고침은 그대로) → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
+        new(Key.Escape, KeyModifiers.None, "Esc", "좁은 창의 겹친 칸을 닫는다 → 아래 칸을 닫는다(쓴 고침은 그대로) → 타임라인의 바늘을 걷는다 → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
     ];
 
     // 표에는 없지만 손으로 하는 것 — F1의 창에 함께 보인다.
@@ -57,6 +57,7 @@ public partial class MainWindow
         ("막대의 오른쪽 끝 끌기", "길이"),
         ("Ctrl+굴리기", "타임라인을 넓히고 좁힌다 — 마우스 자리를 기준으로(눈금 왼쪽의 − ＋ 맞춤도 같다)"),
         ("Shift+굴리기", "넓힌 타임라인을 가로로"),
+        ("타임라인의 눈금 끌기", "바늘이 따르고 대사가 그 때까지만 밝다(미리 보기 — 파일은 그대로). 타임라인 머리의 ▶는 바늘을 줄의 끝까지 흘린다"),
         ("에피소드의 머리 누르기", "그 에피소드를 접고 편다"),
     ];
 

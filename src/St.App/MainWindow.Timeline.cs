@@ -236,6 +236,7 @@ public partial class MainWindow
         _timeline.BarPicked += PickCommand;
         _timeline.AnchorPicked += PickStep;
         _timeline.Edited += OnTimelineEdited;
+        BuildPlayhead();
         _timeline.SizeChanged += (_, _) => PlaceAnchorPicker();
 
         // 앵커 고르기 — 닫힌 칸에는 이름만, 펼치면 설명까지.
@@ -330,6 +331,7 @@ public partial class MainWindow
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
         DockPanel.SetDock(_timelineFold, Dock.Left);
+        DockPanel.SetDock(_timingPlay, Dock.Left);
         DockPanel.SetDock(_addLink, Dock.Left);
         DockPanel.SetDock(_speedRow, Dock.Right);
         _timelineCaption.Margin = new Thickness(8, 0, 0, 0);
@@ -337,6 +339,7 @@ public partial class MainWindow
         _addLink.IsVisible = false;
         _addLink.Click += (_, _) => OpenAdd();
         head.Children.Add(_timelineFold);
+        head.Children.Add(_timingPlay);
         head.Children.Add(_addLink);
         head.Children.Add(_speedRow);
         head.Children.Add(_timelineCaption);
@@ -373,6 +376,12 @@ public partial class MainWindow
     {
         if (line is null)
         {
+            // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 바늘을 남긴다(§2.20 B5의 _reloading).
+            if (!_reloading)
+            {
+                ForgetPlayhead();
+            }
+
             ShownTimeline = null;
             ShownMotion = null;
             _timeline.Show(null, [], new HashSet<CommandAddress>());
@@ -381,6 +390,7 @@ public partial class MainWindow
             _timeline.IsHitTestVisible = false;
             _motionCaption.IsVisible = false;
             RefreshTimelineHead();
+            RefreshTimingPlay();
             return;
         }
 
@@ -398,6 +408,7 @@ public partial class MainWindow
         {
             _viewLine = viewLine;
             _timeline.SetView(TimelineZoom, 0f);
+            ForgetPlayhead();
         }
 
         // 트랙은 켜진 종류만 — 종류 필터가 트랙을 접고 편다.
@@ -420,7 +431,9 @@ public partial class MainWindow
 
         _motionCaption.IsVisible = ShownMotion is not null && !TimelineCollapsed;
         _motionCaption.Text = ShownMotion is { } motion ? MotionCaption(motion) : null;
+        ApplyBodyReveal();
         RefreshTimelineHead();
+        RefreshTimingPlay();
     }
 
     /// <summary>
@@ -507,8 +520,9 @@ public partial class MainWindow
     private void RefreshTimelineHead()
     {
         _timelineFold.Content = TimelineCollapsed ? "▸ 타임라인" : "▾ 타임라인";
+        string needle = TimelinePlayhead is { } at ? $"바늘 {TimeText.Format(at)} · " : string.Empty;
         _timelineCaption.Text = ShownTimeline is { } timeline
-            ? $"줄의 길이 {TimeText.Format(timeline.Ready)}{(TimelineCollapsed ? string.Empty : " · 기준 속도의 보통 재생 · 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림")}"
+            ? $"{needle}줄의 길이 {TimeText.Format(timeline.Ready)}{(TimelineCollapsed ? string.Empty : " · 기준 속도의 보통 재생 · 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림")}"
             : TimelineCollapsed ? string.Empty : "줄을 고르면 선다";
 
         if (!_speed.IsFocused)
