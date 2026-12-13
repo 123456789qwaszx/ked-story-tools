@@ -46,7 +46,7 @@ public partial class MainWindow
     /// <summary>"할 일" 필터에서 켜진 것 — 하나라도 켜면 그 할 일이 있는 줄만 목록에 선다.</summary>
     internal IReadOnlySet<Todo> Todos => _todoButtons.Where(b => b.Value.Button.IsChecked == true).Select(b => b.Key).ToHashSet();
 
-    /// <summary>고른 장면에서 그 할 일이 있는 줄의 수 — 단추에 적힌 수.</summary>
+    /// <summary>고른 범위에서 그 할 일이 있는 줄의 수 — 단추에 적힌 수.</summary>
     internal IReadOnlyDictionary<Todo, int> TodoCounts { get; private set; } = new Dictionary<Todo, int>();
 
     /// <summary>가운데에 편 줄의 다시 볼 것 — 옛 글과 새 글. 없으면 null.</summary>
@@ -105,13 +105,13 @@ public partial class MainWindow
             .ToList();
     }
 
-    /// <summary>단추의 수와 덮어쓰기의 자리를 지금의 장면 · 지금의 합치기에 맞춘다.</summary>
-    private void RefreshTodo(StoryScene? scene)
+    /// <summary>단추의 수와 덮어쓰기의 자리를 지금의 범위 · 지금의 합치기에 맞춘다.</summary>
+    private void RefreshTodo(IReadOnlyList<LibraryLine> range)
     {
         bool layered = _session?.Layers is not null;
         _todoRow.IsVisible = layered;
 
-        List<LibraryLine> lines = layered && scene is not null ? scene.Episodes.SelectMany(e => e.Lines).ToList() : [];
+        IReadOnlyList<LibraryLine> lines = layered ? range : [];
         Dictionary<Todo, int> counts = [];
 
         foreach ((Todo todo, string label) in TodoLabels)

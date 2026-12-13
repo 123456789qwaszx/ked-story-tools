@@ -68,7 +68,7 @@ public class MainWindowTests
     }
 
     [Fact]
-    public void 폴더를_열면_첫_챕터의_첫_장면이_서고_다음에_켜면_다시_열린다()
+    public void 폴더를_열면_첫_챕터가_장면째_펼쳐지고_다음에_켜면_다시_열린다()
     {
         HeadlessUi.Run(() =>
         {
@@ -79,16 +79,18 @@ public class MainWindowTests
             window.Show();
             window.OpenPath(folder);
 
+            // 처음 범위는 챕터 — 그 챕터의 모든 장면 · 에피소드가 선다(§2.17 L2).
+            Assert.Equal(SearchScope.Chapter, window.Scope);
             Assert.Equal("ch01", window.Chapter!.Id);
-            Assert.Equal("무대", window.Scene!.Name);
-            Assert.Equal(new[] { "막이 오른다", "갈래" }, window.ListedEpisodes.Select(e => e.Title));
-            Assert.Equal(new[] { "t1", "t2", "t3" }, window.ListedLines.Select(l => l.Id));
+            Assert.Equal(new[] { "stage", "lobby" }, window.ListedScenes.Select(h => h.Scene.Id));
+            Assert.Equal(new[] { "막이 오른다", "갈래", "로비에서" }, window.ListedEpisodes.Select(e => e.Title));
+            Assert.Equal(new[] { "t1", "t2", "t3", "u1" }, window.ListedLines.Select(l => l.Id));
             Assert.Equal(folder, ToolSettings.Load(settings).LastPath);
             window.Close();
 
             MainWindow again = new(settings);
             again.Show();
-            Assert.Equal(3, again.ListedLines.Count);
+            Assert.Equal(4, again.ListedLines.Count);
             again.Close();
         });
     }
@@ -99,6 +101,9 @@ public class MainWindowTests
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open(Folder());
+            window.SetScope(SearchScope.Scene);
+            Assert.Equal("무대", window.Scene!.Name);
+            Assert.Equal(new[] { "t1", "t2", "t3" }, window.ListedLines.Select(l => l.Id));
 
             Assert.True(window.SelectEpisode("ch01_stage_01a"));
             Assert.Equal(new[] { "t3" }, window.ListedLines.Select(l => l.Id));
@@ -125,7 +130,7 @@ public class MainWindowTests
 
             window.SearchFor(string.Empty);
             window.SetOnlyWithKind(true);
-            Assert.Equal(new[] { "t1", "t2" }, window.ListedLines.Select(l => l.Id));
+            Assert.Equal(new[] { "t1", "t2", "u1" }, window.ListedLines.Select(l => l.Id));
 
             window.SetKinds(CommandKind.Camera);
             Assert.Equal(new[] { "t1" }, window.ListedLines.Select(l => l.Id));

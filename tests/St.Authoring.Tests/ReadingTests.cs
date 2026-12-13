@@ -125,6 +125,27 @@ public class ReadingTests
     }
 
     [Fact]
+    public void 챕터와_대본_전체에서_찾으면_장면마다_찾은_것이_온다()
+    {
+        ScriptLibrary library = ScriptLibrary.Open(StoryFolder());
+        StoryChapter chapter = library.Chapters[0];
+
+        // 찾는 말이 없으면 장면이 모두 펼쳐진다(대본에 없는 에피소드도 머리로 남는다).
+        IReadOnlyList<SceneHits> all = chapter.Search(null);
+        Assert.Equal(new[] { "market", "welcome" }, all.Select(h => h.Scene.Id));
+        Assert.Equal(new[] { 2, 2 }, all.Select(h => h.Episodes.Count));
+        Assert.Equal(4, chapter.LineCount);
+
+        // 맞는 줄이 없는 장면은 빠진다.
+        Assert.Equal(new[] { "market" }, chapter.Search("하나").Select(h => h.Scene.Id));
+        Assert.Equal(new[] { "market" }, chapter.Search(null, new HashSet<CommandKind> { CommandKind.Camera }).Select(h => h.Scene.Id));
+
+        // 대본 전체 — 진행 파일에 없는 대본의 챕터까지.
+        Assert.Equal(new[] { "ch01", "ch01", ScriptLibrary.LooseChapterId }, library.Search(null).Select(h => h.Chapter.Id));
+        Assert.Equal(new[] { "w1" }, library.Search("w1").SelectMany(h => h.Episodes).SelectMany(e => e.Lines).Select(l => l.Id));
+    }
+
+    [Fact]
     public void 장면_안에서_대사_글과_화자와_LineId로_찾는다()
     {
         StoryScene market = ScriptLibrary.Open(StoryFolder()).Chapters[0].Scenes[0];

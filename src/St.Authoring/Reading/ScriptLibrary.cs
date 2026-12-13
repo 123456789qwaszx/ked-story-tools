@@ -69,7 +69,34 @@ public sealed record StoryScene(string Id, string Name, IReadOnlyList<StoryEpiso
 }
 
 /// <summary>챕터 하나 — 진행 파일(<c>*.progression.json</c>) 하나다.</summary>
-public sealed record StoryChapter(string Id, string Name, IReadOnlyList<StoryScene> Scenes);
+public sealed record StoryChapter(string Id, string Name, IReadOnlyList<StoryScene> Scenes)
+{
+    public int LineCount => Scenes.Sum(s => s.LineCount);
+
+    /// <summary>
+    /// 챕터 안의 모든 장면에서 줄을 찾는다(docs/PLAN.md §2.17 L2) — 장면마다 <see cref="StoryScene.Search"/>를 부른다.
+    /// 거르는 것이 있으면 맞는 줄이 없는 장면은 빠진다.
+    /// </summary>
+    public IReadOnlyList<SceneHits> Search(string? query, IReadOnlySet<CommandKind>? withKinds = null)
+    {
+        bool narrowing = !string.IsNullOrWhiteSpace(query) || withKinds is not null;
+
+        return [.. Scenes
+            .Select(scene => new SceneHits(this, scene, scene.Search(query, withKinds)))
+            .Where(hits => !narrowing || hits.Episodes.Count > 0)];
+    }
+}
+
+/// <summary>찾는 범위(docs/PLAN.md §2.17 L2) — 고른 장면 하나 · 고른 챕터 하나 · 대본 전체.</summary>
+public enum SearchScope
+{
+    Scene,
+    Chapter,
+    All,
+}
+
+/// <summary>장면 하나에서 찾은 것 — 맞는 줄만 든 에피소드의 목록과, 그 장면 · 챕터.</summary>
+public sealed record SceneHits(StoryChapter Chapter, StoryScene Scene, IReadOnlyList<StoryEpisode> Episodes);
 
 /// <summary>이야기 차례의 자리 하나 — 줄과 그 줄이 든 챕터 · 장면 · 에피소드. <see cref="Index"/>는 에피소드 안에서 몇째 줄인가(0부터).</summary>
 public sealed record StoryPlace(StoryChapter Chapter, StoryScene Scene, StoryEpisode Episode, LibraryLine Line, int Index);
@@ -128,6 +155,10 @@ public sealed partial class ScriptLibrary
         [.. Chapters.SelectMany(c => c.Scenes.SelectMany(s => s.Episodes.SelectMany(e => e.Lines.Select((l, i) => new StoryPlace(c, s, e, l, i)))))];
 
     private IReadOnlyList<StoryPlace>? _storyLines;
+
+    /// <summary>대본 전체에서 줄을 찾는다(§2.17 L2) — 챕터마다 <see cref="StoryChapter.Search"/>를 부른다.</summary>
+    public IReadOnlyList<SceneHits> Search(string? query, IReadOnlySet<CommandKind>? withKinds = null)
+        => [.. Chapters.SelectMany(c => c.Search(query, withKinds))];
 
     /// <summary>대사 줄의 수 — 모든 파일.</summary>
     public int LineCount => Files.Sum(f => f.Read.Lines.Count);

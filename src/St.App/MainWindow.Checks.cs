@@ -22,7 +22,7 @@ public partial class MainWindow
     /// <summary>"점검" 단추가 켜져 있는가 — 켜면 걸린 것이 있는 줄만 목록에 선다.</summary>
     internal bool CheckFilterOn => _checkFilter?.IsChecked == true;
 
-    /// <summary>고른 장면에서 점검에 걸린 줄의 수 — 단추에 적힌 수.</summary>
+    /// <summary>고른 범위에서 점검에 걸린 줄의 수 — 단추에 적힌 수.</summary>
     internal int CheckedLineCount { get; private set; }
 
     /// <summary>가운데에 편 줄의 점검 — 걸린 것의 글.</summary>
@@ -77,10 +77,10 @@ public partial class MainWindow
             .ToList();
     }
 
-    /// <summary>단추의 수를 지금의 장면에 맞춘다.</summary>
-    private void RefreshChecks(StoryScene? scene)
+    /// <summary>단추의 수를 지금의 범위에 맞춘다.</summary>
+    private void RefreshChecks(IReadOnlyList<LibraryLine> range)
     {
-        CheckedLineCount = scene?.Episodes.SelectMany(e => e.Lines).Count(l => ChecksOf(l).Count > 0) ?? 0;
+        CheckedLineCount = range.Count(l => ChecksOf(l).Count > 0);
         _checkText.Text = $"점검 {CheckedLineCount}";
         _checkText.Foreground = CheckedLineCount > 0 ? Palette.Warning : Palette.Faint;
     }

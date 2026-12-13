@@ -1,6 +1,7 @@
 using Avalonia.Headless;
 using Avalonia.Input;
 using Ked.Presentation.Core;
+using St.Authoring.Reading;
 
 namespace St.App.Tests;
 
@@ -45,7 +46,9 @@ public class NavigationTests
         File.WriteAllText(Path.Combine(dir, "yarn", "ch01_lobby.yarn"), Lobby);
         File.WriteAllText(Path.Combine(dir, "yarn", "ch02_hall.yarn"), Hall);
 
-        MainWindow window = new(Path.Combine(Directory.CreateTempSubdirectory("st-nav-set-").FullName, "settings.json"));
+        string settings = Path.Combine(Directory.CreateTempSubdirectory("st-nav-set-").FullName, "settings.json");
+        MainWindow window = new(settings);
+        Settings.Add(window, settings);
         window.Show();
         window.OpenPath(dir);
         return window;
@@ -53,12 +56,17 @@ public class NavigationTests
 
     private static string? Shown(MainWindow window) => window.ShownOutline?.Line.LineId;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<MainWindow, string> Settings = [];
+
+    private static string SettingsOf(MainWindow window) => Settings.TryGetValue(window, out string? path) ? path : throw new InvalidOperationException();
+
     [Fact]
     public void Space는_이야기_차례로_에피소드_장면_챕터를_넘어가고_R은_거꾸로_간다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
+            window.SetScope(SearchScope.Scene);
 
             // 고른 줄이 없으면 목록의 첫 줄.
             Assert.True(window.PressKey(Key.Space));
@@ -116,6 +124,7 @@ public class NavigationTests
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
+            window.SetScope(SearchScope.Scene);
             Assert.True(window.SelectEpisode("ch01_stage_01"));
             Assert.True(window.SelectLine("a2"));
 
@@ -137,11 +146,11 @@ public class NavigationTests
             Assert.True(window.ListNarrowed);
             Assert.True(window.SelectLine("a1"));
 
-            // a2(커맨드가 없다)를 건너 a3, 그다음은 이 장면의 목록 끝이다.
+            // a2 · b1(커맨드가 없다)를 건너 a3, 그다음은 이 챕터의 목록 끝이다 — 다음 챕터(c1)로 넘어가지 않는다.
             Assert.True(window.PressKey(Key.Space));
             Assert.Equal("line:a3", Shown(window));
             Assert.False(window.PressKey(Key.Space));
-            Assert.Equal("stage", window.Scene!.Id);
+            Assert.Equal("ch01", window.Chapter!.Id);
             window.Close();
         });
     }
@@ -171,6 +180,96 @@ public class NavigationTests
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             Assert.Equal("line:a1", Shown(window));
             window.Close();
+        });
+    }
+
+    [Fact]
+    public void 챕터_범위에서는_장면_머리를_달아_모두_펼치고_다음_챕터로_넘어가면_챕터_칸이_따라온다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+
+            Assert.Equal(SearchScope.Chapter, window.Scope);
+            Assert.Equal((true, false), window.PickersShown);
+            Assert.Equal(
+                new[] { "장면:무대", "에피소드:막이 오른다", "에피소드:갈래", "장면:로비", "에피소드:로비에서" },
+                window.ListedHeaders);
+            Assert.Equal("4줄 / 이 챕터 4줄 · 장면 2/2", window.ListCountText);
+            RenderShots.Save(window, "l2-chapter");
+
+            // 찾는 말은 챕터의 모든 장면에서 — 맞는 줄이 없는 장면은 빠진다.
+            window.SearchFor("넷");
+            Assert.Equal(new[] { "b1" }, window.ListedLines.Select(l => l.Id));
+            Assert.Equal(new[] { "장면:로비", "에피소드:로비에서" }, window.ListedHeaders);
+            window.SearchFor(string.Empty);
+
+            // 장면의 머리를 접는다 — Space로 들어가면 편다.
+            window.ToggleScene("ch01", "lobby");
+            Assert.True(window.IsSceneCollapsed("ch01", "lobby"));
+            Assert.DoesNotContain(window.VisibleLines, l => l.Id == "b1");
+            Assert.True(window.SelectLine("a3"));
+            Assert.True(window.PressKey(Key.Space));
+            Assert.Equal("line:b1", Shown(window));
+            Assert.False(window.IsSceneCollapsed("ch01", "lobby"));
+
+            Assert.True(window.PressKey(Key.Space));
+            Assert.Equal("line:c1", Shown(window));
+            Assert.Equal("ch02", window.Chapter!.Id);
+            Assert.Equal(new[] { "장면:대전당", "에피소드:대전당" }, window.ListedHeaders);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 전체_범위에서는_챕터_머리까지_달고_모든_챕터에서_찾는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            window.SetScope(SearchScope.All);
+
+            Assert.Equal((false, false), window.PickersShown);
+            Assert.Equal(new[] { "a1", "a2", "a3", "b1", "c1" }, window.ListedLines.Select(l => l.Id));
+            Assert.Equal("챕터:1편", window.ListedHeaders[0]);
+            Assert.Contains("챕터:2편", window.ListedHeaders);
+            Assert.Equal("5줄 / 전체 5줄 · 장면 3/3", window.ListCountText);
+
+            window.SearchFor("하나");
+            Assert.Equal(new[] { "a1", "c1" }, window.ListedLines.Select(l => l.Id));
+            Assert.Equal(new[] { "챕터:1편", "장면:무대", "에피소드:막이 오른다", "챕터:2편", "장면:대전당", "에피소드:대전당" }, window.ListedHeaders);
+            RenderShots.Save(window, "l2-all-search");
+
+            // 좁힌 목록에서는 찾은 것 사이를 넘긴다 — 챕터를 건너서도.
+            Assert.True(window.SelectLine("a1"));
+            Assert.True(window.PressKey(Key.Space));
+            Assert.Equal("line:c1", Shown(window));
+
+            window.ToggleChapter("ch01");
+            Assert.Equal(new[] { "c1" }, window.VisibleLines.Select(l => l.Id));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 범위를_바꿔도_고른_줄은_그대로이고_범위는_설정에_남는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            Assert.True(window.SelectLine("b1"));
+
+            // 장면 범위로 — 고르는 칸이 그 줄의 장면으로 옮겨 간다.
+            window.SetScope(SearchScope.Scene);
+            Assert.Equal((true, true), window.PickersShown);
+            Assert.Equal("lobby", window.Scene!.Id);
+            Assert.Equal("line:b1", Shown(window));
+
+            window.SetScope(SearchScope.All);
+            Assert.Equal("line:b1", Shown(window));
+            window.Close();
+
+            Assert.Equal(SearchScope.All, St.Authoring.Settings.ToolSettings.Load(SettingsOf(window)).ListScope);
         });
     }
 }
