@@ -25,10 +25,10 @@ public partial class MainWindow
         new(Key.Z, KeyModifiers.Control, "Ctrl+Z", "되돌리기 — 마지막 고침을 되돌려 파일에 쓴다", false, w => w.Undo()),
         new(Key.Y, KeyModifiers.Control, "Ctrl+Y", "다시 하기", false, w => w.Redo()),
         new(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl+Shift+Z", "다시 하기", false, w => w.Redo()),
-        new(Key.F2, KeyModifiers.None, "F2", "카탈로그 칸(있는 커맨드와 카드)을 접고 편다", true, w => w.ToggleCatalog()),
+        new(Key.F2, KeyModifiers.None, "F2", "카탈로그 칸(있는 커맨드와 카드)을 접고 편다 — 좁은 창이면 겹친 칸으로 연다", true, w => w.ToggleCatalog()),
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
         new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 목록의 맨 위 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
-        new(Key.F3, KeyModifiers.None, "F3", "줄 목록 칸을 접고 편다(접으면 왼쪽에 띠가 남는다)", true, w => w.ToggleLibrary()),
+        new(Key.F3, KeyModifiers.None, "F3", "줄 목록 칸을 접고 편다(접으면 왼쪽에 띠가 남는다) — 좁은 창이면 겹친 칸으로 연다", true, w => w.ToggleLibrary()),
         new(Key.F4, KeyModifiers.None, "F4", "속성(고른 커맨드 · 앵커의 칸)을 열고 닫는다 — 아래 칸, 또는 오른쪽에 두었으면 그 칸", true, w => w.ToggleInspectorArea()),
         new(Key.F, KeyModifiers.Control, "Ctrl+F", "줄 찾기 — 목록 칸을 펴고 찾기 칸으로. 고른 범위(장면 · 챕터 · 전체)에서 찾는다", true, w => w.FocusSearch()),
         new(Key.Space, KeyModifiers.None, "Space", "다음 줄로 — 이야기 차례로(에피소드 · 장면 · 챕터를 넘어간다). 목록을 좁혀 두었으면 목록의 다음 줄로", false, w => w.StepLine(+1), Early: true),
@@ -43,7 +43,7 @@ public partial class MainWindow
         new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
         new(Key.Right, KeyModifiers.Alt, "Alt+→", "고른 커맨드를 뒤 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(+1) is not null),
         new(Key.H, KeyModifiers.Control, "Ctrl+H", "고른 커맨드를 이 줄에서 접어 두거나 꺼낸다(카드를 골랐으면 카드째 — 되돌리기 한 칸)", false, w => w.FoldPicked() is not null),
-        new(Key.Escape, KeyModifiers.None, "Esc", "아래 칸을 닫는다(쓴 고침은 그대로) — 닫혀 있으면 고른 것을 놓는다", false, w => w.CloseOrRelease()),
+        new(Key.Escape, KeyModifiers.None, "Esc", "좁은 창의 겹친 칸을 닫는다 → 아래 칸을 닫는다(쓴 고침은 그대로) → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
     ];
 
     // 표에는 없지만 손으로 하는 것 — F1의 창에 함께 보인다.

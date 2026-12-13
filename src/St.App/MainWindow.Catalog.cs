@@ -87,7 +87,7 @@ public partial class MainWindow
     }
 
     /// <summary>카탈로그 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
-    internal double CatalogWidth => _catalogOpen ? _body.ColumnDefinitions[6].Width.Value : _catalogWidth;
+    internal double CatalogWidth => CatalogShowing && _body.ColumnDefinitions[6].Width.Value > 0 ? _body.ColumnDefinitions[6].Width.Value : _catalogWidth;
 
     private Control BuildCatalogPanel()
     {
@@ -186,7 +186,12 @@ public partial class MainWindow
             return false;
         }
 
-        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성의 자리(아래 칸 · 오른쪽 칸)에 선다.
+        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성의 자리(아래 칸 · 오른쪽 칸)에 선다. 좁은 창의 겹친 칸이었으면 닫는다.
+        if (_drawerKind == DrawerKind.Catalog)
+        {
+            CloseDrawer();
+        }
+
         StartAdd(entry);
         return true;
     }
@@ -331,40 +336,76 @@ public partial class MainWindow
         RefreshCatalogColumn();
     }
 
-    /// <summary>카탈로그 칸을 펴거나 접는다 — 접으면 폭을 기억해 두었다가 펼 때 돌려준다.</summary>
+    /// <summary>카탈로그 칸을 펴거나 접는다(사람이 정한 것) — 접으면 폭을 기억해 두었다가 펼 때 돌려준다. 좁은 창이면 칸은 숨은 채다(F2는 겹친 칸).</summary>
     internal void SetCatalogOpen(bool open)
     {
-        if (open == _catalogOpen)
+        if (open != _catalogOpen)
         {
-            _catalogMenuItem.IsChecked = open;
-            return;
-        }
-
-        if (!open)
-        {
-            _catalogWidth = _body.ColumnDefinitions[6].Width.Value;
-        }
-
-        _catalogOpen = open;
-        _body.ColumnDefinitions[5].Width = new GridLength(open ? 4 : 0);
-        _body.ColumnDefinitions[6].MinWidth = open ? CatalogMin : 0;
-        _body.ColumnDefinitions[6].Width = new GridLength(open ? _catalogWidth : 0);
-
-        if (_catalogColumn is not null)
-        {
-            _catalogColumn.IsVisible = open;
+            CaptureCatalogWidth();
+            _catalogOpen = open;
+            ApplyCatalogColumn();
+            ApplyCompact();
         }
 
         _catalogMenuItem.IsChecked = open;
     }
 
+    // 카탈로그의 열이 서는가 — 펴 두기로 했고 · 좁은 창이 아니고 · 겹친 칸에 나가 있지 않을 때.
+    private bool CatalogShowing => _catalogOpen && !_catalogCompact && _drawerKind != DrawerKind.Catalog;
+
+    // 열이 서 있었으면 그 폭(가름대로 끈 것)을 기억한다 — 접거나 숨기기 전에.
+    private void CaptureCatalogWidth()
+    {
+        if (_body.ColumnDefinitions[6].Width.Value > 0)
+        {
+            _catalogWidth = _body.ColumnDefinitions[6].Width.Value;
+        }
+    }
+
+    private void ApplyCatalogColumn()
+    {
+        bool showing = CatalogShowing;
+
+        if (!showing)
+        {
+            CaptureCatalogWidth();
+        }
+
+        _body.ColumnDefinitions[5].Width = new GridLength(showing ? 4 : 0);
+        _body.ColumnDefinitions[6].MinWidth = showing ? CatalogMin : 0;
+        _body.ColumnDefinitions[6].Width = new GridLength(showing ? _catalogWidth : 0);
+
+        if (_catalogColumn is not null && _drawerKind != DrawerKind.Catalog)
+        {
+            _catalogColumn.IsVisible = showing;
+        }
+
+        _catalogMenuItem.IsChecked = _catalogOpen;
+    }
+
+    // F2 · 메뉴 — 좁은 창이면 겹친 칸을 열고 닫는다, 아니면 칸을 펴고 접는다.
     private bool ToggleCatalog()
     {
+        if (_catalogCompact)
+        {
+            if (_drawerKind == DrawerKind.Catalog)
+            {
+                CloseDrawer();
+            }
+            else
+            {
+                OpenCatalogDrawer();
+            }
+
+            _catalogMenuItem.IsChecked = _catalogOpen;
+            return true;
+        }
+
         SetCatalogOpen(!_catalogOpen);
         return true;
     }
 
-    /// <summary>카탈로그 칸의 폭을 정한다 — 너무 좁은 값은 받지 않는다. 접어 두었으면 펼 때 쓴다.</summary>
+    /// <summary>카탈로그 칸의 폭을 정한다 — 너무 좁은 값은 받지 않는다. 칸이 서 있지 않으면 펼 때 쓴다.</summary>
     internal void SetCatalogWidth(double width)
     {
         if (width < CatalogMin)
@@ -374,10 +415,12 @@ public partial class MainWindow
 
         _catalogWidth = width;
 
-        if (_catalogOpen)
+        if (CatalogShowing)
         {
             _body.ColumnDefinitions[6].Width = new GridLength(width);
         }
+
+        ApplyCompact();
     }
 
     /// <summary>카탈로그 칸을 다시 짓는다 — 종류 · 찾는 낱말 · 연 대본(명세 표) · 연 카드가 바뀌면.</summary>

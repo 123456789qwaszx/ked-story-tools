@@ -35,8 +35,14 @@ public partial class MainWindow
     private StackPanel? _addResults;
     private TextBox? _addSearchBox;
 
-    /// <summary>속성(고른 커맨드 · 앵커의 칸)이 아래에 서는가. 아니면 오른쪽 칸.</summary>
+    /// <summary>속성(고른 커맨드 · 앵커의 칸)이 지금 아래에 서는가. 아니면 오른쪽 칸. 좁은 창이면 오른쪽에 두기로 했어도 임시로 아래다(§2.21 W2).</summary>
     internal bool InspectorAtBottom { get; private set; } = true;
+
+    // 사람이 정한 자리 — 창의 꼴에 남는다.
+    private bool _inspectorPrefersRight;
+
+    /// <summary>속성을 오른쪽에 두기로 했는가(사람이 정한 것).</summary>
+    internal bool InspectorPrefersRight => _inspectorPrefersRight;
 
     /// <summary>아래 칸이 열려 있는가.</summary>
     internal bool PaneOpen => _pane.IsVisible;
@@ -91,10 +97,24 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 속성을 아래(true) 또는 오른쪽(false)에 둔다 — 칸은 한 자리에만 선다. 아래로 가면 오른쪽 칸은 띠도 없이 사라지고,
-    /// 오른쪽으로 가면 아래 칸이 닫힌다. 창의 꼴에 남는다.
+    /// 속성을 아래(true) 또는 오른쪽(false)에 두기로 한다 — 창의 꼴에 남는다. 오른쪽으로 하면 오른쪽 칸을 편다.
+    /// 좁은 창이면 오른쪽에 두기로 해도 지금은 아래에 선다 — 넓히면 오른쪽으로 간다.
     /// </summary>
     internal void SetInspectorAtBottom(bool bottom)
+    {
+        _inspectorPrefersRight = !bottom;
+
+        if (!bottom)
+        {
+            _inspectorPanel?.SetOpen(true);
+        }
+
+        ApplyCompact();
+        ApplyInspectorDock(bottom || _inspectorCompact);
+    }
+
+    // 속성을 지금 그 자리에 세운다 — 칸은 한 자리에만. 아래로 가면 오른쪽 칸은 띠도 없이 사라지고, 오른쪽으로 가면 아래 칸이 닫힌다.
+    private void ApplyInspectorDock(bool bottom)
     {
         InspectorAtBottom = bottom;
 
@@ -112,7 +132,6 @@ public partial class MainWindow
         else
         {
             _pane.IsVisible = false;
-            _inspectorPanel?.SetOpen(true);
             ApplyTimelineRow();
         }
 
@@ -170,6 +189,12 @@ public partial class MainWindow
     // Esc — 아래 칸이 열려 있으면 닫고, 아니면 고른 것을 놓는다.
     private bool CloseOrRelease()
     {
+        // 좁은 창의 겹친 칸이 먼저.
+        if (CloseDrawer())
+        {
+            return true;
+        }
+
         if (PaneOpen)
         {
             SetPaneOpen(false);

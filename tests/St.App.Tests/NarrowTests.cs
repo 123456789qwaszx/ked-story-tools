@@ -58,4 +58,152 @@ public class NarrowTests
             window.Close();
         });
     }
+    private static void Resize(MainWindow window, double width, double height)
+    {
+        window.Width = width;
+        window.Height = height;
+        Settle(window);
+    }
+
+    [Fact]
+    public void 폭이_모자라면_카탈로그_오른쪽_속성_목록의_차례로_임시로_줄이고_넓히면_돌아온다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, string settings) = Open(1660, 860);
+            window.SetInspectorAtBottom(false);
+            window.SetSideWidths(380, 340);
+            window.SetCatalogWidth(280);
+            Settle(window);
+            Assert.Equal((false, false, false), window.Compacted);
+
+            // 1200 — 카탈로그만 숨는다(펴 두기로 한 것은 그대로).
+            Resize(window, 1200, 860);
+            Assert.Equal((true, false, false), window.Compacted);
+            Assert.Equal(0, window.ActualWidths.Catalog);
+            Assert.True(window.CatalogOpen);
+
+            // 900 — 오른쪽에 두었던 속성이 아래로 온다.
+            Resize(window, 900, 860);
+            Assert.Equal((true, true, false), window.Compacted);
+            Assert.True(window.InspectorAtBottom);
+            Assert.True(window.InspectorPrefersRight);
+
+            // 494 — 목록이 띠가 된다. 가운데는 최소 폭을 지킨다.
+            Resize(window, 494, 750);
+            Assert.Equal((true, true, true), window.Compacted);
+            Assert.Equal(St.App.Views.SidePanel.StripWidth, window.ActualWidths.Library);
+            Assert.True(window.ActualWidths.Center >= 320);
+            Assert.True(window.LibraryOpen);
+            RenderShots.Save(window, "w2-narrow-494");
+
+            // 넓히면 사람이 정한 대로 돌아온다.
+            Resize(window, 1660, 860);
+            Assert.Equal((false, false, false), window.Compacted);
+            Assert.Equal(380, window.ActualWidths.Library, 0);
+            Assert.Equal(280, window.ActualWidths.Catalog, 0);
+            Assert.False(window.InspectorAtBottom);
+
+            // 좁은 채로 닫아도 넓은 창의 설정을 덮지 않는다.
+            Resize(window, 494, 750);
+            window.Close();
+            WindowLayout layout = ToolSettings.Load(settings).Window!;
+            Assert.False(layout.LibraryClosed);
+            Assert.Equal(380, layout.Left);
+            Assert.False(layout.CatalogClosed);
+            Assert.Equal(280, layout.Catalog);
+            Assert.True(layout.InspectorRight);
+            Assert.Equal(340, layout.Right);
+        });
+    }
+
+    [Fact]
+    public void 좁은_창의_F3_Ctrl_F_F2는_겹친_칸으로_열고_가운데는_밀리지_않는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open(494, 750);
+            Assert.Equal((true, false, true), window.Compacted);
+            double center = window.ActualWidths.Center;
+
+            Assert.True(window.PressKey(Key.F3));
+            Settle(window);
+            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
+            Assert.Equal(center, window.ActualWidths.Center, 0);
+            RenderShots.Save(window, "w2-drawer-library");
+
+            Assert.True(window.PressKey(Key.F2));
+            Settle(window);
+            Assert.Equal(MainWindow.DrawerKind.Catalog, window.Drawer);
+            Assert.Equal(center, window.ActualWidths.Center, 0);
+            RenderShots.Save(window, "w2-drawer-catalog");
+
+            // Esc — 겹친 칸이 먼저 닫힌다.
+            Assert.True(window.PressKey(Key.Escape));
+            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+
+            // Ctrl+F — 겹친 목록의 찾기 칸으로. 줄을 고르면 닫힌다.
+            Assert.True(window.PressKey(Key.F, KeyModifiers.Control));
+            Settle(window);
+            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
+            Assert.True(window.SearchBox.IsFocused);
+            Assert.True(window.SelectLine("t2"));
+            Settle(window);
+            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.Equal("line:t2", window.ShownOutline!.Line.LineId);
+
+            // 바깥을 눌러도 닫힌다 — 펴 두기로 한 것은 그대로다.
+            Assert.True(window.PressKey(Key.F3));
+            window.ClickOutsideDrawer();
+            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.True(window.LibraryOpen);
+            Assert.True(window.CatalogOpen);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 좁은_창에서_띠와_접기는_겹친_칸을_여닫고_카탈로그의_항목을_누르면_닫고_아래_칸에_선다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open(494, 750);
+
+            window.ClickLibraryFold(strip: true);
+            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
+            window.ClickLibraryFold(strip: false);
+            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.True(window.LibraryOpen);
+
+            Assert.True(window.PressKey(Key.F2));
+            Assert.True(window.AddFromCatalog("pose"));
+            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.True(window.PaneOpen);
+            Assert.Equal("pose", Assert.Single(window.Pending).Spec.Name);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 양쪽_칸을_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            string settings = Path.Combine(Directory.CreateTempSubdirectory("st-narrow-start-").FullName, "settings.json");
+            File.WriteAllText(settings, """{ "window": { "width": 494, "height": 750, "left": 380, "right": 340, "catalog": 280, "inspectorRight": true } }""");
+
+            (MainWindow window, _, _) = Open(494, 750, settings);
+            Assert.Equal((true, true, true), window.Compacted);
+            Assert.True(window.ActualWidths.Center >= 320);
+            Assert.True(window.InspectorAtBottom);
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Assert.True(window.PaneOpen);
+            window.Close();
+
+            WindowLayout layout = ToolSettings.Load(settings).Window!;
+            Assert.Equal(380, layout.Left);
+            Assert.True(layout.InspectorRight);
+            Assert.False(layout.CatalogClosed);
+        });
+    }
 }

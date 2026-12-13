@@ -85,7 +85,8 @@ public partial class MainWindow : Window
             body.Children.Add(columns[i]);
         }
 
-        shell.Children.Add(body);
+        // 몸 위에 좁은 창의 겹친 칸을 얹는다(§2.21 W2).
+        shell.Children.Add(BuildBodyHost(body));
 
         Root.Child = shell;
 
@@ -141,6 +142,7 @@ public partial class MainWindow : Window
         SetCatalogOpen(!layout.CatalogClosed);
         SetCatalogFold(commands: true, layout.CommandsFolded);
         SetCatalogFold(commands: false, layout.CardsFolded);
+        ApplyCompact();
     }
 
     /// <summary>창의 꼴을 설정에 남긴다 — 창을 닫을 때.</summary>
@@ -159,7 +161,7 @@ public partial class MainWindow : Window
             CatalogClosed = !_catalogOpen,
             LibraryClosed = !LibraryOpen,
             InspectorClosed = !InspectorOpen,
-            InspectorRight = !InspectorAtBottom,
+            InspectorRight = _inspectorPrefersRight,
             TimelineCollapsed = TimelineCollapsed,
             TimelineHeight = TimelineHeight,
             CommandsFolded = _foldCommands,
@@ -173,6 +175,7 @@ public partial class MainWindow : Window
     {
         _libraryPanel!.SetWidth(left);
         _inspectorPanel!.SetWidth(right);
+        ApplyCompact();
     }
 
     /// <summary>왼쪽과 오른쪽 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>

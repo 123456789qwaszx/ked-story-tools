@@ -128,6 +128,12 @@ public partial class MainWindow
 
             _currentLine = _lines.SelectedItem as LibraryLine;
             ShowSelectedLine();
+
+            // 좁은 창의 겹친 칸에서 줄을 골랐다 — 닫고 가운데를 보인다. 고르는 중의 목록을 떼지 않게 한 박자 뒤에.
+            if (_drawerKind == DrawerKind.Library && _currentLine is not null)
+            {
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseDrawer());
+            }
         };
 
         // 목록을 갈아 끼우는 사이에 틀이 빈 항목으로 불릴 수 있다.
@@ -200,7 +206,12 @@ public partial class MainWindow
         head.Children.Add(_listCount);
         DockPanel.SetDock(head, Dock.Top);
 
-        _libraryPanel = new SidePanel(_body.ColumnDefinitions[0], _body.ColumnDefinitions[1], LibraryMin, "목록", onRight: false, "F3", new DockPanel { Children = { head, _lines } });
+        _libraryPanel = new SidePanel(_body.ColumnDefinitions[0], _body.ColumnDefinitions[1], LibraryMin, "목록", onRight: false, "F3", new DockPanel { Children = { head, _lines } })
+        {
+            // 좁은 창에서는 띠 · 접기가 겹친 칸을 여닫는다(§2.21 W2).
+            OpenDrawer = () => OpenLibraryDrawer(),
+            CloseDrawer = () => CloseDrawer(),
+        };
         return _libraryPanel.View;
     }
 
@@ -217,10 +228,29 @@ public partial class MainWindow
     internal double LibraryWidth => _libraryPanel!.Width;
 
     /// <summary>줄 목록 칸을 펴거나 접는다(§2.17 L3 — F3 · 칸 머리의 ‹ · 접힌 띠). 접으면 좁은 띠가 남는다. 접어도 고른 줄과 Space · R은 그대로다.</summary>
-    internal void SetLibraryOpen(bool open) => _libraryPanel!.SetOpen(open);
+    internal void SetLibraryOpen(bool open)
+    {
+        _libraryPanel!.SetOpen(open);
+        ApplyCompact();
+    }
 
+    // F3 — 좁은 창이면 겹친 칸을 여닫고, 아니면 칸을 펴고 접는다.
     private bool ToggleLibrary()
     {
+        if (_libraryPanel!.Compact)
+        {
+            if (_drawerKind == DrawerKind.Library)
+            {
+                CloseDrawer();
+            }
+            else
+            {
+                OpenLibraryDrawer();
+            }
+
+            return true;
+        }
+
         SetLibraryOpen(!LibraryOpen);
         return true;
     }
@@ -228,7 +258,12 @@ public partial class MainWindow
     // Ctrl+F — 접혀 있으면 펴고 찾기 칸에 들어간다. 적어 둔 말은 모두 골라 바로 새로 적을 수 있게.
     private bool FocusSearch()
     {
-        SetLibraryOpen(true);
+        // 좁은 창이면 겹친 칸으로 — 칸을 펴 두기로 바꾸지 않는다.
+        if (!OpenLibraryDrawer())
+        {
+            SetLibraryOpen(true);
+        }
+
         _search.SelectAll();
         return _search.Focus();
     }
