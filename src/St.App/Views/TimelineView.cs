@@ -195,7 +195,7 @@ internal sealed class TimelineView : Control
         };
 
         // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다. 눈금 위면 그 자리의 프레임과 초.
-        string? tip = TipOf(hit) ?? RulerTipAt(point);
+        string? tip = TipOf(hit) ?? RulerTipAt(point) ?? RailTipAt(point);
 
         if (!Equals(ToolTip.GetTip(this), tip))
         {
@@ -224,12 +224,34 @@ internal sealed class TimelineView : Control
             case TimelineHitKind.AnchorName:
             {
                 TimelineAnchor anchor = timeline.Anchors[hit.Index];
-                return $"앵커 {anchor.Name} — {TimeText.Format(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)} · 이름을 누르면 고른다";
+                string text = anchor.Text.Trim().Length > 0 ? $" · 「{anchor.Text.Trim()}」" : string.Empty;
+                return $"앵커 {anchor.Name} — {TimeText.Format(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)}{text} · 누르면 고른다";
             }
 
             default:
                 return null;
         }
+    }
+
+    /// <summary>레일 위의 그 자리에서 쳐지는 대사 조각 — 「「손님이 물으면…」 — a 뒤의 글」. 레일 밖이거나 글이 쳐지지 않는 때면 null.</summary>
+    internal string? RailTipAt(Point point)
+    {
+        if (Layout is not { } layout || point.X < TimelineLayout.LabelWidth || point.Y < layout.RailTop || point.Y >= layout.RailTop + layout.RailHeight)
+        {
+            return null;
+        }
+
+        float seconds = layout.Seconds(point.X);
+        LineTimeline timeline = layout.Timeline;
+
+        if (seconds < timeline.TypingStart || seconds >= timeline.TypingEnd)
+        {
+            return null;
+        }
+
+        // 그 때에 쳐지는 조각 — 그 앞에서 열린 마지막 앵커 가운데 글이 있는 것.
+        TimelineAnchor? typing = timeline.Anchors.LastOrDefault(a => a.Open <= seconds && a.Text.Trim().Length > 0);
+        return typing is null ? null : $"「{typing.Text.Trim()}」 — {TimelineLayout.PinLabel(typing)} 뒤의 글이 쳐진다";
     }
 
     /// <summary>눈금 위의 그 자리 — 「12프레임 · 0.4초」. 눈금 밖이면 null.</summary>
@@ -356,8 +378,6 @@ internal sealed class TimelineView : Control
             Text(context, CommandKinds.Label(kind), new Point(20, top + height / 2 - 8), 11, Ink);
         }
 
-        Text(context, "앵커", new Point(20, TimelineLayout.RulerHeight + 2), 11, Ink);
-
         // 시간 칸 — 보이는 자리 밖으로 넘친 것은 이름 칸에 그리지 않는다.
         using (context.PushClip(new Rect(TimelineLayout.LabelWidth, 0, Math.Max(0, Bounds.Width - TimelineLayout.LabelWidth), layout.Height)))
         {
@@ -369,7 +389,7 @@ internal sealed class TimelineView : Control
                 context.DrawRectangle(Lane, null, new Rect(TimelineLayout.LabelWidth, top, Bounds.Width - TimelineLayout.LabelWidth, height));
             }
 
-            DrawDialogue(context, layout);
+            DrawRail(context, layout);
 
             // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다. 지금의 앵커는 밝게. 보이기만 한다(§2.22 R1).
             foreach (TimelineAnchor anchor in timeline.Anchors)
@@ -452,7 +472,7 @@ internal sealed class TimelineView : Control
         return steps.FirstOrDefault(s => s * framePixels >= 44, steps[^1]);
     }
 
-    // 앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다. 보이는 자리 밖의 딱지는 서지 않는다.
+    // 레일의 핀 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다. 보이는 자리 밖의 핀은 서지 않는다.
     private void DrawAnchorChips(DrawingContext context, TimelineLayout layout)
     {
         for (int i = 0; i < layout.Timeline.Anchors.Count; i++)
@@ -467,35 +487,20 @@ internal sealed class TimelineView : Control
             bool current = anchor.Name == _anchor;
 
             context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), chip, 4, 4);
-            Text(context, anchor.Name, new Point(chip.Left + 5, chip.Top + 1), 11, current ? Palette.Strong : Ink, MonoFace);
+            Text(context, TimelineLayout.PinLabel(anchor), new Point(chip.Left + 5, chip.Top + 2), 11, current ? Palette.Strong : Ink, MonoFace);
         }
     }
 
-    private void DrawDialogue(DrawingContext context, TimelineLayout layout)
+    // 레일 — 대사가 쳐지는 줄. 바탕과, 타자기가 치는 동안(첫 글자 ~ 끝)의 가는 띠. 대사 조각은 마우스를 올리면 뜬다(RailTipAt).
+    private void DrawRail(DrawingContext context, TimelineLayout layout)
     {
-        // 대사 줄의 왼쪽 칸에는 앵커 고르기(화면의 ComboBox)가 겹쳐 선다.
         LineTimeline timeline = layout.Timeline;
+        context.DrawRectangle(Lane, null, new Rect(TimelineLayout.LabelWidth, layout.RailTop, Math.Max(0, Bounds.Width - TimelineLayout.LabelWidth), layout.RailHeight), 3, 3);
 
-        for (int i = 0; i < timeline.Anchors.Count; i++)
+        if (timeline.TypingEnd > timeline.TypingStart)
         {
-            TimelineAnchor anchor = timeline.Anchors[i];
-
-            if (anchor.Text.Length == 0)
-            {
-                continue;
-            }
-
-            // 그 조각이 쳐지는 동안 — 다음 앵커가 열릴 때(마지막 조각은 타자기가 끝날 때)까지.
-            float until = i + 1 < timeline.Anchors.Count ? timeline.Anchors[i + 1].Open : timeline.TypingEnd;
-            double left = layout.X(anchor.Open);
-            double width = Math.Max(4, layout.X(until) - left - 2);
-
-            context.DrawRectangle(Lane, null, new Rect(left, layout.TextTop + 3, width, TimelineLayout.TextHeight - 6), 3, 3);
-
-            using (context.PushClip(new Rect(left, layout.TextTop, width, TimelineLayout.TextHeight)))
-            {
-                Text(context, anchor.Text.Trim(), new Point(left + 4, layout.TextTop + 5), 11, Palette.Dim);
-            }
+            double y = layout.RailTop + layout.RailHeight / 2;
+            context.DrawLine(new Pen(Palette.Faint, 3, lineCap: PenLineCap.Round), new Point(layout.X(timeline.TypingStart), y), new Point(layout.X(timeline.TypingEnd), y));
         }
     }
 

@@ -66,7 +66,7 @@ public partial class MainWindow
         ToolTip.SetTip(dock, "속성을 오른쪽 칸에 둔다 — 넓은 창에서. 오른쪽 칸 머리의 「아래로」로 돌아온다");
 
         Button close = new() { Content = "✕", Padding = new Thickness(8, 1), FontSize = 11, MinHeight = 0 };
-        close.Click += (_, _) => SetPaneOpen(false);
+        close.Click += (_, _) => ClosePane();
         ToolTip.SetTip(close, "Esc — 아래 칸을 닫는다. 이미 쓴 고침은 그대로다(Ctrl+Z로 되돌린다)");
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(14, 6, 8, 2) };
@@ -197,7 +197,7 @@ public partial class MainWindow
 
         if (PaneOpen)
         {
-            SetPaneOpen(false);
+            ClosePane();
             return true;
         }
 
@@ -210,6 +210,13 @@ public partial class MainWindow
         }
 
         return ReleasePicks();
+    }
+
+    /// <summary>아래 칸을 닫는다(✕ · Esc) — 글자를 눌러 놓고 아무것도 넣지 않은 새 박자는 되돌린다(§2.22 R5).</summary>
+    private void ClosePane()
+    {
+        SetPaneOpen(false);
+        RevertFreshBeat();
     }
 
     // 채우던 더하기 · 바꾸기를 버린다 — 줄을 바꾸거나 아래 칸을 닫으면. 이미 쓴 고침은 건드리지 않는다.

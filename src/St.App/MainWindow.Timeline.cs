@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         FontSize = 11,
         MinHeight = 0,
-        Height = TimelineLayout.TextHeight - 2,
+        Height = TimelineLayout.ChipHeight - 2,
         Width = TimelineLayout.LabelWidth - 8,
         Padding = new Thickness(5, 0, 0, 0),
         HorizontalAlignment = HorizontalAlignment.Left,
@@ -487,12 +487,12 @@ public partial class MainWindow
         return new AnchorChoice(step.Anchor, $"{step.Anchor} · {where}{(empty ? " · 비어 있음" : string.Empty)}", empty);
     }
 
-    // 고르기 칸은 대사 줄의 왼쪽에 선다 — 앵커 딱지가 몇 줄인지에 따라 대사 줄이 내려간다.
+    // 고르기 칸은 레일의 왼쪽(이름 칸)에 선다.
     private void PlaceAnchorPicker()
     {
         if (_timeline.Layout is { } layout)
         {
-            _anchorPicker.Margin = new Thickness(4, layout.TextTop + 1, 0, 0);
+            _anchorPicker.Margin = new Thickness(4, layout.RailTop + 1, 0, 0);
         }
     }
 

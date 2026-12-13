@@ -37,7 +37,7 @@ public partial class MainWindow
         new(Key.Up, KeyModifiers.Alt, "Alt+↑", "앞 줄로(R과 같다)", true, w => w.StepLine(-1)),
         new(Key.Up, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↑", "켜 둔 종류의 연출이 있는 앞 줄로(목록 안에서)", true, w => w.MoveToKindLine(-1)),
         new(Key.Down, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↓", "켜 둔 종류의 연출이 있는 다음 줄로(목록 안에서)", true, w => w.MoveToKindLine(+1)),
-        new(Key.Delete, KeyModifiers.None, "Delete", "고른 커맨드를 뺀다(여럿이면 한꺼번에 — 되돌리기 한 칸)", false, w => w.RemovePicked() is not null),
+        new(Key.Delete, KeyModifiers.None, "Delete", "고른 커맨드를 뺀다(여럿이면 한꺼번에 · 비게 된 박자도 함께 — 되돌리기 한 칸). 고른 것이 빈 박자의 앵커면 그 박자를 걷는다", false, w => w.DeletePicked()),
         new(Key.C, KeyModifiers.Control, "Ctrl+C", "고른 커맨드를 복사한다", false, w => w.CopyPicked() > 0),
         new(Key.V, KeyModifiers.Control, "Ctrl+V", "복사한 커맨드를 이 줄에 붙인다 — 같은 이름의 앵커에, 없으면 고른 앵커(없으면 start)에", false, w => w.PastePicked() is not null),
         new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
@@ -58,6 +58,8 @@ public partial class MainWindow
         ("Ctrl+굴리기", "타임라인을 넓히고 좁힌다 — 마우스 자리를 기준으로(눈금 왼쪽의 − ＋ 맞춤도 같다)"),
         ("Shift+굴리기", "넓힌 타임라인을 가로로"),
         ("타임라인의 눈금 끌기", "바늘이 따르고 대사가 그 때까지만 밝다(미리 보기 — 파일은 그대로). 타임라인 머리의 ▶는 바늘을 줄의 끝까지 흘린다"),
+        ("대사의 글자 누르기", "박자가 선 글자는 그 앵커 · 첫 글자는 대사 시작 · 그 밖은 거기에 새 박자를 놓고 더하기(넣지 않고 닫으면 되돌린다)"),
+        ("박자 딱지 끌기", "박자를 다른 글자 앞으로 옮긴다"),
         ("에피소드의 머리 누르기", "그 에피소드를 접고 편다"),
     ];
 

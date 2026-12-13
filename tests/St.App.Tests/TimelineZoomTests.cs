@@ -252,9 +252,9 @@ public class TimelineZoomTests
             int revision = window.EditRevision;
             TimelineLayout layout = LayoutOf(window);
             LineTimeline timeline = window.ShownTimeline!;
-            double y = layout.TextTop + 4;
+            // a의 세로줄과 노란 끝줄 — 핀 밖(카메라 트랙 — 그 자리에 막대가 없다)에서 옆으로 끈다.
+            double y = layout.Track(Ked.Presentation.Core.CommandKind.Camera).Top + 4;
 
-            // a의 세로줄과 노란 끝줄 — 딱지 밖(대사 줄)에서 옆으로 끈다.
             Drag(window, OnCanvas(window, new Point(layout.X(timeline.Anchors.First(a => a.Name == "a").Open), y)), 80);
             Drag(window, OnCanvas(window, new Point(layout.X(timeline.Ready), y)), 80);
 

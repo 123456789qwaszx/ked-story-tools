@@ -278,28 +278,27 @@ public class PaneTests
     }
 
     [Fact]
-    public void 새_박자를_놓으면_그_자리의_더하기가_열리고_닫아도_빈_박자는_골라진_채_걷을_수_있다()
+    public void 글자를_누르면_그_자리의_더하기가_열리고_넣지_않고_닫으면_새_박자를_되돌린다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, _, _) = Open();
+            string original = File.ReadAllText(path);
             int position = window.ShownBeats!.Body.IndexOf("곧", StringComparison.Ordinal);
 
-            Assert.True(window.PickNewBeat());
             string name = window.ShownNewBeat!;
-            Assert.True(window.PlaceBeatAt(position));
+            Assert.True(window.ClickGlyph(position));
 
             Assert.True(window.PaneOpen);
             Assert.Equal(name, window.PickedAnchor);
             Assert.Equal($"「곧」 앞 ({name})", window.PaneTitle);
             Assert.Contains($"[beat={name}/]곧", File.ReadAllText(path));
 
-            // 더하지 않고 닫는다 — 빈 박자는 골라진 채라 걷을 수 있다.
+            // 더하지 않고 닫는다 — 새 박자는 되돌린다(§2.22 R5).
             Assert.True(window.PressKey(Key.Escape));
             Assert.False(window.PaneOpen);
-            Assert.Equal(name, window.PickedAnchor);
-            Assert.True(window.RemoveEmptyBeat(name));
-            Assert.DoesNotContain($"[beat={name}/]", File.ReadAllText(path));
+            Assert.Null(window.PickedAnchor);
+            Assert.Equal(original, File.ReadAllText(path));
             window.Close();
         });
     }

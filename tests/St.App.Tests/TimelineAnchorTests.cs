@@ -74,8 +74,8 @@ public class TimelineAnchorTests
 
         Rect chip = layout.AnchorChip(0);
         Assert.True(chip.Top >= TimelineLayout.RulerHeight);
-        Assert.True(chip.Bottom <= layout.TextTop);
-        Assert.True(layout.TextTop + TimelineLayout.TextHeight <= layout.TracksTop);
+        Assert.True(chip.Top >= layout.RailTop && chip.Bottom <= layout.RailTop + layout.RailHeight);
+        Assert.True(layout.RailTop + layout.RailHeight <= layout.TracksTop);
         Assert.Equal(layout.TracksTop, layout.Track(Tracks[0]).Top);
         Assert.Equal(layout.Track(Tracks[^1]).Top + layout.Track(Tracks[^1]).Height + 4, layout.Height, 3);
     }
@@ -94,21 +94,21 @@ public class TimelineAnchorTests
         Assert.Equal(new TimelineHit(TimelineHitKind.AnchorName, a), layout.HitTest(layout.AnchorChip(a).Center));
 
         // 세로줄 · 노란 끝줄은 잡히지 않는다 — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
-        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[a].Open), layout.TextTop + 4)));
-        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[start].Open), layout.TextTop + 4)));
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[a].Open), layout.TracksTop - 2)));
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[start].Open), layout.TracksTop - 2)));
 
         // end의 딱지는 노란 끝줄과 겹쳐도 end를 고른다. 딱지 밖의 끝줄은 아무것도 아니다.
         Rect endChip = layout.AnchorChip(end);
         double ready = layout.X(timeline.Ready);
         Assert.Equal(TimelineHitKind.AnchorName, layout.HitTest(new Point(Math.Clamp(ready, endChip.Left + 1, endChip.Right - 1), endChip.Center.Y)).Kind);
-        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(ready, layout.TextTop + 4)));
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(ready, layout.TracksTop - 2)));
     }
 
     [Fact]
     public void 가까운_앵커의_이름은_줄을_나눠_서로_겹치지_않는다()
     {
-        // 폭이 좁아 a · b · end가 붙는다.
-        TimelineLayout layout = new(Timeline(), Tracks, 200);
+        // 폭이 좁고 글이 빨리 쳐져 시작 · a · 끝의 핀이 붙는다.
+        TimelineLayout layout = new(Timeline(speed: 400f), Tracks, 200);
         List<Rect> chips = [.. Enumerable.Range(0, layout.Timeline.Anchors.Count).Select(layout.AnchorChip)];
 
         for (int i = 0; i < chips.Count; i++)
@@ -120,7 +120,7 @@ public class TimelineAnchorTests
         }
 
         Assert.True(layout.AnchorRows > 1);
-        Assert.True(layout.TextTop >= TimelineLayout.RulerHeight + layout.AnchorRows * TimelineLayout.ChipHeight);
+        Assert.True(layout.TracksTop >= layout.RailTop + layout.AnchorRows * TimelineLayout.ChipHeight);
     }
 
     // ── 화면 ────────────────────────────────────────────────────────────────

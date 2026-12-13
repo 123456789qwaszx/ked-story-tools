@@ -34,7 +34,7 @@ public partial class MainWindow
     /// <summary>가운데에서 고른 스텝(앵커) — 오른쪽에서 그 간격을 고치고 거기에 더한다. 커맨드를 고르면 null이다.</summary>
     internal string? PickedAnchor { get; private set; }
 
-    /// <summary>가운데 아래에 "문제"로 선 줄 읽기의 알림 — 빈 박자의 알림은 박자 칸이 "비었다"로 보이므로 빠진다(I8).</summary>
+    /// <summary>가운데 아래에 "문제"로 선 줄 읽기의 알림 — 빈 박자의 알림은 대사의 흐린 딱지가 보이므로 빠진다(I8 · §2.22 R5).</summary>
     internal IReadOnlyList<string> ShownProblems { get; private set; } = [];
 
     // 빈 박자의 알림 — 코어가 그 박자에 at이 없다고 적은 것(LineBeatSchedule). 코어의 문구가 바뀌면 다시 보일 뿐이다(숨기지 못해도 해는 없다).
@@ -99,7 +99,6 @@ public partial class MainWindow
         ShownBeats = null;
         ShownNewBeat = null;
         ShownEmptyBeats = new HashSet<string>();
-        BeatLettersShown = false;
         ShownProblems = [];
         ShownChecks = [];
 
@@ -150,6 +149,7 @@ public partial class MainWindow
         // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버리고 아래 칸을 닫는다(§2.20). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
         if (key != _draftLine)
         {
+            ForgetFreshBeatOnOtherLine(key);
             _draftLine = key;
             DiscardDraft();
             _pane.IsVisible = false;
@@ -167,6 +167,7 @@ public partial class MainWindow
         }
 
         bool edited = _session?.IsEdited(line) == true;
+        ReadBeats(line);
         Control header = BuildLineHeader(line, outline, edited);
         _lineHost.Children.Add(header);
 
@@ -176,11 +177,6 @@ public partial class MainWindow
         if (BuildReview(line) is { } review)
         {
             _lineHost.Children.Add(review);
-        }
-
-        if (BuildBeats(line, otherLine) is { } beats)
-        {
-            _lineHost.Children.Add(beats);
         }
 
         if (_comparing && edited && _session?.Original(line) is { } original)
@@ -225,7 +221,7 @@ public partial class MainWindow
             header.Children.Add(new TextBlock { Text = line.Read.Speaker, FontWeight = FontWeight.SemiBold, FontSize = 15 });
         }
 
-        header.Children.Add(BodyTextOf(line));
+        header.Children.Add(BuildBody(line, outline));
 
         StackPanel meta = new() { Orientation = Orientation.Horizontal, Spacing = 10 };
         meta.Children.Add(new TextBlock

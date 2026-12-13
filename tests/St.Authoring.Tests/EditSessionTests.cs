@@ -35,6 +35,34 @@ public class EditSessionTests
     }
 
     [Fact]
+    public void 연출을_옮기거나_빼서_비게_된_박자는_같은_덩이에서_걷히고_처음부터_빈_박자는_그대로다()
+    {
+        (EditSession session, string a, _) = Open();
+        LibraryLine line = Line(session, "t1");
+
+        // a의 face_swap을 start로 — a가 빈다. b는 처음부터 비어 있어 그대로다.
+        IReadOnlyList<LineEdit> moved = session.RemovingEmptiedBeats(line, CommandClips.Move(line.File.Script.Text, line.Read, new HashSet<CommandAddress> { FaceSwap }, "start"));
+        Assert.IsType<PlaceBeat>(moved[^1]);
+        Assert.True(session.Apply(a, moved).Changed);
+        Assert.Contains("가: [beat=in/]하나 둘 [beat=b/]셋 #line:t1\n", File.ReadAllText(a));
+        Assert.Contains("<<at start face_swap s2 03 13fr>>", File.ReadAllText(a));
+
+        // 되돌리기 한 칸에 둘 다 돌아온다.
+        Assert.True(session.Undo());
+        Assert.Equal(Scripts.Sample, File.ReadAllText(a));
+
+        // 마지막 것을 빼도 걷힌다.
+        line = Line(session, "t1");
+        Assert.True(session.Apply(a, session.RemovingEmptiedBeats(line, CommandClips.Remove([FaceSwap]))).Changed);
+        Assert.Contains("가: [beat=in/]하나 둘 [beat=b/]셋 #line:t1\n", File.ReadAllText(a));
+
+        // 비지 않으면 덧붙이지 않는다.
+        line = Line(session, "t1");
+        IReadOnlyList<LineEdit> keep = [new SetValue(new CommandAddress("line:t1", "start", CommandKind.Expression, 0), "face", "07")];
+        Assert.Same(keep, session.RemovingEmptiedBeats(line, keep));
+    }
+
+    [Fact]
     public void 되돌리기는_파일을_넘나드는_한_줄이고_파일에_쓴다()
     {
         (EditSession session, string a, string b) = Open();

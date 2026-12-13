@@ -390,6 +390,9 @@ public partial class MainWindow
 
         int count = edits.Count(e => e is AddCommand);
 
+        // 옮겨서 비게 된 박자는 같은 덩이에서 걷는다(§2.22 R5).
+        edits = _session?.RemovingEmptiedBeats(line, edits) ?? edits;
+
         if (outline.Steps.SelectMany(s => s.Commands).Any(c => _picked.Contains(c.Address) && LineOutline.IsFolded(c.Kind, c.Mark))
             && StepKey(anchor) is { } key)
         {
@@ -421,9 +424,17 @@ public partial class MainWindow
         return to >= 0 && to < anchors.Count ? MovePicked(anchors[to]) : null;
     }
 
-    /// <summary>고른 커맨드를 모두 뺀다 — 한 덩이로(되돌리기 한 칸).</summary>
+    /// <summary>고른 커맨드를 모두 뺀다 — 한 덩이로(되돌리기 한 칸). 비게 된 박자는 함께 걷는다(§2.22 R5).</summary>
     internal EditOutcome? RemovePicked()
-        => _picked.Count == 0 ? null : ApplyEdits(CommandClips.Remove(_picked), keepStep: true);
+    {
+        if (_picked.Count == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<LineEdit> edits = CommandClips.Remove(_picked);
+        return ApplyEdits(_session is not null && _lines.SelectedItem is LibraryLine line ? _session.RemovingEmptiedBeats(line, edits) : edits, keepStep: true);
+    }
 
     /// <summary>고른 커맨드를 복사해 둔다. 복사한 수를 돌려준다.</summary>
     internal int CopyPicked()

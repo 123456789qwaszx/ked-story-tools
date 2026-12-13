@@ -29,9 +29,9 @@ internal readonly record struct TimelineHit(TimelineHitKind Kind, int Index)
 /// 타임라인의 자리 셈 — 시각과 화면 좌표를 잇고, 막대의 자리를 정하고, 누른 곳에 무엇이 있는지 답한다.
 /// 그리기(<see cref="TimelineView"/>)와 떼어 둔 순수 계산이다 — 화면 없이 시험한다.
 ///
-///   위에서부터: 눈금 · 앵커의 이름 딱지(겹치면 줄을 나눈다) · 대사 · 종류의 트랙(막대가 겹치면 그 트랙 안에서 줄을 나눈다)
-///   — docs/PLAN.md §2.19(세로형 연출 편집기 2단계). 이름 딱지는 누르는 곳이다. 세로줄 · 노란 끝줄은 보이기만 한다
-///   — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
+///   위에서부터: 눈금 · 레일(대사가 쳐지는 줄 — 앵커마다 핀이 꽂히고, 핀이 겹치면 줄을 나눈다) · 종류의 트랙(막대가 겹치면 그 트랙 안에서 줄을 나눈다)
+///   — docs/PLAN.md §2.22 R6(§2.19의 이름 딱지 줄과 대사 조각 줄을 레일 하나로 줄였다 — 대사 조각은 마우스를 올리면 뜬다).
+///   핀은 누르는 곳이다. 세로줄 · 노란 끝줄은 보이기만 한다 — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
 ///   가로: 왼쪽에 트랙 이름의 칸(늘 제자리), 그 오른쪽이 시간이다. 배수 1이면 줄의 길이가 폭에 꼭 맞고,
 ///   넓히면(<see cref="Zoom"/>) 그 배수만큼 촘촘해지며 <see cref="ViewStart"/>부터 보인다(§2.22 R2 — 영상 편집 툴처럼).
 /// </summary>
@@ -40,8 +40,9 @@ internal sealed class TimelineLayout
     public const double LabelWidth = 84;
     public const double RulerHeight = 32;
     public const double LaneHeight = 20;
-    public const double TextHeight = 24;
-    public const double ChipHeight = 18;
+
+    /// <summary>레일의 한 줄 — 핀 하나의 높이와 틈.</summary>
+    public const double ChipHeight = 22;
 
     // 이름 딱지 사이의 가로 틈 — 이보다 가까우면 다음 줄로 내린다.
     private const double ChipGap = 3;
@@ -80,14 +81,14 @@ internal sealed class TimelineLayout
 
         foreach (TimelineAnchor anchor in timeline.Anchors)
         {
-            // 넓혀서 보이는 자리 밖이면 딱지가 서지 않는다(빈 자리).
+            // 넓혀서 보이는 자리 밖이면 핀이 서지 않는다(빈 자리).
             if (X(anchor.Open) < LabelWidth - 0.5 || X(anchor.Open) > Width)
             {
                 _chips.Add(default);
                 continue;
             }
 
-            double chip = ChipWidth(anchor.Name);
+            double chip = ChipWidth(PinLabel(anchor));
             double left = Math.Clamp(X(anchor.Open) - chip / 2, LabelWidth, Math.Max(LabelWidth, Width - chip - 2));
             int row = chipEnds.FindIndex(end => end + ChipGap <= left);
 
@@ -101,12 +102,12 @@ internal sealed class TimelineLayout
                 chipEnds[row] = left + chip;
             }
 
-            _chips.Add(new Rect(left, RulerHeight + 1 + row * ChipHeight, chip, ChipHeight - 2));
+            _chips.Add(new Rect(left, RailTop + 2 + row * ChipHeight, chip, ChipHeight - 4));
         }
 
         AnchorRows = Math.Max(1, chipEnds.Count);
-        TextTop = RulerHeight + 2 + AnchorRows * ChipHeight;
-        TracksTop = TextTop + TextHeight + 4;
+        RailHeight = AnchorRows * ChipHeight + 2;
+        TracksTop = RailTop + RailHeight + 4;
 
         // 트랙마다 겹치는 막대를 줄로 나눈다 — 시작이 이른 것부터, 들어갈 수 있는 첫 줄에.
         double top = TracksTop;
@@ -144,17 +145,31 @@ internal sealed class TimelineLayout
         Height = top;
     }
 
-    /// <summary>앵커 이름 딱지의 폭 — 글자 수로 어림한다(그림과 같은 셈을 쓴다).</summary>
+    /// <summary>핀의 폭 — 글자 수로 어림한다(그림과 같은 셈을 쓴다).</summary>
     public static double ChipWidth(string name)
         => 10 + name.Sum(c => c < 128 ? 6.6 : 11.5);
 
-    /// <summary>앵커 이름 딱지가 차지하는 줄의 수.</summary>
+    /// <summary>핀에 쓰는 이름 — start는 「시작」, end는 「끝」, 그 밖은 앵커의 이름(박자 a · b, 앞 앵커 in).</summary>
+    public static string PinLabel(TimelineAnchor anchor) => anchor.Kind switch
+    {
+        LineAnchorKind.Start => "시작",
+        LineAnchorKind.End => "끝",
+        _ => anchor.Name,
+    };
+
+    /// <summary>핀이 차지하는 줄의 수.</summary>
     public int AnchorRows { get; }
+
+    /// <summary>레일의 위쪽 — 눈금 바로 밑.</summary>
+    public double RailTop => RulerHeight + 2;
+
+    /// <summary>레일의 높이 — 핀의 줄 수만큼.</summary>
+    public double RailHeight { get; }
 
     /// <summary>첫 트랙의 위쪽.</summary>
     public double TracksTop { get; }
 
-    /// <summary>앵커(<see cref="LineTimeline.Anchors"/>의 차례)의 이름 딱지 자리. 보이는 자리 밖이면 빈 자리(폭 0).</summary>
+    /// <summary>앵커(<see cref="LineTimeline.Anchors"/>의 차례)의 핀 자리. 보이는 자리 밖이면 빈 자리(폭 0).</summary>
     public Rect AnchorChip(int index) => _chips[index];
 
     public LineTimeline Timeline { get; }
@@ -188,8 +203,6 @@ internal sealed class TimelineLayout
 
     private double FitPixelsPerSecond => TimeWidth / Span;
 
-    /// <summary>대사 줄의 위쪽.</summary>
-    public double TextTop { get; }
 
     /// <summary>시각(초) → 가로 좌표.</summary>
     public double X(float seconds) => LabelWidth + (seconds - ViewStart) * PixelsPerSecond;
@@ -230,7 +243,7 @@ internal sealed class TimelineLayout
     }
 
     /// <summary>
-    /// 누른 곳에 무엇이 있는가 — 트랙에서는 막대가 먼저, 그다음 앵커의 이름 딱지(누르면 고른다).
+    /// 누른 곳에 무엇이 있는가 — 트랙에서는 막대가 먼저, 그다음 레일의 핀(누르면 고른다).
     /// 세로줄 · 노란 끝줄은 잡히지 않는다(§2.22 R1). 왼쪽 이름 칸은 시간이 아니다 — 거기 밑에 숨은 막대도 잡히지 않는다.
     /// </summary>
     public TimelineHit HitTest(Point point)

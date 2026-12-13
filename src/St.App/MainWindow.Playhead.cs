@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using Avalonia.Controls;
-using Avalonia.Controls.Documents;
 using Avalonia.Threading;
 using St.App.Views;
 using St.Authoring.Reading;
@@ -17,9 +16,9 @@ public partial class MainWindow
     private readonly Button _timingPlay = new() { Content = "▶", Padding = new Avalonia.Thickness(6, 1), FontSize = 11, MinHeight = 0, Margin = new Avalonia.Thickness(4, 0, 0, 0) };
     private readonly DispatcherTimer _playTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
 
-    // 대본의 고른 줄의 본문 — 바늘의 때까지 밝히고 나머지는 흐리게.
-    private TextBlock? _bodyText;
+    // 대본의 고른 줄의 본문(글자 칸은 MainWindow.Beats) — 바늘의 때까지 밝히고 나머지는 흐리게. 바늘이 없으면 null.
     private string _bodyString = string.Empty;
+    private int? _revealed;
 
     private float _playFrom;
     private TimeSpan _playStartedAt;
@@ -41,17 +40,7 @@ public partial class MainWindow
 
     /// <summary>고른 줄의 본문이 바늘의 때에 어떻게 보이는가 — 밝은 앞과 흐린 뒤. 바늘이 없으면 (본문 전체, 빈 글).</summary>
     internal (string Lit, string Dim) BodyReveal
-    {
-        get
-        {
-            if (_bodyText?.Inlines is { Count: 2 } inlines && inlines[0] is Run lit && inlines[1] is Run dim)
-            {
-                return (lit.Text ?? string.Empty, dim.Text ?? string.Empty);
-            }
-
-            return (_bodyText?.Text ?? string.Empty, string.Empty);
-        }
-    }
+        => _revealed is { } visible ? (_bodyString[..visible], _bodyString[visible..]) : (_bodyString, string.Empty);
 
     private void BuildPlayhead()
     {
@@ -132,37 +121,25 @@ public partial class MainWindow
         _timingPlay.IsEnabled = ShownTimeline is not null;
     }
 
-    // 대본의 머리를 다시 지을 때 — 본문의 글 칸을 기억해 둔다.
-    private TextBlock BodyTextOf(LibraryLine line)
-    {
-        _bodyString = line.Read.Body;
-        _bodyText = new TextBlock { Text = _bodyString, FontSize = 17, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-        ApplyBodyReveal();
-        return _bodyText;
-    }
-
-    // 바늘이 있으면 그 때까지 쳐진 글자만 밝게 — 없으면 본문 그대로.
+    // 바늘이 있으면 그 때까지 쳐진 글자만 밝게 — 없으면 본문 그대로. 다시 볼 줄(새 글)처럼 타임라인의 글과 다르면 밝히지 않는다.
     private void ApplyBodyReveal()
     {
-        if (_bodyText is null)
-        {
-            return;
-        }
+        _revealed = TimelinePlayhead is { } seconds && ShownTimeline is { } timeline && timeline.Line.Body == _bodyString
+            ? Math.Clamp(timeline.VisibleAt(seconds), 0, _bodyString.Length)
+            : null;
 
-        if (TimelinePlayhead is not { } seconds || ShownTimeline is not { } timeline || timeline.Line.Body != _bodyString)
+        // 밝은 글자는 물려받은 색 그대로 — Foreground에 null을 넣으면 보이지 않는다.
+        for (int i = 0; i < _glyphs.Count; i++)
         {
-            _bodyText.Inlines = null;
-            _bodyText.Text = _bodyString;
-            return;
+            if (_revealed is { } visible && i >= visible)
+            {
+                _glyphs[i].Foreground = Palette.Faint;
+            }
+            else
+            {
+                _glyphs[i].ClearValue(TextBlock.ForegroundProperty);
+            }
         }
-
-        int visible = Math.Clamp(timeline.VisibleAt(seconds), 0, _bodyString.Length);
-        _bodyText.Text = null;
-        _bodyText.Inlines = new InlineCollection
-        {
-            new Run(_bodyString[..visible]),
-            new Run(_bodyString[visible..]) { Foreground = Palette.Faint },
-        };
     }
 
     // 줄을 바꾸면 — 재생을 멈추고 바늘을 걷는다.

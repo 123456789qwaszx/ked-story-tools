@@ -354,6 +354,46 @@ public sealed class EditSession
             : EditOutcome.Refused(line.File.Script.Text, "그 박자를 걷으면 글이 달라진다 — 쓰지 않았다");
     }
 
+    /// <summary>
+    /// 조작들을 하면 비게 되는 박자를 걷는 조작을 덧붙인다(docs/PLAN.md §2.22 R5) — 조작 앞에 커맨드나 간격이 걸려 있던 박자에
+    /// 조작 뒤에 아무것도 걸리지 않으면(연출을 다른 글자로 옮기거나 마지막 것을 뺐다) 그 표지를 뺀다. 한 덩이(되돌리기 한 칸)로 쓸 목록이다.
+    /// 처음부터 빈 박자는 건드리지 않는다. 다시 볼 줄 · 줄 ID가 없는 줄 · 받아들여지지 않는 조작은 그대로 돌려준다.
+    /// </summary>
+    public IReadOnlyList<LineEdit> RemovingEmptiedBeats(LibraryLine line, IReadOnlyList<LineEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        ArgumentNullException.ThrowIfNull(edits);
+
+        if (edits.Count == 0 || line.Read.LineId is not { } lineId || StateOf(line)?.Review is not null)
+        {
+            return edits;
+        }
+
+        EditOutcome after = LineEditor.ApplyAll(line.File.Script.Text, edits);
+
+        if (!after.Ok || !after.Changed || YarnLineReader.Read(after.Text, lineId) is not { } read)
+        {
+            return edits;
+        }
+
+        string before = Lead(line);
+        string lead = after.Text.Substring(read.Block.Start, read.Block.Length);
+        string original = RawLine(after.Text, read).TrimEnd('\n', '\r');
+        string source = original;
+
+        // 뒤의 박자부터 — 앞 박자의 차례가 당겨지지 않게.
+        foreach (BeatSpot beat in BeatPlacement.Read(original).Beats.Where(b => b.Movable).OrderByDescending(b => b.Index))
+        {
+            if (BeatPlacement.IsReferenced(before, beat.Name) && !BeatPlacement.IsReferenced(lead, beat.Name)
+                && BeatPlacement.Remove(source, beat.Index) is { } removed)
+            {
+                source = removed;
+            }
+        }
+
+        return source == original ? edits : [.. edits, new PlaceBeat(lineId, source)];
+    }
+
     // 그 줄의 커맨드 묶음의 원문 — 대사 줄은 들지 않는다.
     private static string Lead(LibraryLine line)
         => line.File.Script.Text.Substring(line.Read.Block.Start, line.Read.Block.Length);
