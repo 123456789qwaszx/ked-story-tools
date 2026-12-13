@@ -121,16 +121,41 @@ public class AddingTests
             window.SelectStep("start");
 
             // 카탈로그가 없으면 카드는 고를 수 없다.
-            window.ChooseAddSource(cards: true);
             Assert.False(window.ChooseAdd("E04"));
 
             Assert.True(window.SetCatalog(catalog));
-            window.ChooseAddSource(cards: true);
             window.ChooseAddKind(CommandKind.Placement);
             Assert.True(window.ChooseAdd("E04"));
             Assert.False(window.ChooseAdd("G01"));
 
             Assert.False(window.SetCatalog(Path.Combine(catalog, "없는폴더")));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 종류에서_고르기는_종류와_그것_두_칸이고_커맨드_뒤에_카드가_한_목록에_선다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, string catalog) = Open();
+            Assert.True(window.SetCatalog(catalog));
+            window.SelectStep("start");
+            Assert.True(window.OpenAdd());
+            window.ChooseAddKind(CommandKind.Placement);
+
+            // 「무엇을」(커맨드 · 카드)을 먼저 고르지 않는다.
+            (IReadOnlyList<string> rows, IReadOnlyList<string> choices) = window.KindPicker;
+            Assert.Equal(new[] { "종류", "그것" }, rows);
+            int command = choices.ToList().FindIndex(c => c.StartsWith("place ", StringComparison.Ordinal));
+            int card = choices.ToList().FindIndex(c => c.StartsWith("카드 E04", StringComparison.Ordinal));
+            Assert.True(command >= 0 && card > command, string.Join(" | ", choices));
+
+            // 카드를 고르면 카드의 칸이, 커맨드를 고르면 커맨드의 칸이 선다.
+            Assert.True(window.ChooseAdd("E04"));
+            Assert.NotEmpty(window.Pending);
+            Assert.True(window.ChooseAdd("place"));
+            Assert.Equal("place", Assert.Single(window.Pending).Spec.Name);
             window.Close();
         });
     }
@@ -143,7 +168,6 @@ public class AddingTests
             (MainWindow window, string path, string catalog) = Open();
             window.SetCatalog(catalog);
             window.SelectStep("start");
-            window.ChooseAddSource(cards: true);
             window.ChooseAddKind(CommandKind.Placement);
             window.ChooseAdd("E04");
 
@@ -176,7 +200,6 @@ public class AddingTests
             (MainWindow window, string path, string catalog) = Open();
             window.SetCatalog(catalog);
             window.SelectStep("start");
-            window.ChooseAddSource(cards: true);
             window.ChooseAddKind(CommandKind.Acting);
             window.ChooseAdd("G01");
 
@@ -202,7 +225,6 @@ public class AddingTests
             (MainWindow window, string path, string catalog) = Open();
             window.SetCatalog(catalog);
             window.SelectStep("a");
-            window.ChooseAddSource(cards: true);
             window.ChooseAddKind(CommandKind.Acting);
             window.ChooseAdd("G01");
 

@@ -38,6 +38,7 @@ public partial class MainWindow
     // 연 대본의 명세 표 — 열지 않았으면 코어의 것.
     private StageCommandSpecTable Specs => _session?.Specs ?? StageCommandSpecTable.Default;
     private CommandKind _addKind = CommandKind.Acting;
+    // 고른 것이 카드인가 — 고를 때(ChooseAdd · 빠른 추가 · 카탈로그) 정해진다.
     private bool _addFromCards;
     private string? _addChoice;
     private int _addPart;
@@ -205,7 +206,8 @@ public partial class MainWindow
         BuildPendingSection(build);
     }
 
-    // 종류 · 커맨드와 카드 · 그것 — 둘러보며 고르는 칸(접힌 「종류에서 고르기」와 카드 바꾸기에서).
+    // 종류 → 그것 — 둘러보며 고르는 칸(접힌 「종류에서 고르기」와 카드 바꾸기에서). 그 종류의 커맨드 뒤에 카드가 한 목록에 선다
+    // (§2.27 — 커맨드와 카드를 먼저 가르는 「무엇을」은 걷었다). 카드를 바꾸는 중이면 카드만.
     private FormGrid BuildKindPickers(int build)
     {
         // 종류 — 연출가의 종류.
@@ -223,41 +225,25 @@ public partial class MainWindow
             }
         };
 
-        // 어휘에서 하나, 또는 카드 한 장.
-        ComboBox source = new()
-        {
-            ItemsSource = new[] { "커맨드", _catalog is null ? "카드 — ☰의 \"카드 폴더…\"를 먼저 고른다" : "카드" },
-            SelectedIndex = _addFromCards ? 1 : 0,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        source.SelectionChanged += (_, _) =>
-        {
-            if (build == _inspectorBuild)
-            {
-                ChooseAddSource(source.SelectedIndex == 1);
-            }
-        };
-
-        List<string> ids = AddChoices().Select(c => c.Id).ToList();
+        IReadOnlyList<(string Id, string Label, bool IsCard)> choices = AddChoices();
         ComboBox choice = new()
         {
-            ItemsSource = AddChoices().Select(c => c.Label).ToList(),
-            SelectedIndex = _addChoice is null ? -1 : ids.IndexOf(_addChoice),
-            PlaceholderText = _addFromCards ? "카드를 고른다" : "커맨드를 고른다",
+            ItemsSource = choices.Select(c => c.Label).ToList(),
+            SelectedIndex = _addChoice is null ? -1 : choices.ToList().FindIndex(c => c.Id == _addChoice && c.IsCard == _addFromCards),
+            PlaceholderText = _replacingCard is not null ? "카드를 고른다" : _catalog is null ? "커맨드를 고른다" : "커맨드나 카드를 고른다",
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         choice.SelectionChanged += (_, _) =>
         {
             if (build == _inspectorBuild && choice.SelectedIndex >= 0)
             {
-                ChooseAdd(ids[choice.SelectedIndex]);
+                ChooseAdd(choices[choice.SelectedIndex].Id);
             }
         };
 
         FormGrid pickers = new();
         pickers.Add("종류", kinds);
-        pickers.Add("무엇을", source);
-        pickers.Add(_addFromCards ? "카드" : "커맨드", choice);
+        pickers.Add(_replacingCard is not null ? "카드" : "그것", choice);
         return pickers;
     }
 
@@ -437,10 +423,27 @@ public partial class MainWindow
 
     // ── 고르기 ──────────────────────────────────────────────────────────────
 
-    private IReadOnlyList<(string Id, string Label)> AddChoices()
-        => _addFromCards
-            ? _catalog?.OfKind(_addKind).Select(c => (c.Id, $"{c.Id}  {c.Name}")).ToList() ?? []
-            : Specs.OfKind(_addKind).Where(s => !s.Immediate).Select(s => (s.Name, $"{s.Name}  —  {s.Summary}")).ToList();
+    /// <summary>「종류에서 고르기」의 칸 — 줄의 이름과 마지막 칸에 선 항목(시험 손잡이). 더하기가 서 있지 않으면 빈 것.</summary>
+    internal (IReadOnlyList<string> Rows, IReadOnlyList<string> Choices) KindPicker
+    {
+        get
+        {
+            FormGrid? grid = _inspector.Children.OfType<Expander>().Select(e => e.Content).Concat(_inspector.Children)
+                .OfType<FormGrid>().FirstOrDefault(g => g.Labels.FirstOrDefault() == "종류");
+            IEnumerable<string>? items = grid?.Children.OfType<ComboBox>().LastOrDefault()?.ItemsSource as IEnumerable<string>;
+            return (grid?.Labels ?? [], items?.ToList() ?? []);
+        }
+    }
+
+    // 그 종류에서 고를 것 — 커맨드(어휘), 그 뒤에 카드(카드 폴더를 골랐으면). 카드를 바꾸는 중이면 카드만.
+    private IReadOnlyList<(string Id, string Label, bool IsCard)> AddChoices()
+    {
+        IEnumerable<(string, string, bool)> cards = _catalog?.OfKind(_addKind).Select(c => (c.Id, $"카드 {c.Id}  {c.Name}", true)) ?? [];
+
+        return _replacingCard is not null
+            ? [.. cards]
+            : [.. Specs.OfKind(_addKind).Where(s => !s.Immediate).Select(s => (s.Name, $"{s.Name}  —  {s.Summary}", false)), .. cards];
+    }
 
     private Card? PickedCard() => _addFromCards ? _catalog?.Cards.FirstOrDefault(c => c.Id == _addChoice) : null;
 
@@ -453,24 +456,19 @@ public partial class MainWindow
         RebuildPendingForPicked();
     }
 
-    /// <summary>어휘에서 고르는가(false), 카드에서 고르는가(true). 카탈로그가 없으면 카드는 고를 수 없다.</summary>
-    internal void ChooseAddSource(bool cards)
-    {
-        _addFromCards = cards && _catalog is not null;
-        _addChoice = null;
-        _addPart = 0;
-        RebuildPendingForPicked();
-    }
-
-    /// <summary>커맨드 이름이나 카드 ID를 고른다 — 그 칸이 선다. 그 종류에 없으면 false.</summary>
+    /// <summary>
+    /// 커맨드 이름이나 카드 ID를 고른다 — 그 칸이 선다. 그 종류에 없으면(카드는 카드 폴더를 고르지 않았으면) false.
+    /// 커맨드 이름과 카드 ID가 같으면 커맨드다(목록의 앞).
+    /// </summary>
     internal bool ChooseAdd(string id)
     {
-        if (AddChoices().All(c => c.Id != id))
+        if (AddChoices().FirstOrDefault(c => c.Id == id) is not { Id: not null } found)
         {
             return false;
         }
 
         _addChoice = id;
+        _addFromCards = found.IsCard;
         _addPart = 0;
         RebuildPendingForPicked();
         return true;

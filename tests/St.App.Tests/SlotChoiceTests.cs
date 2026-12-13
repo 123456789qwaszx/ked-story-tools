@@ -152,7 +152,6 @@ public class SlotChoiceTests
 
             Assert.True(window.SetCatalog(catalog));
             Assert.True(window.SelectStep("start"));
-            window.ChooseAddSource(cards: true);
             window.ChooseAddKind(CommandKind.Screen);
             Assert.True(window.ChooseAdd("C01"));
             Assert.Equal(new[] { "slot", "fade_in" }, window.Pending.Select(p => p.Spec.Name).ToArray());
