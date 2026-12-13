@@ -76,20 +76,9 @@ public partial class MainWindow
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = _lineBar,
         };
-        DockPanel.SetDock(bar, Dock.Top);
 
-        return new Border
-        {
-            Background = Palette.Panel,
-            Child = new DockPanel
-            {
-                Children =
-                {
-                    bar,
-                    new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _lineHost },
-                },
-            },
-        };
+        // 위에서부터 머리 · 대사 칸(굴린다) · 가름대 · 타임라인(고정 — 구현안 1단계).
+        return new Border { Background = Palette.Panel, Child = BuildCenter(bar) };
     }
 
     // 「챕터 › 장면 › 에피소드 · n/m줄」 — 목록 칸을 접어도 어디쯤인지 안다.
@@ -118,7 +107,7 @@ public partial class MainWindow
             _shownLine = null;
             _picked.Clear();
             PickedAnchor = null;
-            ShownTimeline = null;
+            RefreshTimeline(null);
 
             _lineHost.Children.Add(new TextBlock
             {
@@ -177,8 +166,6 @@ public partial class MainWindow
             _lineHost.Children.Add(BuildChanges(ShownChanges));
         }
 
-        _lineHost.Children.Add(BuildTimeline(line));
-
         foreach (OutlineStep step in outline.Steps)
         {
             _lineHost.Children.Add(BuildStep(step));
@@ -198,6 +185,8 @@ public partial class MainWindow
             _lineHost.Children.Add(shelf);
         }
 
+        // 고르기 · 필터 · 접힘을 다 정리한 뒤에 타임라인을 갈아 넣는다.
+        RefreshTimeline(line);
         RefreshInspector();
     }
 

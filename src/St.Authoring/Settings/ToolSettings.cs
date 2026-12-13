@@ -107,6 +107,12 @@ public sealed class WindowLayout
     /// <summary>커맨드 칸(오른쪽)을 접었는가. 접었을 때도 <see cref="Right"/>는 편 때의 폭이다.</summary>
     public bool InspectorClosed { get; set; }
 
+    /// <summary>가운데 아래 타임라인을 접었는가.</summary>
+    public bool TimelineCollapsed { get; set; }
+
+    /// <summary>타임라인을 마지막으로 펼친 높이(DIP) — 접혀 있어도 남는다. 0이면 처음 높이. 옛 설정에는 없다.</summary>
+    public double TimelineHeight { get; set; }
+
     /// <summary>카탈로그 칸의 "커맨드" 묶음을 접어 두었는가.</summary>
     public bool CommandsFolded { get; set; }
 

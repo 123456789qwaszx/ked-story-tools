@@ -10,7 +10,7 @@ using St.Authoring.Settings;
 namespace St.App;
 
 /// <summary>
-/// 셸 — 위에 대본 열기, 왼쪽에 접히는 줄 목록(찾는 범위 · 챕터 · 장면 · 에피소드 고르기와 줄 찾기 — §2.17), 가운데에 머리(자리 · 종류 필터)와 고른 줄의 스텝 목록,
+/// 셸 — 위에 대본 열기, 왼쪽에 접히는 줄 목록(찾는 범위 · 챕터 · 장면 · 에피소드 고르기와 줄 찾기 — §2.17), 가운데에 머리(자리 · 종류 필터)와 고른 줄의 스텝 목록, 그 아래에 고정된 타임라인(§2.18),
 /// 오른쪽에 고른 커맨드 · 스텝의 칸과 접히는 카탈로그 칸(§2.4 — K7), 아래에 상태(docs/PLAN.md §4.5 · §4.7).
 /// 고치는 일은 모두 <see cref="EditSession"/>을 지난다 — 조작(<c>LineEdit</c>) 하나가 되돌리기 한 칸이고, 바로 파일에 쓴다(U1).
 /// 맡은 일별 partial: <c>Files</c>(열기 · 되돌리기) · <c>Library</c>(챕터 · 장면 · 줄 목록) · <c>Line</c>(스텝 목록 · 고르기) ·
@@ -131,6 +131,8 @@ public partial class MainWindow : Window
         SetSideWidths(layout.Left, layout.Right);
         SetLibraryOpen(!layout.LibraryClosed);
         SetInspectorOpen(!layout.InspectorClosed);
+        SetTimelineHeight(layout.TimelineHeight);
+        SetTimelineCollapsed(layout.TimelineCollapsed);
         SetCatalogWidth(layout.Catalog);
         SetCatalogOpen(!layout.CatalogClosed);
         SetCatalogFold(commands: true, layout.CommandsFolded);
@@ -153,6 +155,8 @@ public partial class MainWindow : Window
             CatalogClosed = !_catalogOpen,
             LibraryClosed = !LibraryOpen,
             InspectorClosed = !InspectorOpen,
+            TimelineCollapsed = TimelineCollapsed,
+            TimelineHeight = TimelineHeight,
             CommandsFolded = _foldCommands,
             CardsFolded = _foldCards,
         };
