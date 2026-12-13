@@ -30,7 +30,7 @@ namespace Ked.Presentation.Tests
         [Test]
         public void 바로_실행하는_명령을_가린다()
         {
-            // 브리지가 쌓지 않고 바로 실행한다 — <<at>>을 붙이지 않는다(ked-story-tools docs/handoff/runtime.md 6절).
+            // 브리지가 쌓지 않고 바로 실행한다 — <<at>>을 붙이지 않는다(2026-11-22 작업공간 이행에서 알게 된 것).
             string[] immediate = Table.All.Where(s => s.Immediate).Select(s => s.Name).ToArray();
 
             Assert.That(immediate, Is.EquivalentTo(new[] { "surface_layout", "surface_reset" }));

@@ -1,6 +1,6 @@
 # ked-story-tools
 
-연출가가 yarn을 보지 않고 연출을 고치는 툴(.NET 10 + Avalonia 12) — 줄(LineId) · 스텝(앵커) · 종류로 읽고 고친다. **지금은 K4-5까지다 — 줄 고치기와 명령줄(`st`), 화면에서 읽고 고치고(값 · 빼기 · 지연 · 간격) 더하고(어휘 · 카드) 타임라인에서 끌어 고치기, 여럿 고르기 · 복사 · 단축키 · 맞대기, 모션의 길이 · 세기 슬라이더(K9 — 곡선은 모션 툴에서만 고친다), 늘 보이는 카탈로그 칸과 거기서 넣기 · 바꾸기, 카드 묶음 · 빼기 · 바꾸기와 그 명령줄(K7 — `st cards` · `st remove --card` · `st replace`).**
+연출가가 yarn을 보지 않고 연출을 고치는 툴(.NET 10 + Avalonia 12) — 줄(LineId) · 스텝(앵커) · 종류로 읽고 고친다. **화면은 플레이어 · 디렉터 곁에 작게 띄우는 보조 툴이다(`docs/PLAN.md` §2.18 — 세로형 연출 편집기): 위의 자리 막대 · Space/R로 줄 넘기기, 대사의 낱말을 골라 연출 더하기(자주 쓴 것 · 찾기 · 카드 · 카탈로그 칸), 타임라인(막대 끌기 · 넓히기 · 바늘), 타임라인 밑의 아래 칸에서 값 고치기, F6 재생. 명령줄 `st`는 읽기 · 조작 · 합치기 · 카드 · 재생.**
 
 - **먼저 읽을 것**: `docs/PLAN.md`(무엇을 왜 · 정한 것 · 부품 · 단계) → `docs/handoff/`(세션마다 넘겨받을 일) → `docs/CLI.md`(`st`의 쓰는 법 — 다른 세션의 AI가 본다) · `docs/USER-GUIDE.md`(화면의 쓰는 법). 단계가 끝날 때마다 계획서에 결정과 상태를 적는다.
 - 관계: 정본은 yarn이고 재생은 `ked-presentation-runtime`이 한다. 이 툴은 무대를 그리지 않는다. 명세 표(커맨드의 종류 · 라벨 · 인자 칸 · 슬라이더 범위)와 줄 읽기는 **이 저장소의 것이다**(`src/St.Spec` — 2026-11-29에 런타임 코어에서 넘겨받았다. 여기서 고친다). 커맨드의 이름 · 인자 자리 · 생략값의 정본은 런타임의 커맨드 표(`Playback/CommandBridge/CommandBridge.Table.cs`)다 — 런타임에 커맨드가 생기거나 바뀌면 `src/St.Spec/Spec/StageCommandSpecTable.Commands.cs`에 적는다. 그 밖의 코어(시간 토큰 · 줄의 앵커 · 원문 추출)는 사본을 쓴다 — **코어 사본은 고치지 않는다**(필요한 것은 런타임에서 먼저 정한다. 동기화는 `src/Ked.Presentation.Core/vendoring.md`).
@@ -10,7 +10,7 @@
 ## 구조
 
 `Ked.Presentation.Core`(런타임 코어의 사본 — 순수 C#, netstandard2.1 · C# 9) → `St.Spec`(명세 표 · 줄 읽기 — 이 저장소의 것. 컴파일 설정과 네임스페이스는 넘겨받을 때 그대로) → `St.Authoring`(도메인 — `Editing` 줄 고치기 · `Reading` 줄 찾기와 펴 보일 꼴 · `Catalog` 연출 카드 · `Scripts` 대본 파일 · `Settings`) → `St.App`(Avalonia 화면) + `St.Cli`(`st`).
-형제 툴 `ked-motion-tool-characterRig`와 같은 꼴이다 — 화면의 셸은 `src/St.App/MainWindow.*.cs`에 맡은 일별 partial로 둔다(`Files` · `Library` · `Line` · `Edit` · `Add` · `Catalog` · `Cards` · `Timeline` · `Keys`). 칸의 모양은 `Views/ArgField` · `Views/FormGrid` 하나다 — 고치는 칸과 채우는 칸이 같은 것을 쓴다.
+형제 툴 `ked-motion-tool-characterRig`와 같은 꼴이다 — 화면의 셸은 `src/St.App/MainWindow.*.cs`에 맡은 일별 partial로 둔다(`Files` · `Library` · `Line` · `Beats` · `Edit` · `Add` · `Pane` · `Catalog` · `Cards` · `Timeline` · `Keys` …). 칸의 모양은 `Views/ArgField` · `Views/FormGrid` 하나다 — 고치는 칸과 채우는 칸이 같은 것을 쓴다.
 테스트: `tests/St.Authoring.Tests`(xunit — CLI도 여기서) · `tests/St.App.Tests`(xunit — 화면은 `HeadlessUi.Run`) · `tests/Ked.Presentation.Core.Tests`(NUnit — 코어의 순수 테스트) · `tests/St.Spec.Tests`(NUnit — 명세 표 · 줄 읽기).
 
 ## 명령
