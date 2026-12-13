@@ -127,7 +127,7 @@ public class TimelineZoomTests
         int start = timeline.Anchors.ToList().FindIndex(a => a.Name == "start");
         TimelineLayout layout = new(timeline, Tracks, 1000, zoom: 8, viewStart: timeline.End * 0.8f);
 
-        Assert.Equal(0, layout.AnchorChip(start).Width);
+        Assert.Equal(0, layout.AnchorPin(start).Width);
 
         // start의 막대는 이름 칸 밑(왼쪽 밖)에 숨었다 — 이름 칸을 눌러도 잡히지 않는다.
         int zoom = timeline.Bars.ToList().FindIndex(b => b.Name == "shot_zoom");

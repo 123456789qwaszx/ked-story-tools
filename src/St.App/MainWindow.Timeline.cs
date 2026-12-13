@@ -101,7 +101,7 @@ public partial class MainWindow
     {
         FontSize = 11,
         MinHeight = 0,
-        Height = TimelineLayout.ChipHeight - 2,
+        Height = TimelineLayout.PinHeight - 2,
         Width = TimelineLayout.LabelWidth - 8,
         Padding = new Thickness(5, 0, 0, 0),
         HorizontalAlignment = HorizontalAlignment.Left,
@@ -165,8 +165,8 @@ public partial class MainWindow
         => ShownTimeline is { } timeline && CommandAddress.TryParse(address, out CommandAddress parsed, out _)
            && timeline.Bars.FirstOrDefault(b => b.Address == parsed) is { } bar ? _timeline.LabelOf(bar) : null;
 
-    /// <summary>그 앵커의 이름 딱지가 그림 위에 선 자리. 없으면(빈 앵커) null.</summary>
-    internal Rect? AnchorChipOf(string name)
+    /// <summary>그 앵커의 핀이 레일 위에 선 자리. 없으면(빈 앵커) null.</summary>
+    internal Rect? AnchorPinOf(string name)
     {
         if (ShownTimeline is not { } timeline || _timeline.Layout is not { } layout)
         {
@@ -174,7 +174,7 @@ public partial class MainWindow
         }
 
         int index = timeline.Anchors.ToList().FindIndex(a => a.Name == name);
-        return index < 0 ? null : layout.AnchorChip(index);
+        return index < 0 ? null : layout.AnchorPin(index);
     }
 
     /// <summary>타임라인 위의 가름대 — 시험이 끈다.</summary>

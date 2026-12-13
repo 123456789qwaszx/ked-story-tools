@@ -69,7 +69,7 @@ public class StepListTests
             Assert.Equal(0, window.ShownStepRows);
 
             // 앞 앵커 in(간격만) — 타임라인의 핀과 고르기 칸에 선다. 고르면 아래 칸의 간격이 보인다.
-            Assert.NotNull(window.AnchorChipOf("in"));
+            Assert.NotNull(window.AnchorPinOf("in"));
             Assert.True(window.ChooseTimelineAnchor("in"));
             Assert.Equal("in", window.PickedAnchor);
 

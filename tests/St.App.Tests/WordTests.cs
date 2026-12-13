@@ -146,7 +146,7 @@ public class WordTests
             TimelineLayout layout = ((TimelineView)window.TimelineCanvas).Layout!;
             Assert.True(layout.WordPinRect.Width > 0);
             Assert.Equal(layout.X(seconds), layout.WordPinRect.Center.X, 0);
-            Assert.False(layout.WordPinRect.Intersects(window.AnchorChipOf("a")!.Value));
+            Assert.False(layout.WordPinRect.Intersects(window.AnchorPinOf("a")!.Value));
             Assert.Contains("「온다고만」", ((TimelineView)window.TimelineCanvas).WordPinTipAt(layout.WordPinRect.Center));
             Assert.Equal(original, File.ReadAllText(path));
             RenderShots.Save(window, "r10-word-pin");
@@ -261,7 +261,7 @@ public class WordTests
             Assert.Equal("물으면", window.PickedWord);
 
             // 핀을 누르면 그 앵커 — 진짜 마우스로.
-            Rect pin = window.AnchorChipOf("a")!.Value;
+            Rect pin = window.AnchorPinOf("a")!.Value;
             Point onCanvas = window.TimelineCanvas.TranslatePoint(pin.Center, window)!.Value;
             window.MouseDown(onCanvas, MouseButton.Left);
             window.MouseUp(onCanvas, MouseButton.Left);

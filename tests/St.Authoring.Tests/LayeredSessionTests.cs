@@ -225,7 +225,7 @@ public class LayeredSessionTests
         Assert.Empty(session.EmptyBeats(line));
 
         // 다섯째 글자("여") 앞.
-        EditOutcome outcome = session.AddBeat(line, 5);
+        EditOutcome outcome = session.Apply(line.File.Script.Path, session.PrepareBeat(line, 5)!.Value.Edit);
         Assert.True(outcome.Changed, outcome.Error);
 
         string added = "가람: [beat=in/]오늘부터 [beat=a/]여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n";

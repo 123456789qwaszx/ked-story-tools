@@ -72,9 +72,9 @@ public class TimelineAnchorTests
     {
         TimelineLayout layout = new(Timeline(), Tracks, 1000);
 
-        Rect chip = layout.AnchorChip(0);
-        Assert.True(chip.Top >= TimelineLayout.RulerHeight);
-        Assert.True(chip.Top >= layout.RailTop && chip.Bottom <= layout.RailTop + layout.RailHeight);
+        Rect pin = layout.AnchorPin(0);
+        Assert.True(pin.Top >= TimelineLayout.RulerHeight);
+        Assert.True(pin.Top >= layout.RailTop && pin.Bottom <= layout.RailTop + layout.RailHeight);
         Assert.True(layout.RailTop + layout.RailHeight <= layout.TracksTop);
         Assert.Equal(layout.TracksTop, layout.Track(Tracks[0]).Top);
         Assert.Equal(layout.Track(Tracks[^1]).Top + layout.Track(Tracks[^1]).Height + 4, layout.Height, 3);
@@ -90,17 +90,17 @@ public class TimelineAnchorTests
         int end = timeline.Anchors.Count - 1;
 
         // 딱지 — 첫 앵커(start)도 고를 수 있다.
-        Assert.Equal(new TimelineHit(TimelineHitKind.AnchorName, start), layout.HitTest(layout.AnchorChip(start).Center));
-        Assert.Equal(new TimelineHit(TimelineHitKind.AnchorName, a), layout.HitTest(layout.AnchorChip(a).Center));
+        Assert.Equal(new TimelineHit(TimelineHitKind.AnchorPin, start), layout.HitTest(layout.AnchorPin(start).Center));
+        Assert.Equal(new TimelineHit(TimelineHitKind.AnchorPin, a), layout.HitTest(layout.AnchorPin(a).Center));
 
         // 세로줄 · 노란 끝줄은 잡히지 않는다 — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[a].Open), layout.TracksTop - 2)));
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[start].Open), layout.TracksTop - 2)));
 
         // end의 딱지는 노란 끝줄과 겹쳐도 end를 고른다. 딱지 밖의 끝줄은 아무것도 아니다.
-        Rect endChip = layout.AnchorChip(end);
+        Rect endPin = layout.AnchorPin(end);
         double ready = layout.X(timeline.Ready);
-        Assert.Equal(TimelineHitKind.AnchorName, layout.HitTest(new Point(Math.Clamp(ready, endChip.Left + 1, endChip.Right - 1), endChip.Center.Y)).Kind);
+        Assert.Equal(TimelineHitKind.AnchorPin, layout.HitTest(new Point(Math.Clamp(ready, endPin.Left + 1, endPin.Right - 1), endPin.Center.Y)).Kind);
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(ready, layout.TracksTop - 2)));
     }
 
@@ -109,18 +109,18 @@ public class TimelineAnchorTests
     {
         // 폭이 좁고 글이 빨리 쳐져 시작 · a · 끝의 핀이 붙는다.
         TimelineLayout layout = new(Timeline(speed: 400f), Tracks, 200);
-        List<Rect> chips = [.. Enumerable.Range(0, layout.Timeline.Anchors.Count).Select(layout.AnchorChip)];
+        List<Rect> pins = [.. Enumerable.Range(0, layout.Timeline.Anchors.Count).Select(layout.AnchorPin)];
 
-        for (int i = 0; i < chips.Count; i++)
+        for (int i = 0; i < pins.Count; i++)
         {
-            for (int j = i + 1; j < chips.Count; j++)
+            for (int j = i + 1; j < pins.Count; j++)
             {
-                Assert.False(chips[i].Intersects(chips[j]), $"{layout.Timeline.Anchors[i].Name}와 {layout.Timeline.Anchors[j].Name}가 겹친다");
+                Assert.False(pins[i].Intersects(pins[j]), $"{layout.Timeline.Anchors[i].Name}와 {layout.Timeline.Anchors[j].Name}가 겹친다");
             }
         }
 
-        Assert.True(layout.AnchorRows > 1);
-        Assert.True(layout.TracksTop >= layout.RailTop + layout.AnchorRows * TimelineLayout.ChipHeight);
+        Assert.True(layout.PinRows > 1);
+        Assert.True(layout.TracksTop >= layout.RailTop + layout.PinRows * TimelineLayout.PinHeight);
     }
 
     // ── 화면 ────────────────────────────────────────────────────────────────
@@ -189,8 +189,8 @@ public class TimelineAnchorTests
             string original = File.ReadAllText(path);
             int revision = window.EditRevision;
 
-            Rect chip = window.AnchorChipOf("a")!.Value;
-            Press(window, OnCanvas(window, chip.Center));
+            Rect pin = window.AnchorPinOf("a")!.Value;
+            Press(window, OnCanvas(window, pin.Center));
 
             Assert.Null(window.PickedCommand);
             Assert.Equal("a", window.PickedAnchor);
@@ -198,8 +198,8 @@ public class TimelineAnchorTests
             Assert.Equal("a", window.TimelineAnchorShown);
 
             // 딱지를 끌어도 아무것도 바뀌지 않는다.
-            chip = window.AnchorChipOf("a")!.Value;
-            Press(window, OnCanvas(window, chip.Center), dx: 60);
+            pin = window.AnchorPinOf("a")!.Value;
+            Press(window, OnCanvas(window, pin.Center), dx: 60);
 
             Assert.Equal(revision, window.EditRevision);
             Assert.Equal(original, File.ReadAllText(path));
@@ -223,7 +223,7 @@ public class TimelineAnchorTests
             Assert.Equal("손님이", window.TimelineAnchorChoices.Single(c => c.Name == "a").Label);
 
             // b는 커맨드도 간격도 없어 시간축에 딱지가 없다 — 지어낸 시각을 그리지 않는다.
-            Assert.Null(window.AnchorChipOf("b"));
+            Assert.Null(window.AnchorPinOf("b"));
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Assert.True(window.ChooseTimelineAnchor("곧"));

@@ -150,7 +150,4 @@ public partial class MainWindow
         back?.Invoke();
         return true;
     }
-
-    /// <summary>겹친 칸(흐린 바탕)을 누른 것과 같다(시험 손잡이).</summary>
-    internal void ClickOutsideDrawer() => CloseDrawer();
 }

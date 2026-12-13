@@ -27,7 +27,7 @@ public partial class MainWindow
         new(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl+Shift+Z", "다시 하기", false, w => w.Redo()),
         new(Key.F2, KeyModifiers.None, "F2", "카탈로그 칸(있는 커맨드와 카드)을 접고 편다 — 좁은 창이면 겹친 칸으로 연다", true, w => w.ToggleCatalog()),
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
-        new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 목록의 맨 위 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
+        new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 지금 에피소드의 첫 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
         new(Key.F4, KeyModifiers.None, "F4", "속성(고른 커맨드 · 앵커의 칸)을 열고 닫는다 — 아래 칸, 또는 오른쪽에 두었으면 그 칸", true, w => w.ToggleInspectorArea()),
         new(Key.F, KeyModifiers.Control, "Ctrl+F", "줄 찾기 — 위쪽의 찾기 칸으로. 쳐 넣으면 밑에 찾은 줄이 뜬다(범위: 에피소드 · 장면 · 챕터 · 전체)", true, w => w.FocusSearch()),
         new(Key.Space, KeyModifiers.None, "Space", "다음 줄로 — 이야기 차례로(에피소드 · 장면 · 챕터를 넘어간다). 거르기를 켰으면 걸린 줄만", false, w => w.StepLine(+1), Early: true),
@@ -58,7 +58,6 @@ public partial class MainWindow
         ("Shift+굴리기", "넓힌 타임라인을 가로로"),
         ("타임라인의 눈금 끌기", "바늘이 따르고 대사가 그 때까지만 밝다(미리 보기 — 파일은 그대로). 타임라인 머리의 ▶는 바늘을 줄의 끝까지 흘린다"),
         ("대사의 낱말 누르기", "연출이 걸린 낱말은 그 앵커 · 첫 낱말은 대사 시작 · 그 밖은 그 낱말을 고른다(「…에 연출 추가」로 넣는다 — 넣지 않고 닫으면 되돌린다)"),
-        ("에피소드의 머리 누르기", "그 에피소드를 접고 편다"),
     ];
 
     protected override void OnKeyDown(KeyEventArgs e)

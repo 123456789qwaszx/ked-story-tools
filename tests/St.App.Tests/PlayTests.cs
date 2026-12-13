@@ -96,7 +96,7 @@ public class PlayTests
             Assert.True(window.PlayEnabled);
             Assert.StartsWith("F6", window.PlayTip);
 
-            // 고른 줄이 없다 — 목록의 맨 위 줄에서 켠다.
+            // 고른 줄이 없다 — 지금 에피소드의 첫 줄에서 켠다.
             PlayResult? started = window.Play();
             Assert.Equal(PlayOutcome.Started, started!.Outcome);
             Assert.Equal(new[] { "--project", story.Root, "--line", "line:ln_a1" }, Assert.Single(outside.Started));

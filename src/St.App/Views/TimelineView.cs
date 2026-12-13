@@ -62,7 +62,7 @@ internal sealed class TimelineView : Control
     /// <summary>막대를 눌렀다 — 그 커맨드를 고른다(Ctrl · Shift면 여럿).</summary>
     public event Action<CommandAddress, KeyModifiers>? BarPicked;
 
-    /// <summary>앵커의 이름 딱지를 눌렀다 — 그 앵커를 고른다. 파일은 바뀌지 않는다.</summary>
+    /// <summary>앵커의 핀을 눌렀다 — 그 앵커를 고른다. 파일은 바뀌지 않는다.</summary>
     public event Action<string>? AnchorPicked;
 
     /// <summary>눈금을 누르거나 끌었다 — 그 시각(초 — 프레임에 맞춘다). 끄는 동안 이어 온다.</summary>
@@ -216,7 +216,7 @@ internal sealed class TimelineView : Control
         bool onRuler = point.Y < TimelineLayout.RulerHeight && point.X >= TimelineLayout.LabelWidth;
         Cursor = onRuler ? new Cursor(StandardCursorType.SizeWestEast) : group is not null ? new Cursor(StandardCursorType.Hand) : hit.Kind switch
         {
-            TimelineHitKind.Bar or TimelineHitKind.AnchorName => new Cursor(StandardCursorType.Hand),
+            TimelineHitKind.Bar or TimelineHitKind.AnchorPin => new Cursor(StandardCursorType.Hand),
             TimelineHitKind.BarEnd => new Cursor(StandardCursorType.SizeWestEast),
             _ => Cursor.Default,
         };
@@ -249,7 +249,7 @@ internal sealed class TimelineView : Control
                 return $"{bar.Name}{value} — {bar.Anchor}에서 {TimeText.Format(bar.Start)}에 시작{length}{(bar.Estimated ? " · 어림" : string.Empty)}";
             }
 
-            case TimelineHitKind.AnchorName:
+            case TimelineHitKind.AnchorPin:
             {
                 TimelineAnchor anchor = timeline.Anchors[hit.Index];
                 string text = anchor.Text.Trim().Length > 0 ? $" · 「{anchor.Text.Trim()}」" : string.Empty;
@@ -328,7 +328,7 @@ internal sealed class TimelineView : Control
             {
                 BarPicked?.Invoke(address, _pressedWith);
             }
-            else if (drag.Kind == TimelineHitKind.AnchorName)
+            else if (drag.Kind == TimelineHitKind.AnchorPin)
             {
                 AnchorPicked?.Invoke(_timeline.Anchors[drag.Index].Name);
             }
@@ -438,7 +438,7 @@ internal sealed class TimelineView : Control
                 context.DrawLine(pen, new Point(x, 0), new Point(x, layout.Height));
             }
 
-            DrawAnchorChips(context, layout);
+            DrawAnchorPins(context, layout);
             DrawWordPin(context, layout);
 
             // 줄의 끝 — 넘김을 받는 때.
@@ -467,9 +467,9 @@ internal sealed class TimelineView : Control
         double x = layout.X(pin.Seconds);
         context.DrawLine(new Pen(Palette.PickedEdge, 1, DashStyle.Dash), new Point(x, 0), new Point(x, layout.Height));
 
-        Rect chip = layout.WordPinRect;
-        context.DrawRectangle(Palette.PickedEdge, new Pen(Palette.PickedEdge, 1), chip, 4, 4);
-        Text(context, pin.Label, new Point(chip.Left + 5, chip.Top + 2), 11, Palette.Strong, MonoFace);
+        Rect box = layout.WordPinRect;
+        context.DrawRectangle(Palette.PickedEdge, new Pen(Palette.PickedEdge, 1), box, 4, 4);
+        Text(context, pin.Label, new Point(box.Left + 5, box.Top + 2), 11, Palette.Strong, MonoFace);
     }
 
     // 바늘 — 눈금의 머리(아래로 향한 세모)와 끝까지 내리긋는 줄.
@@ -528,21 +528,21 @@ internal sealed class TimelineView : Control
     }
 
     // 레일의 핀 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다. 보이는 자리 밖의 핀은 서지 않는다.
-    private void DrawAnchorChips(DrawingContext context, TimelineLayout layout)
+    private void DrawAnchorPins(DrawingContext context, TimelineLayout layout)
     {
         for (int i = 0; i < layout.Timeline.Anchors.Count; i++)
         {
             TimelineAnchor anchor = layout.Timeline.Anchors[i];
-            Rect chip = layout.AnchorChip(i);
+            Rect box = layout.AnchorPin(i);
 
-            if (chip.Width <= 0)
+            if (box.Width <= 0)
             {
                 continue;
             }
             bool current = anchor.Name == _anchor;
 
-            context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), chip, 4, 4);
-            Text(context, TimelineLayout.PinLabel(anchor), new Point(chip.Left + 5, chip.Top + 2), 11, current ? Palette.Strong : Ink, MonoFace);
+            context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), box, 4, 4);
+            Text(context, TimelineLayout.PinLabel(anchor), new Point(box.Left + 5, box.Top + 2), 11, current ? Palette.Strong : Ink, MonoFace);
         }
     }
 

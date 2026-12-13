@@ -279,29 +279,6 @@ public sealed class EditSession
         return line.Read.LineId is null ? null : BeatPlacement.NextName(BeatSource(line), Lead(line));
     }
 
-    /// <summary>
-    /// 새 박자(§2.5 I8 — P4를 고쳤다) — 그 글자 앞에 새 박자 표시를 놓는다. 이름은 <see cref="NextBeatName"/>이다. 글은 그대로이고
-    /// 되돌리기 한 칸이다. <paramref name="position"/>은 <see cref="PlaceBeat"/>와 같다. 다시 볼 줄에서는 새 글 위에 놓는다 — 그 줄은 확인된다.
-    /// </summary>
-    public EditOutcome AddBeat(LibraryLine line, int position)
-    {
-        ArgumentNullException.ThrowIfNull(line);
-
-        if (line.Read.LineId is not { } lineId)
-        {
-            return EditOutcome.Refused(line.File.Script.Text, "LineId(#line:…)가 없는 줄이다 — 주소가 없어 고칠 수 없다");
-        }
-
-        if (BeatPlacement.NextName(BeatSource(line), Lead(line)) is null)
-        {
-            return EditOutcome.Refused(line.File.Script.Text, "이 줄에는 새 박자에 붙일 이름이 없다 — a ~ z가 모두 쓰였다");
-        }
-
-        return PrepareBeat(line, position) is { } draft
-            ? Apply(line.File.Script.Path, draft.Edit)
-            : EditOutcome.Refused(line.File.Script.Text, "그 자리에는 새 박자를 놓을 수 없다 — 글 첫머리에는 놓지 않는다");
-    }
-
     /// <summary>파일과 편집 기록을 건드리지 않고, 첫 커맨드와 함께 적용할 박자 조작을 만든다.</summary>
     public (string Name, PlaceBeat Edit)? PrepareBeat(LibraryLine line, int position)
         => line.Read.LineId is { } id && BeatPlacement.Add(BeatSource(line), Lead(line), position) is { } added

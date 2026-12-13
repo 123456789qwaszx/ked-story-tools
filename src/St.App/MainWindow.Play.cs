@@ -16,7 +16,7 @@ namespace St.App;
 /// </summary>
 public partial class MainWindow
 {
-    private const string PlayTipInProject = "F6 — 고른 줄을 플레이어에서 튼다(고른 줄이 없으면 목록의 맨 위 줄). 플레이어가 꺼져 있으면 켠다";
+    private const string PlayTipInProject = "F6 — 고른 줄을 플레이어에서 튼다(고른 줄이 없으면 지금 에피소드의 첫 줄). 플레이어가 꺼져 있으면 켠다";
     private const string PlayTipOutside = "프로젝트(ked-project.json이 있는 폴더) 안의 대본을 열면 켜진다 — 플레이어는 프로젝트의 game/을 읽는다";
 
     private readonly Button _playButton = new() { Content = "▶ 재생" };
@@ -48,7 +48,7 @@ public partial class MainWindow
         ToolTip.SetTip(_playButton, inProject ? PlayTipInProject : PlayTipOutside);
     }
 
-    /// <summary>「재생」 — 고른 줄(없으면 목록의 맨 위 줄)을 플레이어에서 튼다. 한 일을 돌려주고 상태 줄에 적는다. 연 대본이 없으면 null.</summary>
+    /// <summary>「재생」 — 고른 줄(없으면 지금 에피소드의 첫 줄)을 플레이어에서 튼다. 한 일을 돌려주고 상태 줄에 적는다. 연 대본이 없으면 null.</summary>
     internal PlayResult? Play()
     {
         if (_session is null)
@@ -80,6 +80,6 @@ public partial class MainWindow
         return result;
     }
 
-    // 틀 줄 — 고른 줄, 없으면 목록의 맨 위 줄.
+    // 틀 줄 — 고른 줄, 없으면 지금 에피소드의 첫 줄.
     private LibraryLine? PlayTarget() => SelectedLine ?? FirstLineHere();
 }

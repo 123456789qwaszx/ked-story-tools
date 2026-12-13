@@ -185,8 +185,6 @@ namespace Ked.Presentation.Core
         /// <summary>넘김을 받을 수 있는 때(초) — 줄의 길이.</summary>
         public float Ready;
 
-        public int ReadyFrame => Frame(Ready);
-
         /// <summary>초 → 프레임(30fps — DurationToken.FramesPerSecond). 가장 가까운 프레임.</summary>
         public static int Frame(float seconds)
             => (int)Math.Round(seconds * DurationToken.FramesPerSecond, MidpointRounding.AwayFromZero);

@@ -16,8 +16,8 @@ internal enum TimelineHitKind
     /// <summary>막대의 오른쪽 끝 — 끌면 길이.</summary>
     BarEnd,
 
-    /// <summary>앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 끌어도 아무것도 바꾸지 않는다(§2.19).</summary>
-    AnchorName,
+    /// <summary>앵커의 핀 — 누르면 그 앵커를 고른다. 끌어도 아무것도 바꾸지 않는다(§2.19).</summary>
+    AnchorPin,
 }
 
 /// <param name="Index">막대나 앵커의 차례(<see cref="LineTimeline.Bars"/> · <see cref="LineTimeline.Anchors"/>). 잡은 것이 없으면 -1.</param>
@@ -43,10 +43,10 @@ internal sealed class TimelineLayout
     public const double LaneHeight = 20;
 
     /// <summary>레일의 한 줄 — 핀 하나의 높이와 틈.</summary>
-    public const double ChipHeight = 22;
+    public const double PinHeight = 22;
 
-    // 이름 딱지 사이의 가로 틈 — 이보다 가까우면 다음 줄로 내린다.
-    private const double ChipGap = 3;
+    // 핀 사이의 가로 틈 — 이보다 가까우면 다음 줄로 내린다.
+    private const double PinGap = 3;
     public const double RightMargin = 28;
 
     /// <summary>길이를 모르는 커맨드(표정 · 이모지 · 모션 파일에 없는 모션)를 그리는 점의 폭.</summary>
@@ -63,7 +63,7 @@ internal sealed class TimelineLayout
 
     private readonly List<int> _lanes = [];
     private readonly Dictionary<CommandKind, (double Top, int Lanes)> _tracks = [];
-    private readonly List<Rect> _chips = [];
+    private readonly List<Rect> _pins = [];
 
     /// <summary>가장 크게 넓힐 수 있는 배수.</summary>
     public const double MaxZoom = 40;
@@ -85,59 +85,59 @@ internal sealed class TimelineLayout
         PixelsPerSecond = FitPixelsPerSecond * Zoom;
         ViewStart = Math.Clamp(viewStart, 0f, MaxViewStart);
 
-        // 앵커의 이름 딱지 — 열리는 때에 가운데를 맞추고, 겹치면 들어갈 수 있는 첫 줄에.
-        List<double> chipEnds = [];
+        // 앵커의 핀 — 열리는 때에 가운데를 맞추고, 겹치면 들어갈 수 있는 첫 줄에.
+        List<double> pinEnds = [];
 
         foreach (TimelineAnchor anchor in timeline.Anchors)
         {
             // 넓혀서 보이는 자리 밖이면 핀이 서지 않는다(빈 자리).
             if (X(anchor.Open) < LabelWidth - 0.5 || X(anchor.Open) > Width)
             {
-                _chips.Add(default);
+                _pins.Add(default);
                 continue;
             }
 
-            double chip = ChipWidth(PinLabel(anchor));
-            double left = Math.Clamp(X(anchor.Open) - chip / 2, LabelWidth, Math.Max(LabelWidth, Width - chip - 2));
-            int row = chipEnds.FindIndex(end => end + ChipGap <= left);
+            double box = PinWidth(PinLabel(anchor));
+            double left = Math.Clamp(X(anchor.Open) - box / 2, LabelWidth, Math.Max(LabelWidth, Width - box - 2));
+            int row = pinEnds.FindIndex(end => end + PinGap <= left);
 
             if (row < 0)
             {
-                row = chipEnds.Count;
-                chipEnds.Add(left + chip);
+                row = pinEnds.Count;
+                pinEnds.Add(left + box);
             }
             else
             {
-                chipEnds[row] = left + chip;
+                pinEnds[row] = left + box;
             }
 
-            _chips.Add(new Rect(left, RailTop + 2 + row * ChipHeight, chip, ChipHeight - 4));
+            _pins.Add(new Rect(left, RailTop + 2 + row * PinHeight, box, PinHeight - 4));
         }
 
         // 고른 낱말의 핀 — 앵커의 핀과 같은 줄 나누기로(겹치면 다음 줄).
         if (wordPin is { } pin && X(pin.Seconds) >= LabelWidth - 0.5 && X(pin.Seconds) <= Width)
         {
             // 시각의 차례로 놓인 앵커의 핀 사이에 끼므로 줄의 끝이 아니라 그 줄의 핀들과 겹치는지 본다.
-            double chip = ChipWidth(pin.Label);
-            double left = Math.Clamp(X(pin.Seconds) - chip / 2, LabelWidth, Math.Max(LabelWidth, Width - chip - 2));
+            double box = PinWidth(pin.Label);
+            double left = Math.Clamp(X(pin.Seconds) - box / 2, LabelWidth, Math.Max(LabelWidth, Width - box - 2));
             int row = 0;
 
-            while (_chips.Any(c => c.Width > 0 && Math.Abs(c.Top - (RailTop + 2 + row * ChipHeight)) < 0.5
-                                   && c.Left < left + chip + ChipGap && left < c.Right + ChipGap))
+            while (_pins.Any(c => c.Width > 0 && Math.Abs(c.Top - (RailTop + 2 + row * PinHeight)) < 0.5
+                                   && c.Left < left + box + PinGap && left < c.Right + PinGap))
             {
                 row++;
             }
 
-            while (chipEnds.Count <= row)
+            while (pinEnds.Count <= row)
             {
-                chipEnds.Add(0);
+                pinEnds.Add(0);
             }
 
-            WordPinRect = new Rect(left, RailTop + 2 + row * ChipHeight, chip, ChipHeight - 4);
+            WordPinRect = new Rect(left, RailTop + 2 + row * PinHeight, box, PinHeight - 4);
         }
 
-        AnchorRows = Math.Max(1, chipEnds.Count);
-        RailHeight = AnchorRows * ChipHeight + 2;
+        PinRows = Math.Max(1, pinEnds.Count);
+        RailHeight = PinRows * PinHeight + 2;
         TracksTop = RailTop + RailHeight + 4;
 
         // 트랙마다 겹치는 막대를 줄로 나눈다 — 시작이 이른 것부터, 들어갈 수 있는 첫 줄에.
@@ -189,7 +189,7 @@ internal sealed class TimelineLayout
     }
 
     /// <summary>핀의 폭 — 글자 수로 어림한다(그림과 같은 셈을 쓴다).</summary>
-    public static double ChipWidth(string name)
+    public static double PinWidth(string name)
         => 10 + name.Sum(c => c < 128 ? 6.6 : 11.5);
 
     /// <summary>핀에 쓰는 이름(§2.24) — start는 「시작」, end는 「끝」, 앞 앵커는 「열리기 전」, 박자는 그 낱말(「손님이」 — 앵커가 여는 글 조각의 첫 낱말).</summary>
@@ -208,7 +208,7 @@ internal sealed class TimelineLayout
     public Rect WordPinRect { get; }
 
     /// <summary>핀이 차지하는 줄의 수.</summary>
-    public int AnchorRows { get; }
+    public int PinRows { get; }
 
     /// <summary>레일의 위쪽 — 눈금 바로 밑.</summary>
     public double RailTop => RulerHeight + 2;
@@ -220,7 +220,7 @@ internal sealed class TimelineLayout
     public double TracksTop { get; }
 
     /// <summary>앵커(<see cref="LineTimeline.Anchors"/>의 차례)의 핀 자리. 보이는 자리 밖이면 빈 자리(폭 0).</summary>
-    public Rect AnchorChip(int index) => _chips[index];
+    public Rect AnchorPin(int index) => _pins[index];
 
     public LineTimeline Timeline { get; }
 
@@ -346,11 +346,11 @@ internal sealed class TimelineLayout
         }
 
         // 뒤의 것(위에 놓인 것)부터.
-        for (int i = _chips.Count - 1; i >= 0; i--)
+        for (int i = _pins.Count - 1; i >= 0; i--)
         {
-            if (_chips[i].Width > 0 && _chips[i].Contains(point))
+            if (_pins[i].Width > 0 && _pins[i].Contains(point))
             {
-                return new TimelineHit(TimelineHitKind.AnchorName, i);
+                return new TimelineHit(TimelineHitKind.AnchorPin, i);
             }
         }
 
