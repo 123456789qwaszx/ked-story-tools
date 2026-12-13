@@ -206,4 +206,24 @@ public class NarrowTests
             Assert.False(layout.CatalogClosed);
         });
     }
+    [Fact]
+    public void 창은_폭_420까지_줄고_그때도_가운데가_창_안에_선다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open(420, 700);
+            Assert.Equal(420, window.Bounds.Width, 0);
+            (double library, double center, double inspector, double catalog) = window.ActualWidths;
+            Assert.True(library + center + inspector + catalog <= 420 + 0.5, $"{library} + {center} + {inspector} + {catalog}");
+            Assert.True(center >= 320);
+
+            // 아래 칸이 열려도 대사 칸 · 타임라인 · 아래 칸이 저마다 굴린다.
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Settle(window);
+            Assert.True(window.PaneOpen);
+            Assert.True(window.LineScroll.Bounds.Height >= MainWindow.ScriptMin - 0.5);
+            Assert.True(window.TimelineShownHeight >= MainWindow.TimelineMin - 0.5);
+            window.Close();
+        });
+    }
 }

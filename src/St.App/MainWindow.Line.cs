@@ -305,18 +305,27 @@ public partial class MainWindow
 
     private Control BuildStep(OutlineStep step)
     {
-        StackPanel head = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
-        head.Children.Add(Palette.Chip(step.Anchor, font: Palette.Mono));
-        head.Children.Add(new TextBlock { Text = AnchorLabel(step.Kind), FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
-
-        if (step.Text.Length > 0)
-        {
-            head.Children.Add(new TextBlock { Text = $"“{step.Text.Trim()}”", FontSize = 13, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center });
-        }
+        // 앵커 · 갈래 · 간격은 그대로, 대사 조각은 남은 폭에 줄여 선다 — 좁은 창에서 넘치지 않게(§2.21 W3). 전체는 툴팁.
+        DockPanel head = new() { LastChildFill = true };
+        StackPanel lead = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 8, 0) };
+        lead.Children.Add(Palette.Chip(step.Anchor, font: Palette.Mono));
+        lead.Children.Add(new TextBlock { Text = AnchorLabel(step.Kind), FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
+        DockPanel.SetDock(lead, Dock.Left);
+        head.Children.Add(lead);
 
         if (step.Gap is { } gap)
         {
-            head.Children.Add(Palette.Chip($"간격 {TimeText.Format(gap)}", Palette.Dim));
+            Border chip = Palette.Chip($"간격 {TimeText.Format(gap)}", Palette.Dim);
+            chip.Margin = new Thickness(8, 0, 0, 0);
+            DockPanel.SetDock(chip, Dock.Right);
+            head.Children.Add(chip);
+        }
+
+        if (step.Text.Length > 0)
+        {
+            TextBlock quote = new() { Text = $"“{step.Text.Trim()}”", FontSize = 13, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(quote, step.Text.Trim());
+            head.Children.Add(quote);
         }
 
         StackPanel block = new() { Spacing = 3 };
@@ -368,19 +377,24 @@ public partial class MainWindow
 
     private Control BuildCommand(OutlineCommand command)
     {
-        StackPanel row = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(10, 0, 0, 0) };
+        // 색 띠 · 지연 · 이름은 왼쪽에 줄을 맞춰 서고, 칸 딱지는 남은 폭에서 줄을 넘긴다 — 좁은 창에서 잘리지 않게(§2.21 W3).
+        StackPanel lead = new() { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 8, 0) };
+        WrapPanel row = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 3 };
 
-        row.Children.Add(new Border { Width = 3, Background = Palette.Of(command.Kind), CornerRadius = new CornerRadius(1.5) });
-        row.Children.Add(new TextBlock
+        lead.Children.Add(new Border { Width = 3, Background = Palette.Of(command.Kind), CornerRadius = new CornerRadius(1.5) });
+        lead.Children.Add(new TextBlock
         {
             Text = command.Delay > 0f ? $"+{TimeText.Format(command.Delay)}" : "+0",
-            Width = 96,
+            Width = 84,
             FontFamily = Palette.Mono,
             FontSize = 12,
             Foreground = command.Delay > 0f ? Palette.Dim : Palette.Faint,
             VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
         });
-        row.Children.Add(new TextBlock { Text = command.Name, Width = 130, FontFamily = Palette.Mono, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+        lead.Children.Add(new TextBlock { Text = command.Name, Width = 112, FontFamily = Palette.Mono, FontSize = 13, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+        DockPanel.SetDock(lead, Dock.Left);
+        DockPanel line = new() { LastChildFill = true, Margin = new Thickness(10, 0, 0, 0), Children = { lead, row } };
 
         // 카드에서 온 커맨드 — 카드로 보는 중이면 카드 줄이 이미 말하므로 달지 않는다.
         if (!_cardView && CardOf(command.Address) is { } card)
@@ -414,11 +428,11 @@ public partial class MainWindow
         // 편 스텝에 선 접힌 커맨드 — 흐리게, 「접힘」(§2.9 N4).
         if (ShownFolded(command))
         {
-            row.Opacity = 0.6;
+            line.Opacity = 0.6;
             row.Children.Add(Palette.Chip("접힘", Palette.Faint, Brushes.Transparent));
         }
 
-        Control pickable = Pickable(row, _picked.Contains(command.Address), modifiers => PickCommand(command.Address, modifiers));
+        Control pickable = Pickable(line, _picked.Contains(command.Address), modifiers => PickCommand(command.Address, modifiers));
         ToolTip.SetTip(pickable, command.Summary);
         return pickable;
     }

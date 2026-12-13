@@ -56,7 +56,7 @@ public partial class MainWindow
 
     private readonly Button _timelineFold = new() { Padding = new Thickness(6, 1), FontSize = 12, MinHeight = 0, FontWeight = Avalonia.Media.FontWeight.SemiBold };
     private readonly TextBlock _timelineCaption = new() { FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
-    private readonly TextBox _speed = new() { Width = 52, FontSize = 11, Padding = new Thickness(4, 1), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _speed = new() { Width = 40, FontSize = 11, Padding = new Thickness(4, 1), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _speedRow = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBlock _motionCaption = new() { FontSize = 11, Foreground = Palette.Dim, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
     private readonly GridSplitter _timelineSplitter = new() { ResizeDirection = GridResizeDirection.Rows, Height = 4, Background = Avalonia.Media.Brushes.Transparent };
@@ -244,9 +244,9 @@ public partial class MainWindow
 
         TextBlock help = new() { Text = "?", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
         ToolTip.SetTip(help, TimelineHelp);
-        _speedRow.Children.Add(new TextBlock { Text = "타자기 초당", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
+        // 좁은 창에서도 넘치지 않게 짧게 — 「[20] 자/초」. 뜻은 칸의 툴팁에(§2.21 W3).
         _speedRow.Children.Add(_speed);
-        _speedRow.Children.Add(new TextBlock { Text = "자", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
+        _speedRow.Children.Add(new TextBlock { Text = "자/초", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
         _speedRow.Children.Add(help);
 
         _timelineFold.Click += (_, _) => SetTimelineCollapsed(!TimelineCollapsed);
