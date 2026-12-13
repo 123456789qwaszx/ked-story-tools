@@ -98,7 +98,7 @@ public partial class MainWindow
             return null;
         }
 
-        Button wiki = new() { Content = "위키", Padding = new Thickness(6, 0), MinHeight = 0, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        Button wiki = new() { Content = "위키", Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center };
         wiki.Click += (_, _) => _ = Launcher.LaunchUriAsync(uri);
         ToolTip.SetTip(wiki, $"이 카드의 뜻과 쓰임 — {uri.AbsoluteUri}");
         return wiki;
@@ -180,7 +180,7 @@ public partial class MainWindow
         _inspector.Children.Add(head);
         _inspector.Children.Add(FormGrid.Hint(CardTip(card).Replace("누르면 이 카드의 커맨드를 모두 고른다", "골랐다"), Palette.Faint));
 
-        Button remove = new() { Content = "카드 빼기", IsEnabled = editable };
+        Button remove = new() { Classes = { "danger" }, Content = "카드 빼기", IsEnabled = editable };
         remove.Click += (_, _) => RemoveCard(card.Tag);
         ToolTip.SetTip(remove, "이 카드의 커맨드를 모두 뺀다 — 되돌리기 한 칸. 간격 · 지연은 건드리지 않는다");
 
@@ -234,7 +234,7 @@ public partial class MainWindow
             return null;
         }
 
-        ToggleButton toggle = new() { Content = $"카드로 보기 ({ShownCards.Count})", IsChecked = _cardView, FontSize = 11, Padding = new Thickness(6, 1), MinHeight = 0 };
+        ToggleButton toggle = new() { Content = $"카드로 보기 ({ShownCards.Count})", IsChecked = _cardView, Classes = { "compact" } };
         toggle.IsCheckedChanged += (_, _) => SetCardView(toggle.IsChecked == true);
         ToolTip.SetTip(toggle, "출처 주석(// card:ID)으로 커맨드를 카드 한 장씩 묶어 앵커 아래에 보인다");
         return toggle;
@@ -315,7 +315,7 @@ public partial class MainWindow
     {
         bool open = _expandedCards.Contains(card.Tag);
 
-        Button fold = new() { Content = open ? "▾" : "▸", Padding = new Thickness(4, 0), MinHeight = 0, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+        Button fold = new() { Content = open ? "▾" : "▸", Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center };
         fold.Click += (_, _) => ToggleCardExpanded(card.Tag);
         ToolTip.SetTip(fold, open ? "접는다" : "이 앵커의 커맨드를 편다");
 

@@ -176,7 +176,7 @@ public partial class MainWindow
 
         if (_addChoice is { } chosen && _replacingCard is null)
         {
-            Button other = new() { Content = "다른 것", Padding = new Thickness(8, 1), FontSize = 11, MinHeight = 0 };
+            Button other = new() { Content = "다른 것", Classes = { "small" } };
             other.Click += (_, _) =>
             {
                 if (build == _inspectorBuild)
@@ -274,7 +274,7 @@ public partial class MainWindow
 
         if (Pending.Count > 0 || PendingGaps.Count > 0)
         {
-            Button insert = new() { Content = _replacingCard is not null ? "바꾸기" : _addFromCards ? "이 카드 넣기" : "넣기" };
+            Button insert = new() { Classes = { "primary" }, Content = _replacingCard is not null ? "바꾸기" : _addFromCards ? "이 카드 넣기" : "넣기" };
             insert.Click += (_, _) => InsertPending();
 
             StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 6, 0, 0), Children = { insert } };

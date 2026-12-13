@@ -92,7 +92,7 @@ public partial class MainWindow
     private Control BuildCatalogPanel()
     {
         _body.ColumnDefinitions[2].MinWidth = CatalogMin;
-        Button fold = new() { Content = "접기", Padding = new Thickness(8, 2), FontSize = 11 };
+        Button fold = new() { Content = "접기", Classes = { "small" } };
         fold.Click += (_, _) => SetCatalogOpen(false);
         ToolTip.SetTip(fold, "F2 — 카탈로그 칸을 접고 편다");
 
@@ -108,7 +108,7 @@ public partial class MainWindow
             ToggleButton button = new()
             {
                 IsChecked = kind == _catalogKind,
-                Padding = new Thickness(8, 3),
+                Classes = { "compact" },
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -538,7 +538,7 @@ public partial class MainWindow
         // 고른 커맨드를 이것으로 바꾼다 — 단추가 누르기를 받아 줄의 누르기(넣기)는 일어나지 않는다.
         if (replacing is not null && replacing != entry.Id)
         {
-            Button replace = new() { Content = "바꾸기", Padding = new Thickness(6, 0), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            Button replace = new() { Content = "바꾸기", Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center };
             replace.Click += (_, _) => ReplaceFromCatalog(entry.Id);
             ToolTip.SetTip(replace, $"고른 {replacing}를 {entry.Id}로 바꾼다 — 되돌리기 한 칸");
             head.Children.Add(replace);
@@ -573,7 +573,7 @@ public partial class MainWindow
         // 고른 카드를 이 카드로 바꾼다(K7-5) — 단추가 누르기를 받아 줄의 누르기(넣기)는 일어나지 않는다.
         if (replacing is not null && replacing.CardId != entry.Id)
         {
-            Button replace = new() { Content = "바꾸기", Padding = new Thickness(6, 0), FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            Button replace = new() { Content = "바꾸기", Classes = { "small" }, VerticalAlignment = VerticalAlignment.Center };
             replace.Click += (_, _) => ReplaceCardFromCatalog(entry.Id);
             ToolTip.SetTip(replace, $"고른 카드 {replacing.Tag}를 {entry.Id}로 바꾼다 — 칸을 채워 넣으면 되돌리기 한 칸");
             head.Children.Add(replace);

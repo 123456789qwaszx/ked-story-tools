@@ -40,7 +40,7 @@ public partial class MainWindow
     private readonly Dictionary<Todo, (ToggleButton Button, TextBlock Text)> _todoButtons = [];
     private readonly WrapPanel _todoRow = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4, IsVisible = false };
     private readonly TextBlock _heldText = new() { FontSize = 12, Foreground = Palette.Warning, TextWrapping = TextWrapping.Wrap };
-    private readonly Button _overwrite = new() { Content = "덮어쓰기", FontSize = 12, Padding = new Thickness(8, 3), HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly Button _overwrite = new() { Classes = { "compact", "danger" }, Content = "덮어쓰기", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel _heldBar = new() { IsVisible = false };
 
     /// <summary>"할 일" 필터에서 켜진 것 — 하나라도 켜면 Space · R · 찾기가 그 할 일이 있는 줄만 밟는다.</summary>
@@ -64,7 +64,7 @@ public partial class MainWindow
         foreach ((Todo todo, string label) in TodoLabels)
         {
             TextBlock text = new() { Text = label, FontSize = 12 };
-            ToggleButton button = new() { Padding = new Thickness(8, 3), Content = text };
+            ToggleButton button = new() { Classes = { "compact" }, Content = text };
             button.IsCheckedChanged += (_, _) => RefreshLibrary();
             _todoButtons.Add(todo, (button, text));
             _todoRow.Children.Add(button);
@@ -157,7 +157,7 @@ public partial class MainWindow
         AddText(texts, 0, "옛 글", review.OldText, Palette.Dim);
         AddText(texts, 1, "새 글", review.NewText, null);
 
-        Button confirm = new() { Content = "확인 — 새 글로", FontSize = 12, Padding = new Thickness(10, 4), HorizontalAlignment = HorizontalAlignment.Left };
+        Button confirm = new() { Content = "확인 — 새 글로", Classes = { "danger" }, HorizontalAlignment = HorizontalAlignment.Left };
         confirm.Click += (_, _) => ConfirmLine();
 
         StackPanel panel = new()
@@ -287,8 +287,7 @@ public partial class MainWindow
         Button toggle = new()
         {
             Content = $"{(_shelfOpen ? "▾" : "▸")} 보관소 {ShelfLines.Count} — 대사 층에서 사라진 줄의 연출",
-            FontSize = 12,
-            Padding = new Thickness(8, 3),
+            Classes = { "compact" },
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         toggle.Click += (_, _) => SetShelfOpen(!_shelfOpen);
@@ -300,7 +299,7 @@ public partial class MainWindow
             foreach (EditSession.ShelfEntry entry in ShelfLines)
             {
                 ShelvedLine shelved = entry.Line;
-                Button adopt = new() { Content = "이 줄로 옮기기", FontSize = 12, Padding = new Thickness(8, 3), VerticalAlignment = VerticalAlignment.Center };
+                Button adopt = new() { Content = "이 줄로 옮기기", Classes = { "compact" }, VerticalAlignment = VerticalAlignment.Center };
                 adopt.Click += (_, _) => AdoptShelved(CommandAddress.ShortLineId(shelved.LineId));
 
                 StackPanel text = new()

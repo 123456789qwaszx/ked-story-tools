@@ -39,7 +39,7 @@ public partial class MainWindow
     /// <summary>「거르기 ▾」의 "점검" 단추.</summary>
     private ToggleButton BuildCheckFilter()
     {
-        _checkFilter = new ToggleButton { Padding = new Thickness(8, 3), Content = _checkText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        _checkFilter = new ToggleButton { Classes = { "compact" }, Content = _checkText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
         ToolTip.SetTip(_checkFilter, "켜면 Space · R · 찾기가 점검에 걸린 줄만 밟는다 — 사라진 슬롯을 부른다 · 세우지 않은 슬롯 · 덮는 화면을 여는데 안의 것이 숨어 있다 · 열지 않은 화면을 닫는다 · 세웠는데 열지 않았다");
         _checkFilter.IsCheckedChanged += (_, _) => RefreshLibrary();
         return _checkFilter;

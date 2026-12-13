@@ -32,7 +32,7 @@ internal sealed class TimelineView : Control
     private static readonly IBrush Lane = Palette.CanvasLane;
     private static readonly IBrush Rule = Palette.CanvasRule;
     private static readonly IBrush Ink = Palette.CanvasInk;
-    private static readonly Typeface Face = new(OperatingSystem.IsLinux() ? new FontFamily("Noto Sans CJK KR,DejaVu Sans,Inter") : FontFamily.Default);
+    private static readonly Typeface Face = new(Palette.UiFont);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 
     private LineTimeline? _timeline;
@@ -412,7 +412,7 @@ internal sealed class TimelineView : Control
             Text(context, grouped ? "▸" : "▾", new Point(4, top + 2), 12, Palette.Of(kind));
             using (context.PushClip(new Rect(17, top, TimelineLayout.LabelWidth - 19, TimelineLayout.LaneHeight)))
             {
-                Text(context, title, new Point(17, top + 2), 11, Ink);
+                Text(context, title, new Point(17, top + 2), 12, Ink);
             }
         }
 
@@ -469,7 +469,7 @@ internal sealed class TimelineView : Control
 
         Rect box = layout.WordPinRect;
         context.DrawRectangle(Palette.PickedEdge, new Pen(Palette.PickedEdge, 1), box, 4, 4);
-        Text(context, pin.Label, new Point(box.Left + 5, box.Top + 2), 11, Palette.Strong, MonoFace);
+        Text(context, pin.Label, new Point(box.Left + 5, box.Top + 2), 12, Palette.OnAccent, Face);
     }
 
     // 바늘 — 눈금의 머리(아래로 향한 세모)와 끝까지 내리긋는 줄.
@@ -515,7 +515,12 @@ internal sealed class TimelineView : Control
 
             if (major)
             {
-                Text(context, frame.ToString(CultureInfo.InvariantCulture), new Point(x + 2, TimelineLayout.RulerHeight - 12), 9, Palette.Faint, MonoFace);
+                FormattedText number = new(frame.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight, MonoFace, 10, Palette.Faint);
+                if (x >= TimelineLayout.LabelWidth && x + 2 + number.Width <= Bounds.Width)
+                {
+                    context.DrawText(number, new Point(x + 2, TimelineLayout.RulerHeight - 12));
+                }
             }
         }
     }
@@ -542,7 +547,7 @@ internal sealed class TimelineView : Control
             bool current = anchor.Name == _anchor;
 
             context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), box, 4, 4);
-            Text(context, TimelineLayout.PinLabel(anchor), new Point(box.Left + 5, box.Top + 2), 11, current ? Palette.Strong : Ink, MonoFace);
+            Text(context, TimelineLayout.PinLabel(anchor), new Point(box.Left + 5, box.Top + 2), 12, current ? Palette.OnAccent : Ink, Face);
         }
     }
 
@@ -582,7 +587,7 @@ internal sealed class TimelineView : Control
 
         IBrush color = Palette.Of(bar.Kind);
         bool picked = _picked.Contains(bar.Address);
-        Pen? outline = picked ? new Pen(Palette.Strong, 1.5) : null;
+        Pen? outline = picked ? new Pen(Palette.PickedEdge, 1.5) : null;
 
         if (bar.Duration is null)
         {
@@ -607,13 +612,14 @@ internal sealed class TimelineView : Control
 
             using (context.PushClip(room))
             {
-                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 10, picked ? Palette.Strong : Ink, MonoFace);
+                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 11, picked ? Palette.PickedEdge : color, Face);
             }
 
             return;
         }
 
-        context.DrawRectangle(color, outline, rect, 3, 3);
+        context.DrawRectangle(Palette.Fill(bar.Kind), outline, rect, 3, 3);
+        context.DrawRectangle(color, null, new Rect(rect.Left, rect.Top, Math.Min(3, rect.Width), rect.Height), 1, 1);
 
         using (context.PushClip(rect))
         {
@@ -627,13 +633,13 @@ internal sealed class TimelineView : Control
             double available = Math.Min(rect.Right, Bounds.Width) - left - 3;
             if (available > 6 && choices.FirstOrDefault(c => MeasureLabel(c) <= available) is { } caption)
             {
-                Text(context, caption, new Point(left, rect.Top), 10, Palette.OnColor, MonoFace);
+                Text(context, caption, new Point(left, rect.Top), 11, color, Face);
             }
         }
     }
 
     private static double MeasureLabel(string value)
-        => Math.Ceiling(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, MonoFace, 10, Ink).Width);
+        => Math.Ceiling(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, 11, Ink).Width);
 
     internal static string TrackName(string name) => name switch
     {

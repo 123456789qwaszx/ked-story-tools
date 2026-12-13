@@ -30,7 +30,7 @@ public partial class MainWindow : Window
 
     private readonly string _settingsPath;
     private readonly ToolSettings _settings;
-    private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8 };
+    private readonly TextBlock _status = new() { FontSize = 11, Foreground = Palette.Dim, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
 
     private const double MinWindow = 400;
 
@@ -58,7 +58,7 @@ public partial class MainWindow : Window
 
         DockPanel shell = new();
 
-        Border top = new() { Padding = new Thickness(8, 6), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Palette.Line, Child = BuildToolbar() };
+        Border top = new() { Background = Palette.TopBar, Padding = new Thickness(8, 6), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Palette.Line, Child = BuildToolbar() };
         DockPanel.SetDock(top, Dock.Top);
         shell.Children.Add(top);
 
@@ -67,7 +67,8 @@ public partial class MainWindow : Window
         DockPanel.SetDock(location, Dock.Top);
         shell.Children.Add(location);
 
-        Border bottom = new() { Padding = new Thickness(8, 4), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Palette.Line, Child = _status };
+        Border bottom = new() { Background = Palette.TopBar, Padding = new Thickness(8, 4), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Palette.Line, Child = _status };
+        _status.Bind(ToolTip.TipProperty, _status.GetObservable(TextBlock.TextProperty));
         DockPanel.SetDock(bottom, Dock.Bottom);
         shell.Children.Add(bottom);
 

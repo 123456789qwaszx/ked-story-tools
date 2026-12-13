@@ -92,7 +92,7 @@ public partial class MainWindow
         form.Add("게임 폴더", PathRow(_linkGame, () => PickLinkFolderAsync(_linkGame, "유니티 프로젝트의 Assets/Dialogue/Story 아래 이 이야기의 폴더를 고른다")));
         form.Add("모션 파일", PathRow(_linkMotions, PickLinkMotionsAsync, "더하기…"));
 
-        Button link = new() { Content = "잇고 열기" };
+        Button link = new() { Classes = { "primary" }, Content = "잇고 열기" };
         link.Click += (_, _) => LinkFromForm();
         Button close = new() { Content = "닫기" };
         close.Click += (_, _) => _linkWindow?.Close();

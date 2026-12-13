@@ -21,7 +21,7 @@ public partial class MainWindow
     {
         Background = Palette.Panel,
         BorderBrush = Palette.Line,
-        BoxShadow = BoxShadows.Parse("0 0 18 0 #80000000"),
+        BoxShadow = BoxShadows.Parse("0 3 14 0 #3826323E"),
         VerticalAlignment = VerticalAlignment.Stretch,
     };
 

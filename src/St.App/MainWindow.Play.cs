@@ -19,7 +19,7 @@ public partial class MainWindow
     private const string PlayTipInProject = "F6 — 고른 줄을 플레이어에서 튼다(고른 줄이 없으면 지금 에피소드의 첫 줄). 플레이어가 꺼져 있으면 켠다";
     private const string PlayTipOutside = "프로젝트(ked-project.json이 있는 폴더) 안의 대본을 열면 켜진다 — 플레이어는 프로젝트의 game/을 읽는다";
 
-    private readonly Button _playButton = new() { Content = "▶ 재생" };
+    private readonly Button _playButton = new() { Classes = { "primary" }, Content = "▶ 재생" };
 
     private PlayerLink _player = new(new PlayerOutside());
 

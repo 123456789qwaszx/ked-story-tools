@@ -88,9 +88,9 @@ public partial class MainWindow
     /// <summary>타임라인을 펼쳐도 위의 대사 칸이 남기는 최소 높이 — 대사가 두 줄은 보인다.</summary>
     internal const double ScriptMin = 96;
 
-    private readonly Button _timelineFold = new() { Padding = new Thickness(6, 1), FontSize = 12, MinHeight = 0, FontWeight = Avalonia.Media.FontWeight.SemiBold };
+    private readonly Button _timelineFold = new() { Classes = { "small" }, FontWeight = Avalonia.Media.FontWeight.SemiBold };
     private readonly TextBlock _timelineCaption = new() { FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
-    private readonly TextBox _speed = new() { Width = 40, FontSize = 11, Padding = new Thickness(4, 1), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _speed = new() { Width = 48, FontSize = 12, Padding = new Thickness(4, 1), MinWidth = 0, MinHeight = 24, VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _speedRow = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 0, 0) };
     private readonly TextBlock _motionCaption = new() { FontSize = 11, Foreground = Palette.Dim, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
     private readonly GridSplitter _timelineSplitter = new() { ResizeDirection = GridResizeDirection.Rows, Height = 4, Background = Avalonia.Media.Brushes.Transparent };
@@ -269,18 +269,15 @@ public partial class MainWindow
 
         foreach (Button button in new[] { _zoomOut, _zoomIn, _zoomFit })
         {
-            button.FontSize = 11;
-            button.MinHeight = 0;
-            button.MinWidth = 0;
-            button.Height = 20;
-            button.Padding = new Thickness(5, 0);
-            button.VerticalContentAlignment = VerticalAlignment.Center;
+            button.Classes.Add("zoom");
             zoomBar.Children.Add(button);
         }
 
         _zoomOut.Click += (_, _) => ZoomTimelineCenter(TimelineZoom / ButtonZoomStep);
         _zoomIn.Click += (_, _) => ZoomTimelineCenter(TimelineZoom * ButtonZoomStep);
         _zoomFit.Click += (_, _) => SetTimelineView(1, 0f);
+        Avalonia.Automation.AutomationProperties.SetName(_zoomOut, "타임라인 축소");
+        Avalonia.Automation.AutomationProperties.SetName(_zoomIn, "타임라인 확대");
         ToolTip.SetTip(_zoomOut, "좁힌다 — Ctrl을 누르고 아래로 굴려도 된다");
         ToolTip.SetTip(_zoomIn, "넓힌다(가운데를 기준으로) — Ctrl을 누르고 굴리면 마우스 자리를 기준으로. 넓힐수록 프레임 눈금이 촘촘해진다");
         ToolTip.SetTip(_zoomFit, "줄 전체를 폭에 맞춘다");
@@ -336,7 +333,6 @@ public partial class MainWindow
         _speedRow.Children.Add(help);
 
         _timelineFold.Click += (_, _) => SetTimelineCollapsed(!TimelineCollapsed);
-        ToolTip.SetTip(_timelineFold, "타임라인을 접고 편다 — 접어도 펼친 높이는 남는다. 위의 가름대를 끌어 높이를 바꾼다");
         ToolTip.SetTip(_timelineCaption, "기준 속도의 보통 재생에서만 참이다 — 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림");
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
@@ -351,9 +347,13 @@ public partial class MainWindow
         _bodyAddLink.Click += (_, _) => OpenAdd();
         head.Children.Add(_timelineFold);
         head.Children.Add(_timingPlay);
-        head.Children.Add(_addLink);
+        // 고른 낱말이 길어도 속도 입력 칸의 폭을 먼저 확보한다.
         head.Children.Add(_speedRow);
-        head.Children.Add(_timelineCaption);
+        head.Children.Add(_addLink);
+        // 남은 폭이 좁으면 잘린 설명 대신 타임라인 단추의 풍선 글에서 본다.
+        Border captionSlot = new() { Child = _timelineCaption };
+        captionSlot.SizeChanged += (_, e) => _timelineCaption.IsVisible = e.NewSize.Width >= 110;
+        head.Children.Add(captionSlot);
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(_motionCaption, Dock.Bottom);
         DockPanel.SetDock(_timelinePan, Dock.Bottom);
@@ -572,6 +572,8 @@ public partial class MainWindow
         _timelineCaption.Text = ShownTimeline is { } timeline
             ? $"{needle}줄의 길이 {TimeText.Format(timeline.Ready)}{(TimelineCollapsed ? string.Empty : " · 기준 속도의 보통 재생 · 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림")}"
             : TimelineCollapsed ? string.Empty : "줄을 고르면 선다";
+
+        ToolTip.SetTip(_timelineFold, $"타임라인을 접고 편다 — 위의 가름대를 끌어 높이를 바꾼다.\n{_timelineCaption.Text}");
 
         if (!_speed.IsFocused)
         {

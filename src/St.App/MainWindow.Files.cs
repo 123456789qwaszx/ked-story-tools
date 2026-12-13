@@ -12,12 +12,23 @@ public partial class MainWindow
     // 경로는 앞을 줄여 끝(이야기 · 폴더 이름)이 보이게 — 전체는 툴팁에(§2.21 W1).
     private readonly TextBlock _pathText = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Dim, FontSize = 12, TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis, Margin = new Avalonia.Thickness(10, 0, 0, 0) };
 
-    private readonly Button _undoButton = new() { Content = "↶" };
-    private readonly Button _redoButton = new() { Content = "↷" };
+    private static Button ToolButton(string name, string path)
+    {
+        Button button = new()
+        {
+            Classes = { "tool" },
+            Content = new PathIcon { Width = 14, Height = 14, Data = Avalonia.Media.Geometry.Parse(path) },
+        };
+        Avalonia.Automation.AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    private readonly Button _undoButton = ToolButton("되돌리기", "M0,6 L6,0 V4.9 H9 C14,4.9 16,8 16,12 V14 H14 V12 C14,8.7 12.5,7 9,7 H6 V12 Z");
+    private readonly Button _redoButton = ToolButton("다시 하기", "M16,6 L10,0 V4.9 H7 C2,4.9 0,8 0,12 V14 H2 V12 C2,8.7 3.5,7 7,7 H10 V12 Z");
 
     // 도구 모음의 메뉴(☰) — 자주 쓰지 않는 것은 여기로(§2.21 W1). 카탈로그 칸의 펴짐은 체크로 보인다.
     private readonly MenuItem _catalogMenuItem = new() { Header = "카탈로그 칸 (F2)", ToggleType = MenuItemToggleType.CheckBox, IsChecked = true };
-    private readonly Button _menuButton = new() { Content = "☰" };
+    private readonly Button _menuButton = ToolButton("메뉴", "M0,1 H16 V2.6 H0 Z M0,7 H16 V8.6 H0 Z M0,13 H16 V14.6 H0 Z");
 
     /// <summary>메뉴의 「카탈로그 칸」에 체크가 서 있는가.</summary>
     internal bool CatalogMenuChecked => _catalogMenuItem.IsChecked;

@@ -20,7 +20,7 @@ internal sealed class MotionCurveView : Control
     private static readonly IBrush Lane = Palette.CanvasLane;
     private static readonly IBrush Rule = Palette.CanvasRule;
     private static readonly IBrush Ink = Palette.CanvasInk;
-    private static readonly Typeface Face = new(OperatingSystem.IsLinux() ? new FontFamily("Noto Sans CJK KR,DejaVu Sans,Inter") : FontFamily.Default);
+    private static readonly Typeface Face = new(Palette.UiFont);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 
     private MotionEntry? _motion;
@@ -70,8 +70,8 @@ internal sealed class MotionCurveView : Control
             Rect lane = new(TimelineLayout.LabelWidth, top + 2, Math.Max(0, Bounds.Width - TimelineLayout.LabelWidth), RowHeight - 4);
 
             context.DrawRectangle(Lane, null, lane);
-            Text(context, curve.Label, new Point(10, top + 6), 11, Ink);
-            Text(context, ShortNode(curve.Node), new Point(10, top + 22), 9, Palette.Faint, MonoFace);
+            Text(context, curve.Label, new Point(10, top + 6), 12, Ink);
+            Text(context, ShortNode(curve.Node), new Point(10, top + 22), 10, Palette.Faint, MonoFace);
 
             // 세로 — 키의 값이 다 들게, 중립값(위치 · 회전 0, 크기 1)도 함께.
             float neutral = MotionMath.Neutral(curve.Kind);
@@ -121,8 +121,8 @@ internal sealed class MotionCurveView : Control
             }
 
             // 값의 범위 — 오른쪽 끝 바깥에.
-            Text(context, Number(max), new Point(right + 4, lane.Top + 1), 9, Palette.Faint, MonoFace);
-            Text(context, Number(min), new Point(right + 4, lane.Bottom - 12), 9, Palette.Faint, MonoFace);
+            Text(context, Number(max), new Point(right + 4, lane.Top + 1), 10, Palette.Faint, MonoFace);
+            Text(context, Number(min), new Point(right + 4, lane.Bottom - 12), 10, Palette.Faint, MonoFace);
         }
     }
 

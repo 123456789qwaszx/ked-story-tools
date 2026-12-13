@@ -45,8 +45,15 @@ internal static class Program
 #if DEBUG
             .WithDeveloperTools()
 #endif
-            .WithInterFont()
+            .WithStoryFonts()
             .LogToTrace();
+
+    // 창의 글꼴을 상속받기 전에 재는 메뉴와 팝업도 같은 기본 글꼴을 쓴다.
+    internal static AppBuilder WithStoryFonts(this AppBuilder builder)
+        => builder.WithInterFont().With(new Avalonia.Media.FontManagerOptions
+        {
+            DefaultFamilyName = "avares://St.App/Themes/ClearSky/Fonts#Pretendard",
+        });
 
     private static void OnUnhandledException(object? sender, UnhandledExceptionEventArgs e)
     {

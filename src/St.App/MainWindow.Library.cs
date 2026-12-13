@@ -133,13 +133,13 @@ public partial class MainWindow
 
     private static ComboBox Picker(string what)
     {
-        ComboBox picker = new() { MinWidth = 70, MaxWidth = 220, FontSize = 12, Padding = new Thickness(6, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+        ComboBox picker = new() { MinWidth = 70, MaxWidth = 220, FontSize = 12, Padding = new Thickness(6, 2), MinHeight = 26, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(picker, $"{what}를 고르면 그 첫 줄로 간다");
         return picker;
     }
 
     private static Button SmallButton(string text)
-        => new() { Content = text, FontSize = 12, Padding = new Thickness(7, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+        => new() { Content = text, Classes = { "compact" }, VerticalAlignment = VerticalAlignment.Center };
 
     /// <summary>위쪽의 자리 막대 — 왼쪽에 고르는 칸들, 오른쪽에 거르기와 찾기. 그 밑에 덮어쓰기의 경고 띠(있을 때만).</summary>
     private Control BuildLocationBar()
@@ -155,7 +155,7 @@ public partial class MainWindow
             ToggleButton button = new()
             {
                 IsChecked = true,
-                Padding = new Thickness(8, 3),
+                Classes = { "compact" },
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -180,6 +180,8 @@ public partial class MainWindow
 
         _prevLine.Click += (_, _) => StepLine(-1);
         _nextLine.Click += (_, _) => StepLine(+1);
+        Avalonia.Automation.AutomationProperties.SetName(_prevLine, "앞 줄");
+        Avalonia.Automation.AutomationProperties.SetName(_nextLine, "다음 줄");
         ToolTip.SetTip(_prevLine, "앞 줄 (R)");
         ToolTip.SetTip(_nextLine, "다음 줄 (Space)");
 
@@ -331,7 +333,7 @@ public partial class MainWindow
 
         foreach ((SearchScope scope, string label) in ScopeLabels)
         {
-            ToggleButton button = new() { IsChecked = scope == _scope, Padding = new Thickness(8, 2), Content = new TextBlock { Text = label, FontSize = 11 } };
+            ToggleButton button = new() { IsChecked = scope == _scope, Classes = { "compact" }, Content = label };
             button.Click += (_, _) => SetScope(scope);
             _scopeButtons.Add(scope, button);
             scopes.Children.Add(button);

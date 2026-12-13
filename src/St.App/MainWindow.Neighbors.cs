@@ -28,7 +28,7 @@ public partial class MainWindow
         }
     }
 
-    private readonly ToggleButton _continuousToggle = new() { Content = "연속 보기", Padding = new Thickness(8, 3), FontSize = 12 };
+    private readonly ToggleButton _continuousToggle = new() { Content = "연속 보기", Classes = { "compact" } };
 
     /// <summary>앞뒤 줄 하나 — 이야기 속 자리와, 그 줄과 고른 줄 사이에 건너뛴 대사의 수(거르기를 켰을 때).</summary>
     internal sealed record Neighbor(StoryPlace Place, int Skipped, bool Before)
@@ -159,7 +159,7 @@ public partial class MainWindow
             body.Children.Add(new TextBlock { Text = line.Read.Speaker, FontSize = 11, FontWeight = FontWeight.SemiBold, Foreground = Palette.Dim });
         }
 
-        body.Children.Add(new TextBlock { Text = line.Read.Body, FontSize = 13, Foreground = Palette.Dim, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text = line.Read.Body, FontSize = 14, Foreground = Palette.Dim, TextWrapping = TextWrapping.Wrap });
 
         WrapPanel chips = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 3 };
         IReadOnlyList<(CommandKind Kind, string Text)> summary = SummaryOf(line);
@@ -192,7 +192,6 @@ public partial class MainWindow
             BorderBrush = Palette.Line,
             BorderThickness = new Thickness(3, 0, 0, 0),
             Padding = new Thickness(8, 3),
-            Opacity = 0.85,
             Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
             Child = body,
         };

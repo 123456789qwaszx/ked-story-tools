@@ -38,7 +38,7 @@ public partial class MainWindow
     private bool _mainClosing;
 
     // 타임라인 머리의 「＋ 「손님이」 앞에 연출 추가」.
-    private readonly Button _addLink = new() { Padding = new Thickness(6, 1), FontSize = 12, MinHeight = 0, Foreground = Palette.PickedEdge, Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+    private readonly Button _addLink = new() { Classes = { "link" } };
 
     // 채우던 것이 딸린 줄 — 다른 줄로 가면 버린다. 고친 뒤 다시 읽는 동안(_reloading)은 고른 줄이 잠깐 비어도 그대로 둔다.
     private string? _draftLine;
@@ -82,7 +82,7 @@ public partial class MainWindow
             ShowInTaskbar = false,
             ShowActivated = false,
             Topmost = _settings.ConsoleOnTop,
-            Background = Palette.Raised,
+            Background = Palette.Panel,
             Content = _consoleScroll,
         };
 
@@ -496,7 +496,7 @@ public partial class MainWindow
     {
         Button button = new()
         {
-            Padding = new Thickness(8, 3),
+            Classes = { "compact" },
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,

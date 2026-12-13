@@ -135,7 +135,7 @@ public partial class MainWindow
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
 
-        Button remove = new() { Content = "빼기", IsEnabled = editable };
+        Button remove = new() { Classes = { "danger" }, Content = "빼기", IsEnabled = editable };
         remove.Click += (_, _) => RemovePicked();
         ToolTip.SetTip(remove, "Delete");
 
@@ -166,7 +166,7 @@ public partial class MainWindow
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
 
-        Button remove = new() { Content = "모두 빼기", IsEnabled = editable };
+        Button remove = new() { Classes = { "danger" }, Content = "모두 빼기", IsEnabled = editable };
         remove.Click += (_, _) => RemovePicked();
         ToolTip.SetTip(remove, "Delete — 되돌리기 한 칸이다");
 

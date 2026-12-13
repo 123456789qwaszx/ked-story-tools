@@ -187,6 +187,20 @@ public partial class MainWindow
         _lastWord = _pickedWord;
         _lastAnchor = CurrentAnchor;
         Control header = BuildLineHeader(line, outline, edited);
+        if (ContinuousView)
+        {
+            header = new Border
+            {
+                Child = header,
+                Margin = new Thickness(-10, 0),
+                Padding = new Thickness(7, 8, 10, 8),
+                Background = Palette.CurrentLine,
+                BorderBrush = Palette.PickedEdge,
+                BorderThickness = new Thickness(3, 0, 0, 0),
+                CornerRadius = new CornerRadius(3),
+            };
+        }
+
         _editingHeader = header;
         _lineHost.Children.Add(header);
 
@@ -267,11 +281,8 @@ public partial class MainWindow
         Button toggle = new()
         {
             Content = $"{(StepListOpen ? "▾" : "▸")} 상세 목록 · 앵커 {outline.Steps.Count} · 커맨드 {commands}{(folded > 0 ? $" · 접어 둔 것 {folded}" : string.Empty)}",
-            FontSize = 12,
-            Padding = new Thickness(6, 2),
+            Classes = { "compact" },
             Margin = new Thickness(0, 6, 0, 0),
-            Background = Brushes.Transparent,
-            Foreground = Palette.Dim,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         StepListLabel = (string)toggle.Content;
@@ -329,7 +340,7 @@ public partial class MainWindow
 
         if (line.Read.Speaker.Length > 0)
         {
-            header.Children.Add(new TextBlock { Text = line.Read.Speaker, FontWeight = FontWeight.SemiBold, FontSize = 15 });
+            header.Children.Add(new TextBlock { Text = line.Read.Speaker, Foreground = Palette.PickedEdge, FontWeight = FontWeight.SemiBold, FontSize = 15 });
         }
 
         header.Children.Add(BuildBody(line, outline));
@@ -361,9 +372,7 @@ public partial class MainWindow
             Button compare = new()
             {
                 Content = _comparing ? "맞대기 닫기" : "처음과 맞대기",
-                FontSize = 11,
-                Padding = new Thickness(6, 1),
-                MinHeight = 0,
+                Classes = { "small" },
             };
             compare.Click += (_, _) => SetComparing(!_comparing);
             ToolTip.SetTip(compare, "이 대본을 연 뒤로 이 줄에서 빠진 것과 더해진 것을 본다");

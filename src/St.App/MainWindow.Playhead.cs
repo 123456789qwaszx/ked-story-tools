@@ -13,7 +13,7 @@ namespace St.App;
 /// </summary>
 public partial class MainWindow
 {
-    private readonly Button _timingPlay = new() { Content = "▶", Padding = new Avalonia.Thickness(6, 1), FontSize = 11, MinHeight = 0, Margin = new Avalonia.Thickness(4, 0, 0, 0) };
+    private readonly Button _timingPlay = new() { Content = "▶", Classes = { "small" }, Margin = new Avalonia.Thickness(4, 0, 0, 0) };
     private readonly DispatcherTimer _playTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
 
     // 대본의 고른 줄의 본문(글자 칸은 MainWindow.Beats) — 바늘의 때까지 밝히고 나머지는 흐리게. 바늘이 없으면 null.
@@ -118,6 +118,7 @@ public partial class MainWindow
     private void RefreshTimingPlay()
     {
         _timingPlay.Content = TimelinePlaying ? "■" : "▶";
+        Avalonia.Automation.AutomationProperties.SetName(_timingPlay, TimelinePlaying ? "타이밍 정지" : "타이밍 재생");
         _timingPlay.IsEnabled = ShownTimeline is not null;
     }
 

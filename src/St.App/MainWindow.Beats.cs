@@ -24,7 +24,7 @@ public partial class MainWindow
     // 글자의 글 칸(차례 = 글의 자리 — 띄어쓰기까지)과 낱말의 칸 — 바늘의 밝힘과 시험이 쓴다.
     private readonly List<TextBlock> _glyphs = [];
     private readonly List<Border> _wordSpots = [];
-    private readonly Button _bodyAddLink = new() { Padding = new Thickness(4, 1), FontSize = 12, MinHeight = 0, Foreground = Palette.PickedEdge, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 2, 0, 0) };
+    private readonly Button _bodyAddLink = new() { Classes = { "link" }, Margin = new Thickness(0, 2, 0, 0) };
 
     // 고른 낱말 — 아직 박자가 없는 낱말(차례). 박자가 있는 낱말은 그 앵커를 고른다.
     private int? _pickedWord;
@@ -140,7 +140,7 @@ public partial class MainWindow
         // 글 끝에 밀린 박자(다시 볼 줄 · 보관소에서 옮긴 줄) — 「글 끝」 칸. 누르면 그 앵커, 칸에서 「자리」로 옮긴다.
         foreach (BeatSpot beat in ShownBeats?.Beats.Where(b => b.Movable && BeatWords.WordAt(ShownWords, b.Position) is null) ?? [])
         {
-            Button end = new() { Content = "⏎ 글 끝", FontSize = 11, Padding = new Thickness(5, 0), MinHeight = 0, Margin = new Thickness(4, 2, 0, 2), VerticalAlignment = VerticalAlignment.Bottom };
+            Button end = new() { Content = "⏎ 글 끝", Classes = { "small" }, Margin = new Thickness(4, 2, 0, 2), VerticalAlignment = VerticalAlignment.Bottom };
             ToolTip.SetTip(end, "글 끝에 밀린 앵커 — 누르고 칸의 「자리」에서 낱말로 옮긴다");
             string name = beat.Name;
             end.Click += (_, _) => PickStep(name);
