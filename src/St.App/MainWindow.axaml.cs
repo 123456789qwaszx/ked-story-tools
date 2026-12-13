@@ -126,6 +126,7 @@ public partial class MainWindow : Window
         }
 
         SetSideWidths(layout.Left, layout.Right);
+        SetLibraryOpen(!layout.LibraryClosed);
         SetCatalogWidth(layout.Catalog);
         SetCatalogOpen(!layout.CatalogClosed);
         SetCatalogFold(commands: true, layout.CommandsFolded);
@@ -142,10 +143,11 @@ public partial class MainWindow : Window
             Width = double.IsFinite(size.Width) ? size.Width : 0,
             Height = double.IsFinite(size.Height) ? size.Height : 0,
             // 양쪽 칸은 픽셀로 선 칸이다 — 가름대를 끌면 이 값이 바뀐다.
-            Left = _body.ColumnDefinitions[0].Width.Value,
+            Left = LibraryWidth,
             Right = _body.ColumnDefinitions[4].Width.Value,
             Catalog = CatalogWidth,
             CatalogClosed = !_catalogOpen,
+            LibraryClosed = !_libraryOpen,
             CommandsFolded = _foldCommands,
             CardsFolded = _foldCards,
         };
@@ -157,7 +159,12 @@ public partial class MainWindow : Window
     {
         if (left >= MinSide)
         {
-            _body.ColumnDefinitions[0].Width = new GridLength(left);
+            _libraryWidth = left;
+
+            if (_libraryOpen)
+            {
+                _body.ColumnDefinitions[0].Width = new GridLength(left);
+            }
         }
 
         if (right >= MinSide)
@@ -166,8 +173,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>왼쪽과 오른쪽 칸의 폭.</summary>
-    internal (double Left, double Right) SideWidths => (_body.ColumnDefinitions[0].Width.Value, _body.ColumnDefinitions[4].Width.Value);
+    /// <summary>왼쪽과 오른쪽 칸의 폭 — 왼쪽을 접어 두었으면 편 때의 폭.</summary>
+    internal (double Left, double Right) SideWidths => (LibraryWidth, _body.ColumnDefinitions[4].Width.Value);
 
     /// <summary>상태 줄의 글.</summary>
     internal string StatusLine => _status.Text ?? string.Empty;

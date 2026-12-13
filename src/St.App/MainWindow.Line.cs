@@ -65,6 +65,8 @@ public partial class MainWindow
 
     private Control BuildLinePanel()
     {
+        DockPanel.SetDock(_libraryToggle, Dock.Left);
+        _lineBar.Children.Add(_libraryToggle);
         _lineBar.Children.Add(_placeText);
 
         Border bar = new()

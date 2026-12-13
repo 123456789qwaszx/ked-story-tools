@@ -101,6 +101,9 @@ public sealed class WindowLayout
     /// <summary>카탈로그 칸을 접어 두었는가.</summary>
     public bool CatalogClosed { get; set; }
 
+    /// <summary>줄 목록 칸(왼쪽)을 접었는가 — §2.17 L3. 접었을 때도 <see cref="Left"/>는 편 때의 폭이다.</summary>
+    public bool LibraryClosed { get; set; }
+
     /// <summary>카탈로그 칸의 "커맨드" 묶음을 접어 두었는가.</summary>
     public bool CommandsFolded { get; set; }
 

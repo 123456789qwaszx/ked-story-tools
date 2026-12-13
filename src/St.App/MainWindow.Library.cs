@@ -23,6 +23,12 @@ public partial class MainWindow
     private readonly List<Control> _chapterRow = [];
     private readonly List<Control> _sceneRows = [];
     private SearchScope _scope;
+
+    // 줄 목록 칸의 접힘(§2.17 L3) — 접으면 폭을 기억해 두었다가 펼 때 돌려준다.
+    private readonly ToggleButton _libraryToggle = new() { IsChecked = true, Padding = new Thickness(8, 2), FontSize = 12, Margin = new Thickness(0, 0, 12, 0) };
+    private Control? _libraryColumn;
+    private double _libraryWidth = 380;
+    private bool _libraryOpen = true;
     private readonly Dictionary<CommandKind, ToggleButton> _kindButtons = [];
     private readonly CheckBox _onlyWithKind = new() { Content = "고른 종류가 있는 줄만", FontSize = 12 };
     private readonly ListBox _lines = new();
@@ -194,7 +200,55 @@ public partial class MainWindow
         head.Children.Add(_listCount);
         DockPanel.SetDock(head, Dock.Top);
 
-        return new DockPanel { Children = { head, _lines } };
+        _libraryToggle.Content = "◂ 목록";
+        _libraryToggle.IsCheckedChanged += (_, _) => SetLibraryOpen(_libraryToggle.IsChecked == true);
+        ToolTip.SetTip(_libraryToggle, "F3 — 줄 목록 칸을 접고 편다. Ctrl+F는 펴며 찾기 칸으로 간다. 접어도 Space · R로 넘긴다");
+
+        return _libraryColumn = new DockPanel { Children = { head, _lines } };
+    }
+
+    /// <summary>줄 목록 칸이 펴져 있는가.</summary>
+    internal bool LibraryOpen => _libraryOpen;
+
+    /// <summary>줄 목록 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
+    internal double LibraryWidth => _libraryOpen ? _body.ColumnDefinitions[0].Width.Value : _libraryWidth;
+
+    /// <summary>줄 목록 칸을 펴거나 접는다(§2.17 L3 — F3 · 가운데 머리의 「목록」). 접어도 고른 줄과 Space · R은 그대로다.</summary>
+    internal void SetLibraryOpen(bool open)
+    {
+        if (open != _libraryOpen)
+        {
+            if (!open)
+            {
+                _libraryWidth = _body.ColumnDefinitions[0].Width.Value;
+            }
+
+            _libraryOpen = open;
+            _body.ColumnDefinitions[0].Width = new GridLength(open ? _libraryWidth : 0);
+            _body.ColumnDefinitions[1].Width = new GridLength(open ? 4 : 0);
+
+            if (_libraryColumn is not null)
+            {
+                _libraryColumn.IsVisible = open;
+            }
+        }
+
+        _libraryToggle.IsChecked = open;
+        _libraryToggle.Content = open ? "◂ 목록" : "▸ 목록";
+    }
+
+    private bool ToggleLibrary()
+    {
+        SetLibraryOpen(!_libraryOpen);
+        return true;
+    }
+
+    // Ctrl+F — 접혀 있으면 펴고 찾기 칸에 들어간다. 적어 둔 말은 모두 골라 바로 새로 적을 수 있게.
+    private bool FocusSearch()
+    {
+        SetLibraryOpen(true);
+        _search.SelectAll();
+        return _search.Focus();
     }
 
     private static Control[] AddPicker(Grid grid, int row, string label, Control picker)

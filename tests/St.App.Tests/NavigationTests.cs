@@ -272,4 +272,45 @@ public class NavigationTests
             Assert.Equal(SearchScope.All, St.Authoring.Settings.ToolSettings.Load(SettingsOf(window)).ListScope);
         });
     }
+
+    [Fact]
+    public void 목록_칸은_F3으로_접히고_Ctrl_F로_펴지며_접어도_Space로_넘기고_접힘과_폭을_기억한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            string settings = SettingsOf(window);
+            window.SetSideWidths(300, 0);
+            Assert.True(window.SelectLine("a1"));
+
+            Assert.True(window.PressKey(Key.F3));
+            Assert.False(window.LibraryOpen);
+            Assert.Equal(300, window.LibraryWidth);
+
+            // 접어도 고른 줄은 그대로이고 Space로 넘긴다 — 가운데 머리가 자리를 보인다.
+            Assert.True(window.PressKey(Key.Space));
+            Assert.Equal("line:a2", Shown(window));
+            Assert.Equal("1편  ›  무대  ›  막이 오른다  ·  2/2줄", window.PlaceText);
+            RenderShots.Save(window, "l3-folded");
+            window.Close();
+
+            St.Authoring.Settings.WindowLayout layout = St.Authoring.Settings.ToolSettings.Load(settings).Window!;
+            Assert.True(layout.LibraryClosed);
+            Assert.Equal(300, layout.Left);
+
+            MainWindow again = new(settings);
+            again.Show();
+            Assert.False(again.LibraryOpen);
+
+            // Ctrl+F는 펴며 찾기 칸에 들어간다.
+            Assert.True(again.PressKey(Key.F, KeyModifiers.Control));
+            Assert.True(again.LibraryOpen);
+            Assert.Equal(300, again.LibraryWidth);
+            Assert.True(again.SearchBox.IsFocused);
+
+            Assert.True(again.PressKey(Key.F3, inText: true));
+            Assert.False(again.LibraryOpen);
+            again.Close();
+        });
+    }
 }
