@@ -61,6 +61,26 @@ public partial class MainWindow
     private readonly TextBlock _motionCaption = new() { FontSize = 11, Foreground = Palette.Dim, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(0, 4, 0, 0) };
     private readonly GridSplitter _timelineSplitter = new() { ResizeDirection = GridResizeDirection.Rows, Height = 4, Background = Avalonia.Media.Brushes.Transparent };
     private Grid? _centerGrid;
+
+    // 대사 줄 왼쪽의 앵커 고르기(§2.19) — 줄의 모든 앵커(빈 것도). 고른 커맨드의 앵커, 없으면 고른 앵커를 보인다.
+    private readonly ComboBox _anchorPicker = new()
+    {
+        FontSize = 11,
+        MinHeight = 0,
+        Height = TimelineLayout.TextHeight - 2,
+        Width = TimelineLayout.LabelWidth - 8,
+        Padding = new Thickness(5, 0, 0, 0),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+        Margin = new Thickness(4, 0, 0, 0),
+    };
+    private bool _syncingAnchorPicker;
+
+    /// <summary>앵커 고르기의 한 줄 — 이름과 설명(「a · 「다섯」 앞」 · 「b · 「일곱」 앞 · 비어 있음」).</summary>
+    internal sealed record AnchorChoice(string Name, string Label, bool Empty)
+    {
+        public override string ToString() => Label;
+    }
     private double _timelineHeight = DefaultTimelineHeight;
 
     private const string TimelineHelp = "막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 앵커의 세로줄을 끌면 앞 앵커의 간격 · 노란 줄을 끌면 넘김 전의 머묾 · Ctrl을 누르고 굴리면 넓힌다 · 그냥 굴리면 위아래로";
@@ -82,6 +102,40 @@ public partial class MainWindow
 
     /// <summary>고친 횟수(되돌리기도 센다) — 시험이 파일에 몇 번 썼는지 본다.</summary>
     internal int EditRevision => _session?.Revision ?? 0;
+
+    /// <summary>앵커 고르기에 선 것 — 이름. 없으면 null.</summary>
+    internal string? TimelineAnchorChoice => (_anchorPicker.SelectedItem as AnchorChoice)?.Name;
+
+    /// <summary>앵커 고르기의 줄들.</summary>
+    internal IReadOnlyList<AnchorChoice> TimelineAnchorChoices => (_anchorPicker.ItemsSource as IReadOnlyList<AnchorChoice>) ?? [];
+
+    /// <summary>앵커 고르기에서 그 앵커를 고른 것과 같다. 없으면 false.</summary>
+    internal bool ChooseTimelineAnchor(string name)
+    {
+        AnchorChoice? choice = TimelineAnchorChoices.FirstOrDefault(c => c.Name == name);
+        _anchorPicker.SelectedItem = choice;
+        return choice is not null;
+    }
+
+    /// <summary>타임라인에 칠해진 앵커.</summary>
+    internal string? TimelineAnchorShown => _timeline.CurrentAnchor;
+
+    /// <summary>그 커맨드의 막대 옆에 쓴 글.</summary>
+    internal string? TimelineLabelOf(string address)
+        => ShownTimeline is { } timeline && CommandAddress.TryParse(address, out CommandAddress parsed, out _)
+           && timeline.Bars.FirstOrDefault(b => b.Address == parsed) is { } bar ? _timeline.LabelOf(bar) : null;
+
+    /// <summary>그 앵커의 이름 딱지가 그림 위에 선 자리. 없으면(빈 앵커) null.</summary>
+    internal Rect? AnchorChipOf(string name)
+    {
+        if (ShownTimeline is not { } timeline || _timeline.Layout is not { } layout)
+        {
+            return null;
+        }
+
+        int index = timeline.Anchors.ToList().FindIndex(a => a.Name == name);
+        return index < 0 ? null : layout.AnchorChip(index);
+    }
 
     /// <summary>타임라인 위의 가름대 — 시험이 끈다.</summary>
     internal GridSplitter TimelineSplitter => _timelineSplitter;
@@ -136,11 +190,26 @@ public partial class MainWindow
     private Control BuildTimelinePanel()
     {
         _timeline.BarPicked += PickCommand;
+        _timeline.AnchorPicked += PickStep;
         _timeline.Edited += OnTimelineEdited;
-        ToolTip.SetTip(_timeline, TimelineHelp);
+        _timeline.SizeChanged += (_, _) => PlaceAnchorPicker();
+
+        // 앵커 고르기 — 닫힌 칸에는 이름만, 펼치면 설명까지.
+        _anchorPicker.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
+            (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, Foreground = choice?.Empty == true ? Palette.Faint : null });
+        _anchorPicker.SelectionBoxItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
+            (choice, _) => new TextBlock { Text = choice?.Name, FontSize = 11, FontFamily = Palette.Mono });
+        _anchorPicker.SelectionChanged += (_, _) =>
+        {
+            if (!_syncingAnchorPicker && _anchorPicker.SelectedItem is AnchorChoice choice)
+            {
+                PickStep(choice.Name);
+            }
+        };
+        ToolTip.SetTip(_anchorPicker, "앵커 — 고르면 그 앵커가 골라진다(거기에 더한다). 커맨드를 고르면 그 커맨드의 앵커가 선다. 빈 앵커도 여기서 고른다");
 
         _timelineScroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
-        _timelineScroll.Content = new StackPanel { Spacing = 2, Children = { _timeline, _curves } };
+        _timelineScroll.Content = new StackPanel { Spacing = 2, Children = { new Panel { Children = { _timeline, _anchorPicker } }, _curves } };
         _timelineScroll.SizeChanged += (_, _) => FitTimeline();
 
         // Ctrl을 누르고 굴리면 넓히고 좁힌다 — 구르는 자리가 먼저 받기 전에 잡는다. 그냥 굴리면 위아래로 간다.
@@ -216,6 +285,7 @@ public partial class MainWindow
             ShownTimeline = null;
             ShownMotion = null;
             _timeline.Show(null, [], new HashSet<CommandAddress>());
+            SyncAnchorPicker();
             _curves.Show(null, 0f, () => null);
             _timeline.IsHitTestVisible = false;
             _motionCaption.IsVisible = false;
@@ -233,7 +303,8 @@ public partial class MainWindow
         // 트랙은 켜진 종류만 — 종류 필터가 트랙을 접고 편다.
         CommandKind[] tracks = DirectorKinds.Where(Kinds.Contains).ToArray();
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
-        _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet());
+        _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels());
+        SyncAnchorPicker();
 
         // 고른 것이 모션 하나면 그 커브를 막대 아래에 편다 — 같은 시간의 눈금으로.
         TimelineBar? bar = _picked.Count == 1 ? ShownTimeline.Bars.FirstOrDefault(b => b.Address == _picked[0]) : null;
@@ -250,6 +321,87 @@ public partial class MainWindow
         _motionCaption.IsVisible = ShownMotion is not null && !TimelineCollapsed;
         _motionCaption.Text = ShownMotion is { } motion ? MotionCaption(motion) : null;
         RefreshTimelineHead();
+    }
+
+    /// <summary>
+    /// 타임라인의 지금 앵커 — 고른 커맨드가 있으면 그 커맨드의 앵커, 없으면 고른 앵커(§2.19). 둘 다 없으면 null.
+    /// 보이기만 맞춘다 — 커맨드를 고른 채로 두려고 <c>PickStep</c>을 부르지 않는다.
+    /// </summary>
+    internal string? CurrentAnchor
+        => PickedCommand is { } command && ShownOutline?.Steps.FirstOrDefault(s => s.Commands.Any(c => c.Address == command)) is { } step
+            ? step.Anchor
+            : PickedAnchor;
+
+    // 앵커 고르기를 지금의 줄 · 앵커에 맞춘다 — 그 사이에 고른 것이 바뀌었다고 여기지 않는다.
+    private void SyncAnchorPicker()
+    {
+        _syncingAnchorPicker = true;
+
+        try
+        {
+            List<AnchorChoice> choices = ShownOutline is { } outline ? [.. outline.Steps.Select(ChoiceOf)] : [];
+            _anchorPicker.ItemsSource = choices;
+            _anchorPicker.SelectedItem = choices.FirstOrDefault(c => c.Name == CurrentAnchor);
+            _anchorPicker.IsVisible = choices.Count > 0;
+        }
+        finally
+        {
+            _syncingAnchorPicker = false;
+        }
+
+        PlaceAnchorPicker();
+    }
+
+    // 「a · 「다섯」 앞」 — 시간축에 서지 않는 앵커(커맨드도 간격도 없다)는 「비어 있음」.
+    private AnchorChoice ChoiceOf(OutlineStep step)
+    {
+        bool empty = ShownTimeline?.Anchors.Any(a => a.Name == step.Anchor) != true;
+
+        // 글자 앵커의 자리 — 박자 표시가 선 글자부터(빈 박자는 줄 읽기에 조각이 없어 박자 표시로 센다).
+        string after = ShownBeats?.Beats.FirstOrDefault(b => b.Name == step.Anchor) is { } beat && beat.Position < ShownBeats.Body.Length
+            ? ShownBeats.Body[beat.Position..]
+            : step.Text;
+
+        string where = step.Kind switch
+        {
+            LineAnchorKind.Pre => "대사창이 열리기 전",
+            LineAnchorKind.Start => "대사창이 열리며",
+            LineAnchorKind.Text when after.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var first, ..] => $"「{first}」 앞",
+            LineAnchorKind.Text => "글 끝",
+            _ => "글이 다 보인 뒤",
+        };
+
+        return new AnchorChoice(step.Anchor, $"{step.Anchor} · {where}{(empty ? " · 비어 있음" : string.Empty)}", empty);
+    }
+
+    // 고르기 칸은 대사 줄의 왼쪽에 선다 — 앵커 딱지가 몇 줄인지에 따라 대사 줄이 내려간다.
+    private void PlaceAnchorPicker()
+    {
+        if (_timeline.Layout is { } layout)
+        {
+            _anchorPicker.Margin = new Thickness(4, layout.TextTop + 1, 0, 0);
+        }
+    }
+
+    // 막대 옆에 쓸 핵심 값 — 「dain 04」(슬롯에 선 캐릭터 + 슬롯 · 길이 · 이징 밖의 첫 적힌 값). 슬롯에 누가 섰는지는 그 커맨드 앞에서 셈한다.
+    private Dictionary<CommandAddress, string> BarLabels()
+    {
+        Dictionary<CommandAddress, string> labels = [];
+
+        foreach (OutlineCommand command in ShownOutline?.Steps.SelectMany(s => s.Commands) ?? [])
+        {
+            OutlineArg? slot = command.Args.FirstOrDefault(a => a.Kind == ArgKind.Slot && a.Value.Length > 0);
+            string? who = slot is null ? null : CastBefore(command.Source).TryGetValue(slot.Value, out CastInfo? cast) && !cast.Background ? cast.Character : slot.Value;
+            string? value = command.Args.FirstOrDefault(a => a.Written && a.Value.Length > 0 && a.Kind is not (ArgKind.Slot or ArgKind.Duration or ArgKind.Ease))?.Value;
+            string label = string.Join(' ', new[] { who, value }.OfType<string>());
+
+            if (label.Length > 0)
+            {
+                labels[command.Address] = label;
+            }
+        }
+
+        return labels;
     }
 
     private void RefreshTimelineHead()

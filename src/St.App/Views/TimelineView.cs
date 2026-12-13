@@ -35,6 +35,11 @@ internal sealed class TimelineView : Control
     private LineTimeline? _timeline;
     private IReadOnlyList<CommandKind> _tracks = [];
     private IReadOnlySet<CommandAddress> _picked = new HashSet<CommandAddress>();
+    private string? _anchor;
+    private IReadOnlyDictionary<CommandAddress, string> _labels = new Dictionary<CommandAddress, string>();
+
+    // 점 옆 글이 길면 이만큼에서 자른다 — 고른 점은 다 보인다. 전체는 마우스를 올리면 툴팁으로.
+    private const double PointLabelMax = 120;
     private KeyModifiers _pressedWith;
 
     private TimelineHit _drag = TimelineHit.None;
@@ -45,15 +50,27 @@ internal sealed class TimelineView : Control
     /// <summary>막대를 눌렀다 — 그 커맨드를 고른다(Ctrl · Shift면 여럿).</summary>
     public event Action<CommandAddress, KeyModifiers>? BarPicked;
 
+    /// <summary>앵커의 이름 딱지를 눌렀다 — 그 앵커를 고른다. 파일은 바뀌지 않는다.</summary>
+    public event Action<string>? AnchorPicked;
+
     /// <summary>끌어서 고쳤다 — 조작들과, 끈 막대의 주소(막대가 아니면 null).</summary>
     public event Action<IReadOnlyList<LineEdit>, CommandAddress?>? Edited;
 
-    /// <summary>보일 줄 · 트랙의 종류 · 고른 커맨드들을 넣는다.</summary>
-    public void Show(LineTimeline? timeline, IReadOnlyList<CommandKind> tracks, IReadOnlySet<CommandAddress> picked)
+    /// <summary>
+    /// 보일 줄 · 트랙의 종류 · 고른 커맨드들 · 지금의 앵커(고른 커맨드의 앵커, 없으면 고른 앵커) · 막대 옆에 쓸 핵심 값(「dain 04」)을 넣는다.
+    /// </summary>
+    public void Show(
+        LineTimeline? timeline,
+        IReadOnlyList<CommandKind> tracks,
+        IReadOnlySet<CommandAddress> picked,
+        string? anchor = null,
+        IReadOnlyDictionary<CommandAddress, string>? labels = null)
     {
         _timeline = timeline;
         _tracks = tracks;
         _picked = picked;
+        _anchor = anchor;
+        _labels = labels ?? new Dictionary<CommandAddress, string>();
         _drag = TimelineHit.None;
         InvalidateMeasure();
         InvalidateVisual();
@@ -111,12 +128,53 @@ internal sealed class TimelineView : Control
             return;
         }
 
-        Cursor = Layout?.HitTest(point).Kind switch
+        TimelineHit hit = Layout?.HitTest(point) ?? TimelineHit.None;
+        Cursor = hit.Kind switch
         {
-            TimelineHitKind.Bar => new Cursor(StandardCursorType.Hand),
+            TimelineHitKind.Bar or TimelineHitKind.AnchorName => new Cursor(StandardCursorType.Hand),
             TimelineHitKind.BarEnd or TimelineHitKind.Anchor or TimelineHitKind.Ready => new Cursor(StandardCursorType.SizeWestEast),
             _ => Cursor.Default,
         };
+
+        // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다.
+        string? tip = TipOf(hit);
+
+        if (!Equals(ToolTip.GetTip(this), tip))
+        {
+            ToolTip.SetTip(this, tip);
+        }
+    }
+
+    /// <summary>그 자리의 전체 설명 — 막대는 이름 · 핵심 값 · 앵커 · 시작, 앵커는 이름 · 열리는 때. 없으면 null.</summary>
+    internal string? TipOf(TimelineHit hit)
+    {
+        if (_timeline is not { } timeline)
+        {
+            return null;
+        }
+
+        switch (hit.Kind)
+        {
+            case TimelineHitKind.Bar or TimelineHitKind.BarEnd:
+            {
+                TimelineBar bar = timeline.Bars[hit.Index];
+                string value = _labels.TryGetValue(bar.Address, out string? label) ? $" {label}" : string.Empty;
+                string length = bar.Duration is { } duration ? $" · 길이 {TimeText.Format(duration)}" : " · 길이를 모른다";
+                return $"{bar.Name}{value} — {bar.Anchor}에서 {TimeText.Format(bar.Start)}에 시작{length}{(bar.Estimated ? " · 어림" : string.Empty)}";
+            }
+
+            case TimelineHitKind.AnchorName or TimelineHitKind.Anchor:
+            {
+                TimelineAnchor anchor = timeline.Anchors[hit.Index];
+                return $"앵커 {anchor.Name} — {TimeText.Format(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)} · 이름을 누르면 고른다";
+            }
+
+            case TimelineHitKind.Ready:
+                return $"넘김을 받는 때 {TimeText.Format(timeline.Ready)} — 끌면 넘김 전의 머묾";
+
+            default:
+                return null;
+        }
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -139,6 +197,10 @@ internal sealed class TimelineView : Control
             if (bar is { } address)
             {
                 BarPicked?.Invoke(address, _pressedWith);
+            }
+            else if (drag.Kind == TimelineHitKind.AnchorName)
+            {
+                AnchorPicked?.Invoke(_timeline.Anchors[drag.Index].Name);
             }
 
             InvalidateVisual();
@@ -222,17 +284,19 @@ internal sealed class TimelineView : Control
 
         DrawDialogue(context, layout);
 
-        // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다.
+        // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다. 지금의 앵커는 밝게.
         float dragDelta = (float)((_dragTo - _dragFrom) / layout.PixelsPerSecond);
 
         for (int i = 0; i < timeline.Anchors.Count; i++)
         {
             TimelineAnchor anchor = timeline.Anchors[i];
             double x = layout.X(anchor.Open + (_drag is { Kind: TimelineHitKind.Anchor } && _drag.Index == i ? dragDelta : 0f));
-            Pen pen = new(Rule, 1, anchor.Estimated ? DashStyle.Dash : null);
+            bool current = anchor.Name == _anchor;
+            Pen pen = new(current ? Palette.PickedEdge : Rule, current ? 1.5 : 1, anchor.Estimated ? DashStyle.Dash : null);
             context.DrawLine(pen, new Point(x, 0), new Point(x, layout.Height));
-            Text(context, anchor.Name, new Point(x + 3, 3), 11, Ink, MonoFace);
         }
+
+        DrawAnchorChips(context, layout);
 
         // 줄의 끝 — 넘김을 받는 때.
         double ready = layout.X(timeline.Ready + (_drag.Kind == TimelineHitKind.Ready ? dragDelta : 0f));
@@ -262,10 +326,26 @@ internal sealed class TimelineView : Control
         Text(context, "프레임", new Point(8, TimelineLayout.RulerHeight - 14), 10, Palette.Faint);
     }
 
+    // 앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다.
+    private void DrawAnchorChips(DrawingContext context, TimelineLayout layout)
+    {
+        Text(context, "앵커", new Point(20, TimelineLayout.RulerHeight + 2), 11, Ink);
+
+        for (int i = 0; i < layout.Timeline.Anchors.Count; i++)
+        {
+            TimelineAnchor anchor = layout.Timeline.Anchors[i];
+            Rect chip = layout.AnchorChip(i);
+            bool current = anchor.Name == _anchor;
+
+            context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), chip, 4, 4);
+            Text(context, anchor.Name, new Point(chip.Left + 5, chip.Top + 1), 11, current ? Brushes.White : Ink, MonoFace);
+        }
+    }
+
     private void DrawDialogue(DrawingContext context, TimelineLayout layout)
     {
+        // 대사 줄의 왼쪽 칸에는 앵커 고르기(화면의 ComboBox)가 겹쳐 선다.
         LineTimeline timeline = layout.Timeline;
-        Text(context, "대사", new Point(20, layout.TextTop + 4), 11, Ink);
 
         for (int i = 0; i < timeline.Anchors.Count; i++)
         {
@@ -332,7 +412,16 @@ internal sealed class TimelineView : Control
             }
 
             context.DrawGeometry(color, outline, diamond);
-            Text(context, bar.Name, new Point(rect.Left + 2 * half + 3, rect.Top), 10, Ink, MonoFace);
+
+            // 점 옆에 핵심 값(「dain 04」) — 길면 자른다. 고른 점은 다 보인다. 길이를 모르니 막대처럼 늘리지 않는다.
+            double labelLeft = rect.Left + 2 * half + 3;
+            Rect room = new(labelLeft, rect.Top - 1, picked ? Bounds.Width : PointLabelMax, rect.Height + 2);
+
+            using (context.PushClip(room))
+            {
+                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 10, picked ? Brushes.White : Ink, MonoFace);
+            }
+
             return;
         }
 
@@ -340,9 +429,16 @@ internal sealed class TimelineView : Control
 
         using (context.PushClip(rect))
         {
-            Text(context, bar.Name, new Point(rect.Left + 4, rect.Top), 10, Brushes.Black, MonoFace);
+            string value = _labels.TryGetValue(bar.Address, out string? label) && label != bar.Name ? $"{bar.Name} {label}" : bar.Name;
+            Text(context, value, new Point(rect.Left + 4, rect.Top), 10, Brushes.Black, MonoFace);
         }
     }
+
+    /// <summary>막대 옆에 쓸 글 — 핵심 값이 있으면 그것, 없으면 커맨드 이름.</summary>
+    internal string LabelOf(TimelineBar bar) => _labels.TryGetValue(bar.Address, out string? label) ? label : bar.Name;
+
+    /// <summary>지금 칠해진 앵커.</summary>
+    internal string? CurrentAnchor => _anchor;
 
     private static void Text(DrawingContext context, string text, Point origin, double size, IBrush brush, Typeface? face = null)
         => context.DrawText(
