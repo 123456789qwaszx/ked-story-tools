@@ -208,13 +208,39 @@ public partial class MainWindow
         => ShownNeighbors.FirstOrDefault(n => n.Line.Id == lineId) is { } neighbor && GoToNeighbor(neighbor.Line);
 
     /// <summary>
-    /// 줄의 연출 요약 — 연출가의 종류만, 줄에 쓴 차례. 「표정 04」(종류 + 슬롯 · 길이 · 이징 밖의 첫 적힌 값), 값이 없으면 커맨드 이름.
+    /// 줄의 연출 요약 — 연출가의 종류만, 줄에 쓴 차례. 「dain 표정 04」(누구 + 종류 + 슬롯 · 길이 · 이징 밖의 첫 적힌 값), 값이 없으면 커맨드 이름.
+    /// 누구는 그 커맨드 앞에서 슬롯에 선 캐릭터다(그 줄의 대본 파일을 앞에서부터 센다 — §2.22 R8). 모르면(배경 · 세운 적 없는 슬롯) 붙이지 않는다.
     /// </summary>
     internal static IReadOnlyList<(CommandKind Kind, string Text)> SummaryOf(LibraryLine line)
-        => [.. line.Read.Steps
-            .SelectMany(s => s.Commands)
-            .Where(c => c.Spec is { } spec && CommandKinds.IsDirectorKind(spec.Kind))
-            .Select(c => (c.Spec!.Kind, c.Bound.Where(b => b.Token is not null && b.Spec.Kind is not (ArgKind.Slot or ArgKind.Duration or ArgKind.Ease)).Select(b => b.Value).FirstOrDefault() is { Length: > 0 } value
-                ? $"{CommandKinds.Label(c.Spec.Kind)} {value}"
-                : c.Name))];
+    {
+        Dictionary<int, IReadOnlyDictionary<string, CastInfo>> casts = [];
+        List<(CommandKind Kind, string Text)> summary = [];
+
+        foreach (LineReadCommand command in line.Read.Steps.SelectMany(s => s.Commands))
+        {
+            if (command.Spec is not { } spec || !CommandKinds.IsDirectorKind(spec.Kind))
+            {
+                continue;
+            }
+
+            string? slot = command.Bound.Where(b => b.Token is not null && b.Spec.Kind == ArgKind.Slot).Select(b => b.Value).FirstOrDefault();
+            string? who = null;
+
+            if (slot is { Length: > 0 })
+            {
+                if (!casts.TryGetValue(command.Line, out IReadOnlyDictionary<string, CastInfo>? cast))
+                {
+                    casts[command.Line] = cast = SlotCast.Before(line.File.Read, command.Line);
+                }
+
+                who = cast.TryGetValue(slot, out CastInfo? info) && !info.Background ? info.Character : null;
+            }
+
+            string? value = command.Bound.Where(b => b.Token is not null && b.Spec.Kind is not (ArgKind.Slot or ArgKind.Duration or ArgKind.Ease)).Select(b => b.Value).FirstOrDefault();
+            string what = value is { Length: > 0 } ? $"{CommandKinds.Label(spec.Kind)} {value}" : command.Name;
+            summary.Add((spec.Kind, who is null ? what : $"{who} {what}"));
+        }
+
+        return summary;
+    }
 }

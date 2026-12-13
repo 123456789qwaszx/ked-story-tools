@@ -240,7 +240,7 @@ public class NarrowTests
             // t1의 앞은 t0 하나(처음 줄), 뒤는 t2 · t3 — 이야기 차례.
             Assert.Equal(new[] { "t0", "t2", "t3" }, window.ShownNeighbors.Select(n => n.Line.Id));
             Assert.Equal(new[] { true, false, false }, window.ShownNeighbors.Select(n => n.Before));
-            Assert.Equal(new[] { "표정 05" }, MainWindow.SummaryOf(window.ShownNeighbors[2].Line).Select(s => s.Text));
+            Assert.Equal(new[] { "dain 표정 05" }, MainWindow.SummaryOf(window.ShownNeighbors[2].Line).Select(s => s.Text));
             Assert.Empty(MainWindow.SummaryOf(window.ShownNeighbors[1].Line));
             RenderShots.Save(window, "w4-continuous");
 

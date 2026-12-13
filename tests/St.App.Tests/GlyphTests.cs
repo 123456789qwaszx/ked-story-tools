@@ -221,4 +221,32 @@ public class GlyphTests
             window.Close();
         });
     }
+
+    [Fact]
+    public void 트랙은_켜진_종류_가운데_연출이_있는_것만_서고_다른_줄의_요약에는_누구가_붙는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _) = Open();
+            Assert.Equal(new[] { Ked.Presentation.Core.CommandKind.Camera, Ked.Presentation.Core.CommandKind.Expression }, window.TimelineTracks);
+
+            // 표정을 끄면 카메라만.
+            window.SetKinds(Ked.Presentation.Core.CommandKind.Camera);
+            Settle(window);
+            Assert.Equal(new[] { Ked.Presentation.Core.CommandKind.Camera }, window.TimelineTracks);
+
+            // 연출가의 종류가 없는 줄(세우기뿐) — 트랙이 서지 않는다. 레일은 선다.
+            window.SetKinds([.. MainWindow.DirectorKinds]);
+            Assert.True(window.SelectLine("t0"));
+            Settle(window);
+            Assert.Empty(window.TimelineTracks);
+            RenderShots.Save(window, "r7-no-tracks");
+
+            // 연속 보기 — t0 다음의 t1 요약: 슬롯 s1에 선 dain.
+            window.SetContinuousView(true);
+            Settle(window);
+            Assert.Equal(new[] { "dain 표정 04", "카메라 1.2", "dain 표정 05" }, MainWindow.SummaryOf(window.ShownNeighbors.First(n => n.Line.Id == "t1").Line).Select(s => s.Text));
+            window.Close();
+        });
+    }
 }

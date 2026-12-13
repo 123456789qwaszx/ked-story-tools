@@ -151,6 +151,9 @@ public partial class MainWindow
         return choice is not null;
     }
 
+    /// <summary>타임라인에 선 트랙 — 위에서부터.</summary>
+    internal IReadOnlyList<CommandKind> TimelineTracks => _timeline.Layout?.Tracks ?? [];
+
     /// <summary>타임라인에 칠해진 앵커.</summary>
     internal string? TimelineAnchorShown => _timeline.CurrentAnchor;
 
@@ -411,9 +414,10 @@ public partial class MainWindow
             ForgetPlayhead();
         }
 
-        // 트랙은 켜진 종류만 — 종류 필터가 트랙을 접고 편다.
-        CommandKind[] tracks = DirectorKinds.Where(Kinds.Contains).ToArray();
+        // 트랙은 켜진 종류 가운데 이 줄에 연출이 있는 것만(§2.22 R7) — 종류 필터가 트랙을 접고 펴고, 빈 트랙은 서지 않는다.
+        // 더할 때는 아래 칸에서 종류를 고르니 빈 트랙이 없어도 된다.
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
+        CommandKind[] tracks = DirectorKinds.Where(k => Kinds.Contains(k) && ShownTimeline.Bars.Any(b => b.Kind == k)).ToArray();
         _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels());
         SyncAnchorPicker();
 
