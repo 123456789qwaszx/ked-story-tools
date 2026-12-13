@@ -46,6 +46,14 @@ public partial class MainWindow
         // 속성이 오른쪽에 설 때만 _inspector를 쥔다 — 처음 자리는 아래 칸이다(§2.20).
         _inspectorPanel = new SidePanel(
             _body.ColumnDefinitions[2], _body.ColumnDefinitions[1], InspectorMin, "커맨드", onRight: true, "F4", BuildRightInspectorBody());
+        _inspectorPanel.Closed += () =>
+        {
+            if (!InspectorAtBottom)
+            {
+                DiscardDraft();
+                RefreshInspector();
+            }
+        };
         return _inspectorPanel.View;
     }
 
@@ -88,6 +96,10 @@ public partial class MainWindow
         {
             BuildCommandInspector(command, outline.Editable);
         }
+        else if (_wordDraft is { } draft && PickedWord is { } word)
+        {
+            BuildAddSection(draft.Name, $"「{word}」 앞", outline.Editable);
+        }
         else if (step is not null)
         {
             BuildStepInspector(step, outline.Editable);
@@ -115,33 +127,39 @@ public partial class MainWindow
         }
     }
 
+    // 입력 순서만 바꾼다. 명세의 인자 순서와 대본에 쓰는 순서는 그대로 둔다.
+    private static int FieldPriority(string command, CommandArgSpec arg) => (command, arg.Name) switch
+    {
+        ("face" or "face_swap", "face") or ("pose", "pose") or ("motion", "motion") => 0,
+        _ when arg.Kind == ArgKind.Ease => 3,
+        _ => 1,
+    };
+
+    private string CommandTitle(OutlineCommand command)
+    {
+        string title = TimelineView.TrackName(command.Name);
+        string? slot = command.Args.FirstOrDefault(a => a.Kind == ArgKind.Slot && a.Written)?.Value;
+        if (slot is null)
+        {
+            return $"{title} · {CommandKinds.Label(command.Kind)}";
+        }
+
+        string actor = CastBefore(command.Source).TryGetValue(slot, out CastInfo? cast) ? cast.Character : slot;
+        return $"{title} · {actor}";
+    }
+
     private void BuildCommandInspector(OutlineCommand command, bool editable)
     {
         int build = _inspectorBuild;
-        BuildCardSection(editable);
-
-        _inspector.Children.Add(new StackPanel
+        if (!InspectorAtBottom)
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 8,
-            Children =
-            {
-                Palette.Dot(command.Kind, 10),
-                new TextBlock { Text = command.Name, FontFamily = Palette.Mono, FontSize = 16, FontWeight = FontWeight.SemiBold },
-                new TextBlock { Text = CommandKinds.Label(command.Kind), FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center },
-            },
-        });
-        _inspector.Children.Add(FormGrid.Hint(command.Summary));
+            _inspector.Children.Add(new TextBlock { Text = CommandTitle(command), FontSize = 15,
+                FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
+        }
 
         FormGrid fields = new() { Margin = new Thickness(0, 6, 0, 0) };
 
-        fields.Add("앵커", AnchorField(command.Address.Anchor, editable), "다른 앵커를 고르면 그리로 옮긴다(Alt+← · Alt+→) — 그 앵커의 맨 뒤에 선다");
-
-        fields.Add("지연", TimeField(
-            command.Delay > 0f ? TimeText.Token(command.Delay) : string.Empty, editable,
-            text => Commit(build, new SetDelay(command.Address, text ?? "0s"))), "앵커가 열린 뒤 이 커맨드가 시작하기까지", DelaySpec);
-
-        foreach (OutlineArg arg in command.Args)
+        foreach (OutlineArg arg in command.Args.OrderBy(a => FieldPriority(command.Name, a.Spec)))
         {
             Control editor = ArgField.Create(
                 arg.Spec, arg.Written ? arg.Value : string.Empty,
@@ -152,7 +170,15 @@ public partial class MainWindow
             fields.Add(arg.Label, editor, arg.Spec.Note, arg.Spec);
         }
 
+        fields.Add("앵커", AnchorField(command.Address.Anchor, editable), "다른 앵커를 고르면 그리로 옮긴다(Alt+← · Alt+→) — 그 앵커의 맨 뒤에 선다");
+
+        fields.Add("지연", TimeField(
+            command.Delay > 0f ? TimeText.Token(command.Delay) : string.Empty, editable,
+            text => Commit(build, new SetDelay(command.Address, text ?? "0s"))), "앵커가 열린 뒤 이 커맨드가 시작하기까지", DelaySpec);
+
         _inspector.Children.Add(fields);
+        BuildCardSection(editable);
+        _inspector.Children.Add(FormGrid.Hint($"{command.Name} · {command.Summary}"));
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
 
@@ -239,7 +265,7 @@ public partial class MainWindow
             _inspector.Children.Add(PasteButton());
         }
 
-        BuildAddSection(step, editable);
+        BuildAddSection(step.Anchor, WhereOf(step), editable);
     }
 
     private Button PasteButton()

@@ -95,8 +95,16 @@ public partial class MainWindow
 
         int last = 0;
 
+        // 새 낱말은 아직 대본에 없다. 그 뒤의 앵커에서 바뀌는 슬롯은 후보에 넣지 않는다.
+        int? position = FreshBeat == anchor && _pickedWord is { } word ? ShownWords[word].Position : null;
         foreach (LineReadStep step in line.Steps)
         {
+            if (position is { } at && (step.Name == "end" ||
+                ShownBeats?.Beats.Any(b => b.Name == step.Name && b.Position > at) == true))
+            {
+                break;
+            }
+
             foreach (LineReadCommand command in step.Commands)
             {
                 last = Math.Max(last, command.Line);

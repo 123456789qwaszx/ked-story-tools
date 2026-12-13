@@ -116,6 +116,7 @@ public partial class MainWindow
     // 속성을 지금 그 자리에 세운다 — 칸은 한 자리에만. 아래로 가면 오른쪽 칸은 띠도 없이 사라지고, 오른쪽으로 가면 아래 칸이 닫힌다.
     private void ApplyInspectorDock(bool bottom)
     {
+        bool changed = InspectorAtBottom != bottom;
         InspectorAtBottom = bottom;
 
         // 앞의 자리에서 떼고 새 자리에 붙인다 — 한 번에 한 부모.
@@ -127,12 +128,17 @@ public partial class MainWindow
 
         if (bottom)
         {
-            SetPaneOpen(PickedCommand is not null || _picked.Count > 1);
+            SetPaneOpen(PickedCommand is not null || _picked.Count > 1 || _wordDraft is not null || _addChoice is not null);
         }
         else
         {
             _pane.IsVisible = false;
             ApplyTimelineRow();
+        }
+
+        if (changed)
+        {
+            RefreshInspector();
         }
 
         RefreshPaneTitle();
@@ -145,12 +151,14 @@ public partial class MainWindow
 
         if (_pane.IsVisible != open)
         {
+            _revealLine = true;
             _pane.IsVisible = open;
 
             // 닫으면 채우던 것은 버린다 — 다시 열면 처음부터.
             if (!open)
             {
                 DiscardDraft();
+                RefreshInspector();
             }
         }
 
@@ -212,16 +220,13 @@ public partial class MainWindow
         return ReleasePicks();
     }
 
-    /// <summary>아래 칸을 닫는다(✕ · Esc) — 글자를 눌러 놓고 아무것도 넣지 않은 새 박자는 되돌린다(§2.22 R5).</summary>
-    private void ClosePane()
-    {
-        SetPaneOpen(false);
-        RevertFreshBeat();
-    }
+    private void ClosePane() => SetPaneOpen(false);
 
     // 채우던 더하기 · 바꾸기를 버린다 — 줄을 바꾸거나 아래 칸을 닫으면. 이미 쓴 고침은 건드리지 않는다.
     private void DiscardDraft()
     {
+        _wordDraft = null;
+        _pendingFields.Clear();
         _addChoice = null;
         _addPart = 0;
         _addFor = null;
@@ -238,7 +243,8 @@ public partial class MainWindow
         OutlineStep? step = PickedAnchor is { } anchor ? outline?.Steps.FirstOrDefault(s => s.Anchor == anchor) : null;
 
         _paneTitle.Text = _picked.Count > 1 ? $"커맨드 {_picked.Count}개"
-            : command is not null ? $"{command.Name} · {CommandKinds.Label(command.Kind)}"
+            : command is not null ? CommandTitle(command)
+            : PickedWord is { } word ? $"「{word}」 앞"
             : step is not null ? WhereOf(step)
             : "속성";
     }
@@ -285,15 +291,12 @@ public partial class MainWindow
     /// 「…에 연출 추가」를 누른 것과 같다 — 그 앵커(없으면 지금의 앵커)를 고르고 속성의 자리에 더하기를 연다. 채우던 것은 버린다.
     /// 읽기만인 줄이면 열지 않고 false — 까닭은 칸에 보인다.
     /// </summary>
-    internal bool OpenAdd(string? anchor = null)
-    {
-        // 고른 낱말(아직 연출이 없다) — 그 첫머리에 박자를 놓고 연다(§2.24).
-        if (anchor is null && _pickedWord is { } word && PickedAnchor is null && _picked.Count == 0)
-        {
-            return PlaceWordBeat(word);
-        }
+    internal bool OpenAdd(string? anchor = null) => StartAdd(null, anchor);
 
-        if (ShownOutline is not { } outline || (anchor is null ? AddTarget()?.Anchor : anchor) is not { } target || outline.Steps.All(s => s.Anchor != target))
+    // 링크, 빠른 추가, 카탈로그가 같은 자리를 쓴다. 박자가 없는 낱말을 start로 바꾸지 않는다.
+    private bool StartAdd(CatalogEntry? entry, string? anchor = null)
+    {
+        if (ShownOutline is not { } outline || SelectedLine is not { } line || _session is null)
         {
             return false;
         }
@@ -305,37 +308,46 @@ public partial class MainWindow
             return false;
         }
 
-        DiscardDraft();
-        PickStep(target);
-        ShowInspectorArea();
-        _addSearchBox?.Focus();
-        return true;
-    }
-
-    /// <summary>
-    /// 그 커맨드 · 카드의 칸을 세운다 — 빠른 추가 · 찾기 · 카탈로그(F2)가 같은 길을 쓴다. 종류와 커맨드 · 카드의 구분은 항목이 안다.
-    /// <paramref name="anchor"/>가 없으면 지금 고른 앵커(없으면 고른 커맨드의 앵커 → start → 첫 앵커).
-    /// </summary>
-    private void StartAdd(CatalogEntry entry, string? anchor = null)
-    {
-        LineOutline outline = ShownOutline!;
-        string target = anchor ?? PickedCommand?.Anchor ?? PickedAnchor ?? LineBeatSchedule.StartBeat;
-
-        if (outline.Steps.All(s => s.Anchor != target))
+        int? word = anchor is null ? _pickedWord : null;
+        var draft = word is { } i ? _session.PrepareBeat(line, ShownWords[i].Position) : null;
+        if (word is not null && draft is null)
         {
-            target = outline.Steps[0].Anchor;
+            _status.Text = "이 낱말 앞에 새 박자를 놓을 수 없다 — 줄 ID와 남은 박자 이름을 확인한다";
+            return false;
         }
 
-        _replacingCard = null;
-        _addKind = entry.Kind;
-        _addFromCards = entry.IsCard;
-        _addChoice = entry.Id;
-        _addPart = 0;
+        string? target = anchor ?? AddTarget()?.Anchor;
+        if (draft is null && !outline.Steps.Any(s => s.Anchor == target))
+        {
+            return false;
+        }
 
-        // 앵커를 고르면 더하기 칸이 새로 지어진다 — 고른 것(_addChoice)으로.
-        _addFor = null;
-        PickStep(target);
+        DiscardDraft();
+        _wordDraft = draft;
+        _editMessage = null;
+        if (entry is not null)
+        {
+            _addKind = entry.Kind;
+            _addFromCards = entry.IsCard;
+            _addChoice = entry.Id;
+        }
+
+        if (draft is not null)
+        {
+            RefreshInspector();
+        }
+        else
+        {
+            PickStep(target!);
+        }
+
         ShowInspectorArea();
+        if (entry is null)
+        {
+            _addSearchBox?.Focus();
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -349,8 +361,7 @@ public partial class MainWindow
             return false;
         }
 
-        StartAdd(entry, PickedAnchor);
-        return true;
+        return StartAdd(entry);
     }
 
     // 모든 종류의 어휘와 카드에서 그 ID를 찾는다(명세 표 · 카탈로그 — 화면의 칸이 보이는 것과 상관없이).

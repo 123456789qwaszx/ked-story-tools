@@ -206,7 +206,7 @@ public class LayersTests
     }
 
     [Fact]
-    public void 낱말을_골라_연출_추가를_누르면_그_앞에_박자가_서고_넣지_않고_닫으면_되돌리며_빈_박자는_걷는다()
+    public void 낱말에_더할_때_넣기_전에는_두_층_모두_그대로다()
     {
         HeadlessUi.Run(() =>
         {
@@ -220,46 +220,30 @@ public class LayersTests
             Assert.Equal("start", window.PickedAnchor);
             Assert.Equal(before, File.ReadAllText(story.StagingFile));
 
-            // 둘째 낱말 「여기서」 — 고르기만 하면 쓰지 않는다. 「…에 연출 추가」를 누르면 그 앞에 박자가 선다.
+            string game = File.ReadAllText(story.GameFile);
             Assert.True(window.ClickWord(1));
-            Assert.Equal("여기서", window.PickedWord);
-            Assert.Equal(before, File.ReadAllText(story.StagingFile));
             Assert.True(window.OpenAdd());
-            Assert.Contains("「여기서」 앞에 연출 자리를 놓았다", window.StatusLine);
-
-            string added = "가람: [beat=in/]오늘부터 [beat=a/]여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n";
-            Assert.Contains(added, File.ReadAllText(story.StagingFile));
-            Assert.Contains(added, File.ReadAllText(story.GameFile));
-
-            // 놓은 박자를 고르고 그 앵커의 더하기를 연다. 커맨드가 아직 없으니 빈 박자다.
             Assert.Equal("a", window.FreshBeat);
             Assert.True(window.PaneOpen);
-            Assert.Equal("a", window.PickedAnchor);
-            Assert.Equal(new[] { "a" }, window.ShownEmptyBeats);
-            Assert.Equal("b", window.ShownNewBeat);
-
-            // 빈 박자의 알림은 "문제"로 서지 않는다 — 낱말의 흐린 밑줄이 알린다.
+            Assert.Empty(window.ShownEmptyBeats);
             Assert.Empty(window.ShownProblems);
-            RenderShots.Save(window, "k8-i8-placed");
-
-            // 아무것도 넣지 않고 닫으면 되돌린다 — 층에도 게임에도 남지 않는다.
+            Assert.Equal(before, File.ReadAllText(story.StagingFile));
+            Assert.Equal(game, File.ReadAllText(story.GameFile));
             Assert.True(window.PressKey(Avalonia.Input.Key.Escape));
             Assert.Null(window.FreshBeat);
             Assert.Equal(before, File.ReadAllText(story.StagingFile));
-            Assert.DoesNotContain("[beat=a/]여기서", File.ReadAllText(story.GameFile));
+            Assert.Equal(game, File.ReadAllText(story.GameFile));
 
-            // 다시 놓고, 이번에는 걷기로 — 되돌리기 한 칸씩.
-            Assert.True(window.ClickWord(1));
             Assert.True(window.OpenAdd());
-            Assert.True(window.RemoveEmptyBeat("a"));
-            Assert.Contains("「여기서」 앞의 빈 연출 자리를 걷었다", window.StatusLine);
-            Assert.Contains("가람: [beat=in/]오늘부터 여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n", File.ReadAllText(story.StagingFile));
-
-            // 되돌리기 한 칸씩.
+            Assert.True(window.QuickAdd("face"));
+            Assert.True(window.TypePending(0, "슬롯", "s1"));
+            Assert.True(window.TypePending(0, "표정", "06"));
+            Assert.True(window.InsertPending()!.Changed);
+            Assert.Contains("[beat=a/]여기서", File.ReadAllText(story.StagingFile));
+            Assert.Contains("[beat=a/]여기서", File.ReadAllText(story.GameFile));
             Assert.True(window.Undo());
-            Assert.Contains(added, File.ReadAllText(story.StagingFile));
-            Assert.True(window.Undo());
-            Assert.DoesNotContain("[beat=a/]여기서", File.ReadAllText(story.StagingFile));
+            Assert.Equal(before, File.ReadAllText(story.StagingFile));
+            Assert.Equal(game, File.ReadAllText(story.GameFile));
 
             // 커맨드가 걸린 박자는 빈 박자가 아니고 걷지 않는다.
             Assert.True(window.SelectLine("ln_a2"));

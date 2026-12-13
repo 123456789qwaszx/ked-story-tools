@@ -53,7 +53,7 @@ internal static class Palette
     /// <summary>그리는 면의 글.</summary>
     public static readonly IBrush CanvasInk = Brush.Parse("#C8CCD0");
 
-    public static readonly FontFamily Mono = new("Cascadia Mono,Consolas,Menlo,monospace");
+    public static readonly FontFamily Mono = new("Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace");
 
     /// <summary>종류의 색. 연출가의 종류가 아닌 것(세우기 · 소리 · 시간)은 회색이다.</summary>
     public static IBrush Of(CommandKind kind) => kind switch

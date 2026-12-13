@@ -85,6 +85,8 @@ internal sealed class SidePanel
     /// <summary>펴 두기로 한 것(사람이 정한 것 — 창의 꼴에 남는다).</summary>
     public bool IsOpen { get; private set; } = true;
 
+    public event Action? Closed;
+
     /// <summary>편 칸의 최소 폭.</summary>
     public double Min { get; }
 
@@ -108,6 +110,10 @@ internal sealed class SidePanel
             Capture();
             IsOpen = open;
             Apply();
+            if (!open)
+            {
+                Closed?.Invoke();
+            }
         }
     }
 

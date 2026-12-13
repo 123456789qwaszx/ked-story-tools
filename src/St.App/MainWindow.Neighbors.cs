@@ -18,6 +18,15 @@ namespace St.App;
 public partial class MainWindow
 {
     private const int NeighborCount = 2;
+    private readonly List<WrapPanel> _neighborSummaries = [];
+
+    private void UpdateNeighborSummaries()
+    {
+        foreach (WrapPanel summary in _neighborSummaries)
+        {
+            summary.IsVisible = LineScroll.Bounds.Height >= 200;
+        }
+    }
 
     private readonly ToggleButton _continuousToggle = new() { Content = "연속 보기", Padding = new Thickness(8, 3), FontSize = 12 };
 
@@ -48,6 +57,7 @@ public partial class MainWindow
 
         if (_settings.ContinuousView != on)
         {
+            _revealLine = true;
             _settings.ContinuousView = on;
             _settings.Save(_settingsPath);
             ShowSelectedLine();
@@ -94,6 +104,7 @@ public partial class MainWindow
     // 연속 보기 — 머리 앞에 앞 줄, 뒤에 뒷 줄, 그리고 「이 줄의 연출」의 가름. 한 줄 보기면 아무것도 더하지 않는다.
     private void AddNeighbors(LibraryLine line, Control header)
     {
+        _neighborSummaries.Clear();
         ShownNeighbors = _settings.ContinuousView ? NeighborsOf() : [];
 
         if (ShownNeighbors.Count == 0)
@@ -170,6 +181,8 @@ public partial class MainWindow
 
         if (chips.Children.Count > 0)
         {
+            chips.IsVisible = LineScroll.Bounds.Height >= 200;
+            _neighborSummaries.Add(chips);
             body.Children.Add(chips);
         }
 

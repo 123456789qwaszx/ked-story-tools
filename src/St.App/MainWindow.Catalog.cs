@@ -192,8 +192,7 @@ public partial class MainWindow
             CloseDrawer();
         }
 
-        StartAdd(entry);
-        return true;
+        return StartAdd(entry);
     }
 
     // ── 바꾸기(K7-3) ────────────────────────────────────────────────────────

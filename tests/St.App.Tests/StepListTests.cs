@@ -90,4 +90,21 @@ public class StepListTests
             window.Close();
         });
     }
+
+    [Fact]
+    public void 타임라인에서_접힌_막대를_누르면_파일을_바꾸지_않고_속성을_연다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path, _) = Open();
+            var bar = window.ShownTimeline!.Bars.Single(b => b.Name == "shot_zoom");
+            window.PickCommand(bar.Address);
+            Settle(window);
+            Assert.True(window.StepExpanded("start"));
+            Assert.Equal(bar.Address, window.PickedCommand);
+            Assert.True(window.PaneOpen);
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
 }

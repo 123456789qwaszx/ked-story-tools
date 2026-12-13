@@ -297,10 +297,15 @@ public sealed class EditSession
             return EditOutcome.Refused(line.File.Script.Text, "이 줄에는 새 박자에 붙일 이름이 없다 — a ~ z가 모두 쓰였다");
         }
 
-        return BeatPlacement.Add(BeatSource(line), Lead(line), position) is { } added
-            ? Apply(line.File.Script.Path, new PlaceBeat(lineId, added.Line))
+        return PrepareBeat(line, position) is { } draft
+            ? Apply(line.File.Script.Path, draft.Edit)
             : EditOutcome.Refused(line.File.Script.Text, "그 자리에는 새 박자를 놓을 수 없다 — 글 첫머리에는 놓지 않는다");
     }
+
+    /// <summary>파일과 편집 기록을 건드리지 않고, 첫 커맨드와 함께 적용할 박자 조작을 만든다.</summary>
+    public (string Name, PlaceBeat Edit)? PrepareBeat(LibraryLine line, int position)
+        => line.Read.LineId is { } id && BeatPlacement.Add(BeatSource(line), Lead(line), position) is { } added
+            ? (added.Name, new PlaceBeat(id, added.Line)) : null;
 
     /// <summary>
     /// 이 줄의 빈 박자 — 묶음의 <c>&lt;&lt;at&gt;&gt;</c> · <c>&lt;&lt;gap&gt;&gt;</c>이 하나도 가리키지 않는, 글 첫머리가 아닌 박자의 이름(§2.5 I8).

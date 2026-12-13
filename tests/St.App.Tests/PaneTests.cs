@@ -71,7 +71,7 @@ public class PaneTests
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
             Assert.True(window.PaneOpen);
-            Assert.Equal("face · 표정", window.PaneTitle);
+            Assert.Equal("표정 변경 · dain", window.PaneTitle);
             Assert.Contains("표정", window.InspectorFields);
 
             // 칸을 고치면 바로 파일에 쓰고 — 다시 읽는 동안에도 아래 칸은 열린 채다.
@@ -292,9 +292,9 @@ public class PaneTests
             Assert.True(window.OpenAdd());
 
             Assert.True(window.PaneOpen);
-            Assert.Equal(name, window.PickedAnchor);
+            Assert.Equal(name, window.FreshBeat);
             Assert.Equal("「곧」 앞", window.PaneTitle);
-            Assert.Contains($"[beat={name}/]곧", File.ReadAllText(path));
+            Assert.Equal(original, File.ReadAllText(path));
 
             // 더하지 않고 닫는다 — 새 박자는 되돌린다(§2.22 R5).
             Assert.True(window.PressKey(Key.Escape));
@@ -339,6 +339,34 @@ public class PaneTests
             Assert.True(again.PressKey(Key.F4));
             Assert.False(again.PaneOpen);
             again.Close();
+        });
+    }
+
+    [Fact]
+    public void 한_시점_카드는_낱말에_간격까지_한번에_붙고_오른쪽_칸을_접으면_초안만_버린다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path, string catalog, _) = Open();
+            Assert.True(window.SetCatalog(catalog));
+            window.SetInspectorAtBottom(false);
+            Assert.True(window.ClickWord(window.ShownWords.First(w => w.Label == "물으면").Index));
+            Assert.True(window.QuickAdd("E04"));
+            window.ClickInspectorFold(false);
+            Assert.Null(window.FreshBeat);
+            Assert.Empty(window.Pending);
+            Assert.Equal(Script, File.ReadAllText(path));
+            Assert.True(window.QuickAdd("E04"));
+            Assert.All(window.Pending, p => Assert.Equal("b", p.Anchor));
+            Assert.Equal("b", Assert.Single(window.PendingGaps).Anchor);
+            Assert.True(window.InsertPending()!.Changed);
+            string added = File.ReadAllText(path);
+            Assert.Contains("[beat=b/]물으면", added);
+            Assert.Contains("<<at b left", added);
+            Assert.Contains("<<gap b 0.5s>>", added);
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
         });
     }
 }

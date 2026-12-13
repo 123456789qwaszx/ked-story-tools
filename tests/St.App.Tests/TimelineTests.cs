@@ -260,4 +260,25 @@ public class TimelineTests
             window.Close();
         });
     }
+
+    [Fact]
+    public void 점과_옆_글은_같은_연출이고_종류별로_묶어도_시각은_같다()
+    {
+        LineTimeline timeline = Timeline();
+        int face = timeline.Bars.ToList().FindIndex(b => b.Name == "face");
+        var widths = timeline.Bars.ToDictionary(b => b.Address, _ => 60d);
+        TimelineLayout split = new(timeline, Tracks, 800, labelWidths: widths);
+        TimelineLayout grouped = new(timeline, Tracks, 800, grouped: new HashSet<CommandKind> { CommandKind.Expression }, labelWidths: widths);
+        Assert.Equal(2, split.Rows.Count(r => r.Kind == CommandKind.Expression));
+        Assert.Single(grouped.Rows, r => r.Kind == CommandKind.Expression);
+        Assert.Equal(split.BarRect(face).Left, grouped.BarRect(face).Left);
+        foreach (TimelineLayout layout in new[] { split, grouped })
+        {
+            Rect dot = layout.BarRect(face);
+            Assert.Equal(dot.Height, dot.Width);
+            Assert.Equal(face, layout.HitTest(new Point(dot.Right - 1, dot.Center.Y)).Index);
+            Assert.Equal(face, layout.HitTest(layout.PointLabelRect(face).Center).Index);
+            Assert.Equal(CommandKind.Expression, layout.GroupAt(new Point(20, dot.Center.Y)));
+        }
+    }
 }

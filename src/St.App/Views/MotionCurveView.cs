@@ -20,7 +20,7 @@ internal sealed class MotionCurveView : Control
     private static readonly IBrush Lane = Palette.CanvasLane;
     private static readonly IBrush Rule = Palette.CanvasRule;
     private static readonly IBrush Ink = Palette.CanvasInk;
-    private static readonly Typeface Face = new(FontFamily.Default);
+    private static readonly Typeface Face = new(OperatingSystem.IsLinux() ? new FontFamily("Noto Sans CJK KR,DejaVu Sans,Inter") : FontFamily.Default);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 
     private MotionEntry? _motion;

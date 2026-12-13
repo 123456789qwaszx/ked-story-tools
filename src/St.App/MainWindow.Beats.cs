@@ -15,7 +15,7 @@ namespace St.App;
 /// 대사의 낱말에서 앵커를 고른다(docs/PLAN.md §2.24 — §2.22 R5의 글자를 낱말로 줄였다). 연출가는 박자의 이름(a · b)을 보지 않는다 —
 /// 글은 띄어쓰기로 나뉜 낱말이고, 앵커는 낱말로 불린다(「시작」 · 「손님이」 · 「끝」).
 ///   연출이 걸린 낱말 → 그 앵커를 고른다 · 첫 낱말 → 대사 시작(start) · 그 밖의 낱말 → 그 낱말을 고른다(쓰지 않는다).
-/// 고른 낱말에 「…에 연출 추가」를 누르면 그때 그 낱말의 첫머리에 박자를 놓고 더하기를 연다 — 아무것도 넣지 않고 닫거나 다른 곳으로 가면 되돌린다.
+/// 고른 낱말에 「…에 연출 추가」를 누르면 그 낱말에 더할 칸을 연다. 첫 커맨드와 박자는 「넣기」에서 한 번에 쓴다.
 /// 박자는 낱말의 첫머리에만 놓는다. 박자를 다른 낱말로 옮기는 것은 그 앵커의 칸(「자리」)에서 한다 — 다시 볼 줄의 확인도 이 길이다.
 /// 박자의 자리는 시간이 아니라 "어느 글자 앞"이다 — 그 글자가 드러나기 직전에 그 박자의 커맨드가 열린다. 글은 바뀌지 않는다.
 /// </summary>
@@ -29,8 +29,8 @@ public partial class MainWindow
     // 고른 낱말 — 아직 박자가 없는 낱말(차례). 박자가 있는 낱말은 그 앵커를 고른다.
     private int? _pickedWord;
 
-    // 「…에 연출 추가」로 막 놓은 박자 — 그 뒤로 고친 것이 없고 여전히 비었으면 닫을 때 되돌린다.
-    private (string Line, string Name, int Revision)? _freshBeat;
+    // 낱말에 더하는 동안만 보관한다. 대본이 바뀌면 옛 글 위에 만든 조작을 버린다.
+    private (string Name, PlaceBeat Edit)? _wordDraft;
 
     /// <summary>가운데에 편 줄의 글과 박자 — 줄 ID가 없으면 null(박자를 놓지 못한다).</summary>
     internal BeatLine? ShownBeats { get; private set; }
@@ -53,8 +53,8 @@ public partial class MainWindow
     /// <summary>그 낱말의 칸 — 시험이 진짜 마우스로 누른다.</summary>
     internal Control WordAt(int index) => _wordSpots[index];
 
-    /// <summary>「…에 연출 추가」로 놓고 아직 아무것도 넣지 않은 새 박자의 이름. 없으면 null.</summary>
-    internal string? FreshBeat => _freshBeat?.Name;
+    /// <summary>넣기 전에 예약한 박자의 이름. 없으면 null.</summary>
+    internal string? FreshBeat => _wordDraft?.Name;
 
     /// <summary>대사 밑의 「…에 연출 추가」의 글. 서 있지 않으면 빈 글.</summary>
     internal string BodyAddLinkText => _bodyAddLink.IsVisible ? _bodyAddLink.Content as string ?? string.Empty : string.Empty;
@@ -77,6 +77,11 @@ public partial class MainWindow
     /// </summary>
     internal string AnchorWord(string anchor)
     {
+        if (anchor == FreshBeat && PickedWord is { } word)
+        {
+            return word;
+        }
+
         OutlineStep? step = ShownOutline?.Steps.FirstOrDefault(s => s.Anchor == anchor);
 
         return step?.Kind switch
@@ -242,57 +247,16 @@ public partial class MainWindow
     /// <summary>연출이 없는 낱말을 고른다 — 앵커와 커맨드의 고름은 풀린다. 앞서 놓고 비워 둔 새 박자는 되돌린다.</summary>
     private void PickWord(int index)
     {
-        RevertFreshBeat();
+        DiscardDraft();
         _picked.Clear();
         PickedAnchor = null;
         _pickedWord = index;
         _editMessage = null;
         ShowSelectedLine();
-    }
-
-    /// <summary>
-    /// 고른 낱말의 첫머리에 박자를 놓고(파일에 쓴다 — 되돌리기 한 칸) 그 자리의 더하기를 연다 — 「…에 연출 추가」가 부른다.
-    /// 읽기만 · LineId가 없는 줄 · 붙일 이름이 없으면 false.
-    /// </summary>
-    private bool PlaceWordBeat(int index)
-    {
-        if (ShownOutline is not { } outline || SelectedLine is not { } line || index < 0 || index >= ShownWords.Count)
+        if (_timeline.Layout is { WordPin: { } pin, Zoom: > 1 })
         {
-            return false;
+            RevealTime(pin.Seconds);
         }
-
-        if (!outline.Editable || _session is null || ShownBeats is null)
-        {
-            _status.Text = outline.Editable ? "LineId가 없는 줄에는 연출 자리를 놓지 못한다" : $"읽기만인 줄이다 — {DirectorText.Clean(outline.ReadOnlyReason)}";
-            return false;
-        }
-
-        string label = ShownWords[index].Label;
-        string? name = _session.NextBeatName(line);
-        bool review = ShownReview is not null;
-        EditOutcome outcome = _session.AddBeat(line, ShownWords[index].Position);
-
-        if (!outcome.Ok)
-        {
-            _status.Text = $"놓지 못했다 — {DirectorText.Clean(outcome.Error)}";
-            return false;
-        }
-
-        if (!outcome.Changed || name is null)
-        {
-            return false;
-        }
-
-        _pickedWord = null;
-        ReloadKeepingSelection();
-        OpenAdd(name);
-        _freshBeat = (LineKey(line), name, _session.Revision);
-
-        string confirmed = review ? " — 이 줄을 새 글로 확인했다" : string.Empty;
-        _status.Text = _session.ComposeProblem is { } held
-            ? $"연출 층에 썼다 — {held}"
-            : $"「{label}」 앞에 연출 자리를 놓았다{confirmed} — 아래 칸에서 더한다(넣지 않고 닫으면 되돌린다) · 되돌리기 Ctrl+Z";
-        return true;
     }
 
     /// <summary>
@@ -319,12 +283,6 @@ public partial class MainWindow
         if (!outcome.Changed)
         {
             return false;
-        }
-
-        // 옮긴 박자가 막 놓은 새 박자면 그대로 새 박자다 — 고친 수만 따라간다.
-        if (_freshBeat is { } fresh && fresh.Name == name)
-        {
-            _freshBeat = fresh with { Revision = _session.Revision };
         }
 
         PickedAnchor = name;
@@ -362,11 +320,6 @@ public partial class MainWindow
             return false;
         }
 
-        if (_freshBeat?.Name == name)
-        {
-            _freshBeat = null;
-        }
-
         if (PickedAnchor == name)
         {
             PickedAnchor = null;
@@ -383,56 +336,4 @@ public partial class MainWindow
     internal bool DeletePicked()
         => RemovePicked() is not null
            || (_picked.Count == 0 && PickedAnchor is { } anchor && ShownEmptyBeats.Contains(anchor) && RemoveEmptyBeat(anchor));
-
-    /// <summary>
-    /// 「…에 연출 추가」로 놓고 아무것도 넣지 않은 새 박자를 되돌린다 — 그 뒤로 고친 것이 없으면 되돌리기로(기록이 남지 않는다),
-    /// 다른 것을 고쳤으면 걷기로. 이미 무엇이 걸렸으면 그대로 둔다. 되돌렸으면 true.
-    /// </summary>
-    private bool RevertFreshBeat()
-    {
-        if (_freshBeat is not { } fresh || _session is null)
-        {
-            return false;
-        }
-
-        _freshBeat = null;
-
-        if (SelectedLine is not { } line || LineKey(line) != fresh.Line || !ShownEmptyBeats.Contains(fresh.Name))
-        {
-            return false;
-        }
-
-        if (_session.Revision == fresh.Revision && _session.Undo())
-        {
-            if (PickedAnchor == fresh.Name)
-            {
-                PickedAnchor = null;
-            }
-
-            ReloadKeepingSelection();
-            _status.Text = "연출을 넣지 않아 그 자리를 되돌렸다";
-            return true;
-        }
-
-        return RemoveEmptyBeat(fresh.Name);
-    }
-
-    // 다른 줄로 왔다 — 앞 줄에 막 놓고 비워 둔 새 박자는, 그 뒤로 고친 것이 없으면 되돌린다(그 줄을 다시 그리지 않아도 된다).
-    private void ForgetFreshBeatOnOtherLine(string key)
-    {
-        if (_freshBeat is not { } fresh || fresh.Line == key || _session is null)
-        {
-            return;
-        }
-
-        _freshBeat = null;
-
-        // 고친 수가 그대로면 마지막 고침이 그 새 박자다 — 그 뒤로 아무것도 걸리지 않았다.
-        if (_session.Revision == fresh.Revision && _session.Undo())
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(ReloadKeepingSelection);
-        }
-    }
-
-    private static string LineKey(LibraryLine line) => $"{line.File.Script.Path}|{line.Read.LineId}";
 }

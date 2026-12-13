@@ -9,7 +9,7 @@ namespace St.App.Tests;
 
 /// <summary>
 /// 대사의 낱말에서 앵커를 고른다(docs/PLAN.md §2.24 · §2.22 R6) — 연출이 걸린 낱말은 그 앵커, 첫 낱말은 start, 그 밖의 낱말은 고르기만 하고
-/// 「…에 연출 추가」에서 박자를 놓는다. 박자의 이름(a · b)은 보이지 않는다. 앵커의 「자리」로 박자를 옮기고, 연출을 옮기거나 빼서 비게 된 박자는
+/// 「넣기」에서 첫 연출과 함께 박자를 놓는다. 박자의 이름(a · b)은 보이지 않는다. 앵커의 「자리」로 박자를 옮기고, 연출을 옮기거나 빼서 비게 된 박자는
 /// 같은 덩이에서 걷힌다. 타임라인은 레일 하나에 낱말의 핀을 꽂고, 앵커 고르기는 낱말을 늘어놓는다.
 /// </summary>
 public class WordTests
@@ -84,7 +84,7 @@ public class WordTests
     }
 
     [Fact]
-    public void 진짜_마우스로_연출이_없는_낱말을_누르면_고르기만_하고_연출_추가에서_박자가_서며_넣으면_남는다()
+    public void 진짜_마우스로_연출이_없는_낱말을_누르면_넣기에서만_박자와_연출을_함께_쓴다()
     {
         HeadlessUi.Run(() =>
         {
@@ -102,9 +102,9 @@ public class WordTests
             Assert.True(window.OpenAdd());
             Assert.Equal("c", window.FreshBeat);
             Assert.True(window.PaneOpen);
-            Assert.Equal("c", window.PickedAnchor);
+            Assert.Null(window.PickedAnchor);
             Assert.Equal("「물으면」 앞", window.PaneTitle);
-            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
+            Assert.Equal(original, File.ReadAllText(path));
             RenderShots.Save(window, "r5-glyph-new");
 
             Assert.True(window.QuickAdd("face"));
@@ -115,8 +115,12 @@ public class WordTests
 
             // 넣었으니 닫아도 남는다.
             Assert.True(window.PressKey(Key.Escape));
-            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
             Assert.Null(window.FreshBeat);
+            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
+            Assert.True(window.Undo());
+            Assert.Equal(original, File.ReadAllText(path));
+            Assert.True(window.Redo());
+            Assert.Contains("<<at c face s1 06>>", File.ReadAllText(path));
             window.Close();
         });
     }
@@ -166,13 +170,13 @@ public class WordTests
 
             Assert.True(window.ClickWord(Word(window, "물으면")));
             Assert.True(window.OpenAdd());
-            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
+            Assert.Equal(original, File.ReadAllText(path));
 
             // 다른 낱말 — 앞의 것은 되돌린다. 고르기만 해서 아직 쓰지 않았다.
             Assert.True(window.ClickWord(Word(window, "온다고만")));
             Assert.Equal(original, File.ReadAllText(path));
             Assert.True(window.OpenAdd());
-            Assert.Contains("[beat=c/]온다고만", File.ReadAllText(path));
+            Assert.Equal(original, File.ReadAllText(path));
 
             // 다른 줄로 — 되돌린다.
             Assert.True(window.SelectLine("t0"));
@@ -299,6 +303,102 @@ public class WordTests
             window.SetContinuousView(true);
             Settle(window);
             Assert.Equal(new[] { "dain 표정 04", "카메라 1.2", "dain 표정 05" }, MainWindow.SummaryOf(window.ShownNeighbors.First(n => n.Line.Id == "t1").Line).Select(s => s.Text));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 카탈로그도_낱말을_따르고_취소는_기존_다시_하기를_보존한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            Assert.True(window.MoveBeatToWord("a", Word(window, "자리만")));
+            string moved = File.ReadAllText(path);
+            Assert.True(window.Undo());
+            Assert.True(window.ClickWord(Word(window, "물으면")));
+            Assert.True(window.OpenAdd());
+            Assert.True(window.PressKey(Key.F4));
+            Assert.Null(window.FreshBeat);
+            Assert.True(window.OpenAdd());
+            Assert.True(window.PressKey(Key.Escape));
+            Assert.Equal(Script, File.ReadAllText(path));
+            Assert.True(window.Redo());
+            Assert.Equal(moved, File.ReadAllText(path));
+
+            Assert.True(window.ClickWord(Word(window, "물으면")));
+            Assert.True(window.PressKey(Key.F2));
+            window.ChooseCatalogKind(Ked.Presentation.Core.CommandKind.Expression);
+            Assert.True(window.AddFromCatalog("face"));
+            Assert.Equal("c", Assert.Single(window.Pending).Anchor);
+            Assert.True(window.TypePending(0, "슬롯", "s1"));
+            Assert.True(window.TypePending(0, "표정", "06"));
+            Assert.True(window.InsertPending()!.Changed);
+            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
+            Assert.Contains("<<at c face s1 06>>", File.ReadAllText(path));
+            Assert.True(window.Undo());
+            Assert.Equal(moved, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 확대해서_보는_범위_밖의_낱말을_고르면_배율은_그대로_핀까지_굴린다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            window.SetTimelineZoom(8);
+            window.PanTimelineTo(0);
+            Assert.True(window.ClickWord(Word(window, "하세요")));
+            Settle(window);
+            Assert.Equal(8, window.TimelineZoom);
+            Assert.True(window.TimelineViewStart > 0);
+            Assert.True(((TimelineView)window.TimelineCanvas).Layout!.WordPinRect.Width > 0);
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Theory]
+    [InlineData(420, 560)]
+    [InlineData(420, 700)]
+    [InlineData(494, 860)]
+    public void 연속_보기에서_표정_속성을_열어도_고른_낱말이_보인다(int width, int height)
+    {
+        HeadlessUi.Run(() =>
+        {
+            string dir = Directory.CreateTempSubdirectory("st-compact-").FullName;
+            string path = Path.Combine(dir, "a.yarn");
+            string lines = "다인: 오늘도 이 시장의 물건값은 눈짓 한 번에 오르내린다. #line:t2\n" +
+                "마루: 잠시만 기다려 보십시오. #line:t3\n";
+            File.WriteAllText(path, Script.Replace("<<at start face", lines + "<<at start face")
+                .Replace("===", "마루: 가만히 기다리기만 하라고요? #line:t4\n==="));
+            MainWindow window = new(Path.Combine(dir, "settings.json")) { Width = width, Height = height };
+            window.Show();
+            window.OpenPath(dir);
+            window.SetContinuousView(true);
+            Assert.True(window.SelectLine("t1"));
+            Settle(window);
+            Assert.True(window.CompactNavigation);
+            var canvas = (TimelineView)window.TimelineCanvas;
+            var bars = window.ShownTimeline!.Bars.ToList();
+            int index = bars.FindIndex(b => b.Address.ToString() == "t1/a/expression/0");
+            Point at = canvas.TranslatePoint(canvas.Layout!.PointLabelRect(index).Center, window)!.Value;
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Settle(window);
+            Assert.Equal(bars[index].Address, window.PickedCommand);
+            Assert.True(window.PaneOpen);
+            Control target = window.WordAt(Word(window, "손님이"));
+            double top = target.TranslatePoint(default, window.LineScroll)!.Value.Y;
+            RenderShots.Save(window, $"compact-{width}-{height}");
+            Assert.InRange(top, -0.5, window.LineScroll.Viewport.Height - target.Bounds.Height + 0.5);
+            Assert.True(window.PressKey(Key.Escape));
+            window.Width = 1050;
+            Settle(window);
+            Assert.False(window.CompactNavigation);
+            Assert.True(window.KindButton(Ked.Presentation.Core.CommandKind.Camera).IsEffectivelyVisible);
             window.Close();
         });
     }

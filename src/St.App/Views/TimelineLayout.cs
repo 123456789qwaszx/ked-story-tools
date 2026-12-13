@@ -1,5 +1,6 @@
 using Avalonia;
 using Ked.Presentation.Core;
+using St.Authoring.Editing;
 using St.Authoring.Reading;
 
 namespace St.App.Views;
@@ -49,7 +50,10 @@ internal sealed class TimelineLayout
     public const double RightMargin = 28;
 
     /// <summary>길이를 모르는 커맨드(표정 · 이모지 · 모션 파일에 없는 모션)를 그리는 점의 폭.</summary>
-    public const double PointWidth = 10;
+    public const double PointWidth = LaneHeight - 4;
+    private readonly List<(CommandKind Kind, string Name, double Top)> _rows = [];
+    public IReadOnlyList<(CommandKind Kind, string Name, double Top)> Rows => _rows;
+    private readonly Dictionary<int, double> _pointLabels = [];
 
     // 끝을 잡는 폭.
     private const double EdgeGrip = 6;
@@ -67,7 +71,10 @@ internal sealed class TimelineLayout
     /// <param name="zoom">넓힌 배수 — 1이면 줄 전체가 폭에 맞는다. 1 아래는 1로.</param>
     /// <param name="viewStart">시간 칸의 왼쪽 끝에 오는 시각(초) — 보이는 자리 밖이면 맞춘다.</param>
     /// <param name="wordPin">고른 낱말(아직 앵커가 없다)의 핀 — 그 낱말이 드러나는 때와 이름(§2.25). 없으면 null.</param>
-    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width, double zoom = 1, float viewStart = 0f, (float Seconds, string Label)? wordPin = null)
+    /// <param name="grouped">동작별 트랙을 한 종류로 묶어 볼 그룹.</param>
+    /// <param name="labelWidths">점 옆에 그릴 글의 실제 너비. 길이나 시작 시각과는 별개다.</param>
+    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width, double zoom = 1, float viewStart = 0f, (float Seconds, string Label)? wordPin = null,
+        IReadOnlySet<CommandKind>? grouped = null, IReadOnlyDictionary<CommandAddress, double>? labelWidths = null)
     {
         WordPin = wordPin;
         Timeline = timeline;
@@ -140,25 +147,37 @@ internal sealed class TimelineLayout
         foreach (CommandKind kind in tracks)
         {
             List<double> ends = [];
-
-            foreach (int index in Enumerable.Range(0, timeline.Bars.Count)
-                         .Where(i => timeline.Bars[i].Kind == kind)
-                         .OrderBy(i => timeline.Bars[i].Start).ThenBy(i => i))
+            // 동작이 같은 커맨드는 한 줄을 공유한다. 겹치면 그 동작 바로 아래에 한 줄 더 둔다.
+            var actions = Enumerable.Range(0, timeline.Bars.Count)
+                .Where(i => timeline.Bars[i].Kind == kind)
+                .GroupBy(i => grouped?.Contains(kind) == true ? "" : timeline.Bars[i].Name);
+            foreach (var action in actions)
             {
-                (double left, double right) = BarSpan(timeline.Bars[index]);
-                int lane = ends.FindIndex(end => end <= left + 0.5);
-
-                if (lane < 0)
+                int first = ends.Count;
+                _rows.Add((kind, action.Key, top + first * LaneHeight));
+                foreach (int index in action.OrderBy(i => timeline.Bars[i].Start).ThenBy(i => i))
                 {
-                    lane = ends.Count;
-                    ends.Add(right);
-                }
-                else
-                {
-                    ends[lane] = right;
-                }
+                    TimelineBar bar = timeline.Bars[index];
+                    (double left, double right) = BarSpan(bar);
+                    int lane = ends.FindIndex(first, end => end <= left + 0.5);
+                    if (bar.Duration is null && labelWidths?.TryGetValue(bar.Address, out double widthOfLabel) == true)
+                    {
+                        _pointLabels[index] = widthOfLabel;
+                        right += 3 + widthOfLabel;
+                    }
 
-                _lanes[index] = lane;
+                    if (lane < 0)
+                    {
+                        lane = ends.Count;
+                        ends.Add(right);
+                    }
+                    else
+                    {
+                        ends[lane] = right;
+                    }
+
+                    _lanes[index] = lane;
+                }
             }
 
             int lanes = Math.Max(1, ends.Count);
@@ -273,6 +292,29 @@ internal sealed class TimelineLayout
         return new Rect(left, track.Top + _lanes[index] * LaneHeight + 2, right - left, LaneHeight - 4);
     }
 
+    public Rect PointLabelRect(int index)
+    {
+        Rect dot = BarRect(index);
+        return new Rect(dot.Right + 3, dot.Top, _pointLabels.GetValueOrDefault(index), dot.Height);
+    }
+
+    public CommandKind? GroupAt(Point point)
+    {
+        if (point.X >= 0 && point.X < LabelWidth)
+        {
+            foreach (CommandKind kind in Tracks)
+            {
+                (double top, double height) = Track(kind);
+                if (point.Y >= top && point.Y < top + height)
+                {
+                    return kind;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
     /// 누른 곳에 무엇이 있는가 — 트랙에서는 막대가 먼저, 그다음 레일의 핀(누르면 고른다).
     /// 세로줄 · 노란 끝줄은 잡히지 않는다(§2.22 R1). 왼쪽 이름 칸은 시간이 아니다 — 거기 밑에 숨은 막대도 잡히지 않는다.
@@ -291,13 +333,14 @@ internal sealed class TimelineLayout
             {
                 Rect rect = BarRect(i);
 
-                if (rect.Width <= 0 || !rect.Inflate(new Thickness(1, 0)).Contains(point))
+                if (rect.Width <= 0 || (!rect.Inflate(new Thickness(1, 0)).Contains(point)
+                    && !(_pointLabels.ContainsKey(i) && PointLabelRect(i).Contains(point))))
                 {
                     continue;
                 }
 
                 TimelineBar bar = Timeline.Bars[i];
-                bool edge = bar.Resizable && bar.Duration is not null && point.X >= rect.Right - EdgeGrip;
+                bool edge = bar.Resizable && bar.Duration is not null && point.X >= rect.Right - Math.Min(EdgeGrip, rect.Width / 3);
                 return new TimelineHit(edge ? TimelineHitKind.BarEnd : TimelineHitKind.Bar, i);
             }
         }
@@ -317,6 +360,6 @@ internal sealed class TimelineLayout
     private (double Left, double Right) BarSpan(TimelineBar bar)
     {
         double left = X(bar.Start);
-        return (left, left + Math.Max(PointWidth, (bar.Duration ?? 0f) * PixelsPerSecond));
+        return (left, left + (bar.Duration is { } length ? Math.Max(1, length * PixelsPerSecond) : PointWidth));
     }
 }

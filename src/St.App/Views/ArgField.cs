@@ -339,13 +339,13 @@ internal static partial class ArgField
         // 슬롯 칸 — 후보가 자리별로 선다.
         if (options.Enabled && options.Slots is { } slots && (slots.Groups.Count > 0 || slots.Elsewhere.Count > 0))
         {
-            return new StackPanel { Spacing = 3, Children = { box, SlotChips(box, slots, options.Describe, Send) } };
+            return new StackPanel { Spacing = 3, Children = { SlotChips(box, slots, options.Describe, Send), box } };
         }
 
         // 도감 — 그림 딱지 · 표정 격자 · 소리 딱지(N1).
         if (options.Enabled && options.Book is { } book)
         {
-            return new StackPanel { Spacing = 3, Children = { box, BookChips(box, book, options.Candidates, options.Describe, Send) } };
+            return new StackPanel { Spacing = 3, Children = { BookChips(box, book, options.Candidates, options.Describe, Send), box } };
         }
 
         if (!options.Enabled || options.Candidates is not { Count: > 0 } candidates)

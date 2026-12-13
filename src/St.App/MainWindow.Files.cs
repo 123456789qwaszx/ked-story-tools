@@ -26,7 +26,7 @@ public partial class MainWindow
     internal IReadOnlyList<string> MenuItems => (_menuButton.Flyout as MenuFlyout)?.Items.OfType<MenuItem>().Select(m => m.Header as string ?? string.Empty).ToList() ?? [];
 
     /// <summary>위의 경로 글 — 연 폴더, 프로젝트 안의 연출 층이면 그 뒤에 쓰는 곳(<c>→ game/story/&lt;이야기&gt;</c>).</summary>
-    internal string PathLine => _pathText.Text ?? string.Empty;
+    internal string PathLine { get; private set; } = string.Empty;
 
     /// <summary>
     /// 도구 모음 — 늘 쓰는 셋(재생 · 되돌리기 · 다시 하기)만 단추로, 나머지는 메뉴(☰)에(§2.21 W1 — 작은 보조 툴). 경로는 남은 폭에 앞을 줄여 선다.
@@ -167,8 +167,10 @@ public partial class MainWindow
         }
 
         // 프로젝트가 정한 게임 폴더는 어디에도 적혀 있지 않다 — 어디에 쓰는지 경로 곁에 보인다.
-        _pathText.Text = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
-        ToolTip.SetTip(_pathText, _pathText.Text);
+        PathLine = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
+        _pathText.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(
+            _session.Layers is null ? _session.Root : Path.GetDirectoryName(_session.Root) ?? _session.Root));
+        ToolTip.SetTip(_pathText, PathLine);
         _settings.LastPath = _session.Root;
         _settings.Save(_settingsPath);
         LoadRememberedCatalog();

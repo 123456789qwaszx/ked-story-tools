@@ -120,7 +120,7 @@ public partial class MainWindow
     }
     private double _timelineHeight = DefaultTimelineHeight;
 
-    private const string TimelineHelp = "막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 아래 칸에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
+    private const string TimelineHelp = "왼쪽 트랙 이름을 누르면 종류별로 묶거나 동작별로 펼친다 · 막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 아래 칸에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
 
     /// <summary>타임라인을 접어 두었는가 — 머리(이름 · 펼치기)만 남는다.</summary>
     internal bool TimelineCollapsed { get; private set; }
@@ -224,12 +224,7 @@ public partial class MainWindow
             _timelineHeight = Math.Max(TimelineMin, Math.Round(grid.RowDefinitions[3].ActualHeight));
             ApplyTimelineRow();
         };
-        grid.SizeChanged += (_, _) =>
-        {
-            // 아래 칸은 가운데의 절반을 넘지 않는다 — 넘치면 칸 안에서 굴린다.
-            _pane.MaxHeight = Math.Max(160, grid.Bounds.Height * 0.45);
-            ApplyTimelineRow();
-        };
+        grid.SizeChanged += (_, _) => ApplyTimelineRow();
 
         _centerGrid = grid;
         ApplyTimelineRow();
@@ -304,7 +299,12 @@ public partial class MainWindow
         };
 
         _timelineScroll.Content = new StackPanel { Spacing = 2, Children = { new Panel { Children = { _timeline, _anchorPicker, zoomBar } }, _curves } };
-        _timelineScroll.SizeChanged += (_, _) => SyncTimelinePan();
+        _timelineScroll.SizeChanged += (_, _) =>
+        {
+            SyncTimelinePan();
+            _revealTrack = true;
+        };
+        _timelineScroll.LayoutUpdated += (_, _) => RevealPickedTrack();
 
         // Ctrl을 누르고 굴리면 마우스 자리를 기준으로 넓히고 좁힌다, Shift를 누르거나 옆으로 굴리면 가로로 —
         // 구르는 자리가 먼저 받기 전에 잡는다. 그냥 굴리면 위아래로 간다.
@@ -554,7 +554,7 @@ public partial class MainWindow
     {
         Dictionary<CommandAddress, string> labels = [];
 
-        foreach (OutlineCommand command in ShownOutline?.Steps.SelectMany(s => s.Commands) ?? [])
+        foreach (OutlineCommand command in ShownOutline?.Steps.SelectMany(s => s.Commands.Concat(s.Folded)).DistinctBy(c => c.Address) ?? [])
         {
             OutlineArg? slot = command.Args.FirstOrDefault(a => a.Kind == ArgKind.Slot && a.Value.Length > 0);
             string? who = slot is null ? null : CastBefore(command.Source).TryGetValue(slot.Value, out CastInfo? cast) && !cast.Background ? cast.Character : slot.Value;
@@ -617,6 +617,17 @@ public partial class MainWindow
         RowDefinition row = grid.RowDefinitions[3];
         grid.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
 
+        // 최소 창에서도 대사와 트랙 두 줄을 함께 본다. 긴 속성 폼은 그 안에서 굴린다.
+        double height = grid.Bounds.Height;
+        double maxPane = height * 0.45;
+        if (!TimelineCollapsed && height > 0)
+        {
+            double reserved = ScriptMin + grid.RowDefinitions[0].ActualHeight + _timelineSplitter.Height
+                + Math.Min(_timelineHeight, 156);
+            maxPane = Math.Min(maxPane, height - reserved);
+        }
+
+        _pane.MaxHeight = Math.Max(118, maxPane);
         if (TimelineCollapsed)
         {
             row.MinHeight = 0;
@@ -673,6 +684,45 @@ public partial class MainWindow
     {
         float max = _timeline.Layout?.MaxViewStart ?? 0f;
         SetTimelineView(TimelineZoom, Math.Clamp(viewStart, 0f, max));
+    }
+
+    private bool _revealTrack;
+
+    // 속성을 열어 세로 공간이 줄어도 방금 고른 막대를 놓치지 않는다.
+    private void RevealPickedTrack()
+    {
+        if (!_revealTrack || _timelineScroll.Viewport.Height <= 0)
+        {
+            return;
+        }
+
+        _revealTrack = false;
+        if (PickedCommand is not { } picked || BarRectOf(picked.ToString()) is not { } bar)
+        {
+            return;
+        }
+
+        double height = _timelineScroll.Viewport.Height;
+        double offset = _timelineScroll.Offset.Y;
+        if (bar.Top < offset || bar.Bottom > offset + height)
+        {
+            _timelineScroll.Offset = new Vector(0, Math.Max(0, bar.Top < offset ? bar.Top : bar.Bottom - height + 2));
+        }
+    }
+
+    // 사용자가 직접 고른 시점이 화면 밖일 때만 여백을 두고 따라간다. 확대 배율은 유지한다.
+    private void RevealTime(float seconds)
+    {
+        if (_timeline.Layout is not { Zoom: > 1 } layout)
+        {
+            return;
+        }
+
+        float span = layout.VisibleSeconds;
+        if (seconds < layout.ViewStart || seconds > layout.ViewStart + span)
+        {
+            PanTimelineTo(seconds - span * (seconds < layout.ViewStart ? 0.12f : 0.88f));
+        }
     }
 
     private void SetTimelineView(double zoom, float viewStart)

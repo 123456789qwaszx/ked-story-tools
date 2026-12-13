@@ -83,7 +83,18 @@ internal static class RenderShots
 
     public static bool Enabled => Directory is not null;
 
-    public static AppBuilder UseSkiaIfRendering(this AppBuilder builder) => Enabled ? builder.UseSkia() : builder;
+    public static AppBuilder UseSkiaIfRendering(this AppBuilder builder)
+    {
+        if (!Enabled)
+        {
+            return builder;
+        }
+
+        builder.UseSkia();
+        return Environment.GetEnvironmentVariable("ST_RENDER_FONT") is { Length: > 0 } family
+            ? builder.With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = family })
+            : builder.WithInterFont();
+    }
 
     /// <summary>창의 지금 모습을 <c>이름.png</c>로 낸다. 꺼져 있으면 아무것도 하지 않는다.</summary>
     public static void Save(Window window, string name)

@@ -49,6 +49,11 @@ public partial class MainWindow
     // 종류 단추(여섯)의 자리 — 가운데 머리. 좁으면 다음 줄로 넘긴다.
     private readonly WrapPanel _kindBar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
 
+    private readonly Button _locationPicker = SmallButton("에피소드 ▾");
+    private readonly Button _kindPicker = SmallButton("표시 ▾");
+    private readonly Button _findButton = SmallButton("찾기");
+    private readonly StackPanel _lineSteps = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+    internal bool CompactNavigation => _locationPicker.IsVisible;
     private bool _refreshing;
 
     // 고른 줄 — 하나다. 고르는 칸(챕터 · 장면 · 에피소드)은 이 줄의 자리를 따른다. 에피소드에 줄이 없으면 null.
@@ -205,17 +210,66 @@ public partial class MainWindow
         left.Children.Add(_scenes);
         left.Children.Add(Slash());
         left.Children.Add(_episodes);
-        left.Children.Add(new Border { Width = 6 });
-        left.Children.Add(_lineCount);
-        left.Children.Add(_prevLine);
-        left.Children.Add(_nextLine);
+        _lineSteps.Children.Add(_lineCount);
+        _lineSteps.Children.Add(_prevLine);
+        _lineSteps.Children.Add(_nextLine);
+        left.Children.Add(_lineSteps);
 
-        StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Children = { _filterButton, _search, _searchPopup } };
+        Flyout locations = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        locations.Opening += (_, _) => locations.Content = BuildLocationTree(locations);
+        _locationPicker.Flyout = locations;
+        _locationPicker.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _locationPicker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        _locationPicker.IsVisible = false;
+        _kindPicker.IsVisible = false;
+        Flyout kinds = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+        _kindPicker.Flyout = kinds;
+        _findButton.IsVisible = false;
+        _findButton.Click += (_, _) => FocusSearch();
+        _search.LostFocus += (_, _) =>
+        {
+            if (CompactNavigation && !_searchPopup.IsOpen)
+            {
+                SetFindVisible(false);
+            }
+        };
 
-        // 찾기는 늘 오른쪽 끝 — 고르는 칸들이 남은 폭에서 줄을 넘긴다. 좁은 창이면 찾기 칸이 준다.
+        StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Top, Children = { _filterButton, _findButton, _search, _searchPopup } };
+        Grid navigation = new() { Children = { left, _locationPicker } };
         DockPanel.SetDock(right, Dock.Right);
-        DockPanel row = new() { LastChildFill = true, Children = { right, left } };
-        row.SizeChanged += (_, e) => _search.Width = e.NewSize.Width < 640 ? 130 : 220;
+        DockPanel row = new() { LastChildFill = true, Children = { right, navigation } };
+        row.SizeChanged += (_, e) =>
+        {
+            bool compact = e.NewSize.Width < 780;
+            _search.Width = compact ? 136 : 220;
+            if (compact == CompactNavigation)
+            {
+                return;
+            }
+
+            left.IsVisible = !compact;
+            _locationPicker.IsVisible = _kindPicker.IsVisible = compact;
+            SetFindVisible(!compact || _search.IsFocused || _searchPopup.IsOpen);
+            if (compact)
+            {
+                left.Children.Remove(_lineSteps);
+                _lineBar.Children.Remove(_kindBar);
+                _lineBar.Children.Insert(0, _lineSteps);
+                _kindBar.Width = 256;
+                kinds.Content = _kindBar;
+            }
+            else
+            {
+                kinds.Hide();
+                locations.Hide();
+                kinds.Content = null;
+                _kindBar.Width = double.NaN;
+                _lineBar.Children.Remove(_lineSteps);
+                _lineBar.Children.Insert(0, _kindBar);
+                left.Children.Add(_lineSteps);
+            }
+        };
 
         return new StackPanel { Children = { row, BuildHeldBar() } };
 
@@ -223,6 +277,53 @@ public partial class MainWindow
     }
 
     // 찾기 칸 — 쳐 넣으면 밑에 찾은 줄이 뜬다. ↓로 목록에, Enter로 고른(없으면 첫) 줄에, Esc로 닫는다.
+    private void SetFindVisible(bool show)
+    {
+        _findButton.IsVisible = !show;
+        _search.IsVisible = show;
+    }
+
+    private Control BuildLocationTree(Flyout flyout)
+    {
+        StackPanel chapters = new() { Spacing = 3 };
+        foreach (StoryChapter chapter in Library?.Chapters ?? [])
+        {
+            StackPanel scenes = new() { Margin = new Thickness(10, 0, 0, 0) };
+            foreach (StoryScene scene in chapter.Scenes)
+            {
+                StackPanel episodes = new() { Margin = new Thickness(10, 0, 0, 0) };
+                foreach (StoryEpisode episode in scene.Episodes)
+                {
+                    Button button = SmallButton(episode.Missing ? $"{episode.Title} · 대본에 없다" : episode.Title);
+                    button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    button.Content = new TextBlock { Text = (episode == Episode ? "✓ " : "") + button.Content, TextWrapping = TextWrapping.Wrap };
+                    button.Click += (_, _) =>
+                    {
+                        flyout.Hide();
+                        int index = Library?.Chapters.ToList().FindIndex(c => c.Id == chapter.Id) ?? -1;
+                        if (index >= 0)
+                        {
+                            Picked(() =>
+                            {
+                                _chapters.SelectedIndex = index;
+                                FillScenes(scene.Id, episode.Id);
+                            });
+                        }
+                    };
+                    episodes.Children.Add(button);
+                }
+
+                scenes.Children.Add(new Expander { Header = scene.Name, Content = episodes, IsExpanded = scene == Scene,
+                    HorizontalAlignment = HorizontalAlignment.Stretch });
+            }
+
+            chapters.Children.Add(new Expander { Header = chapter.Name, Content = scenes, IsExpanded = chapter == Chapter,
+                HorizontalAlignment = HorizontalAlignment.Stretch });
+        }
+
+        return new ScrollViewer { Content = chapters, Width = 320, MaxHeight = Math.Min(440, Bounds.Height * 0.7) };
+    }
+
     private void BuildSearch()
     {
         StackPanel scopes = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -403,6 +504,7 @@ public partial class MainWindow
     // Ctrl+F — 찾기 칸에 들어간다. 적어 둔 말은 모두 골라 바로 새로 적을 수 있게.
     private bool FocusSearch()
     {
+        SetFindVisible(true);
         _search.SelectAll();
         return _search.Focus();
     }
@@ -552,6 +654,14 @@ public partial class MainWindow
             }
 
             StoryPlace? place = CurrentPlace;
+            _kindPicker.Content = $"표시 {Kinds.Count}종 ▾";
+            _locationPicker.IsEnabled = Library is not null;
+            _locationPicker.Content = new TextBlock
+            {
+                Text = Chapter is null ? "에피소드 ▾" : $"{Chapter.Name} › {Scene?.Name} › {Episode?.Title} ▾",
+                TextTrimming = TextTrimming.PrefixCharacterEllipsis,
+            };
+            ToolTip.SetTip(_locationPicker, $"{Chapter?.Name} › {Scene?.Name} › {Episode?.Title}");
             _lineCount.Content = place is not null ? $"{place.Index + 1}/{place.Episode.Lines.Count}줄 ▾"
                 : Episode is { Missing: true } ? "대본에 없다"
                 : $"—/{EpisodeLines.Count}줄 ▾";

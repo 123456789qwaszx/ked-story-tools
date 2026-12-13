@@ -37,6 +37,11 @@ public partial class MainWindow
         get => _pickedAnchor;
         private set
         {
+            if (_wordDraft is not null)
+            {
+                DiscardDraft();
+            }
+
             _pickedAnchor = value;
             _pickedWord = null;
         }
@@ -67,11 +72,18 @@ public partial class MainWindow
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
     // 가운데 머리 — 종류 단추(§2.17 L4) · 연속 보기. 줄을 굴려도 늘 보인다. 자리는 위쪽의 자리 막대에 있다(§2.23).
-    private readonly WrapPanel _lineBar = new() { Orientation = Orientation.Horizontal, LineSpacing = 6 };
+    private readonly WrapPanel _lineBar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6 };
 
     private Control BuildLinePanel()
     {
         _lineBar.Children.Add(_kindBar);
+        _lineBar.Children.Add(_kindPicker);
+        LineScroll.SizeChanged += (_, _) =>
+        {
+            UpdateNeighborSummaries();
+            _revealLine = true;
+        };
+        LineScroll.LayoutUpdated += (_, _) => RevealEditingLine();
         BuildContinuousToggle();
 
         Border bar = new()
@@ -89,6 +101,7 @@ public partial class MainWindow
     /// <summary>고른 줄을 종류 필터로 걸러 가운데에 편다.</summary>
     private void ShowSelectedLine()
     {
+        _editingHeader = null;
         _lineHost.Children.Clear();
         ShownOutline = null;
         ShownChanges = [];
@@ -146,7 +159,6 @@ public partial class MainWindow
         // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버리고 아래 칸을 닫는다(§2.20). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
         if (key != _draftLine)
         {
-            ForgetFreshBeatOnOtherLine(key);
             _draftLine = key;
             DiscardDraft();
             _pane.IsVisible = false;
@@ -165,7 +177,16 @@ public partial class MainWindow
 
         bool edited = _session?.IsEdited(line) == true;
         ReadBeats(line);
+        if (_wordDraft is { } draft && (_pickedWord is not { } i || i >= ShownWords.Count ||
+            _session?.PrepareBeat(line, ShownWords[i].Position) != draft))
+        {
+            DiscardDraft();
+        }
+        _revealLine |= otherLine || _lastWord != _pickedWord || _lastAnchor != CurrentAnchor;
+        _lastWord = _pickedWord;
+        _lastAnchor = CurrentAnchor;
         Control header = BuildLineHeader(line, outline, edited);
+        _editingHeader = header;
         _lineHost.Children.Add(header);
 
         // 연속 보기면 머리 앞뒤에 앞뒤 대사(§2.21 W4).
@@ -256,6 +277,49 @@ public partial class MainWindow
         ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 낱말 · 타임라인 · 아래 칸으로도 된다. 펴고 접은 것은 다음에도 그대로");
         toggle.Click += (_, _) => SetStepListOpen(!StepListOpen);
         return toggle;
+    }
+
+    // 줄·낱말이 바뀌거나 편집 영역의 크기가 달라진 직후에만 위치를 보정한다.
+    // 속성 값을 바꿔 같은 줄을 다시 그릴 때와 손으로 스크롤할 때는 따라가지 않는다.
+    private Control? _editingHeader;
+    private bool _revealLine;
+    private int? _lastWord;
+    private string? _lastAnchor;
+
+    private void RevealEditingLine()
+    {
+        if (!_revealLine || _editingHeader is not { } header || LineScroll.Viewport.Height <= 0 ||
+            header.TranslatePoint(default, LineScroll) is not { } top)
+        {
+            return;
+        }
+
+        _revealLine = false;
+        double height = LineScroll.Viewport.Height;
+        double start = top.Y;
+        double end = _wordSpots.LastOrDefault() is { } last && last.TranslatePoint(default, LineScroll) is { } bottom
+            ? bottom.Y + last.Bounds.Height : start + header.Bounds.Height;
+
+        if (end - start > height)
+        {
+            int word = _pickedWord ?? (ShownBeats?.Beats.FirstOrDefault(b => b.Name == CurrentAnchor) is { } beat
+                ? St.Authoring.Composing.BeatWords.WordAt(ShownWords, beat.Position)?.Index ?? 0 : 0);
+            if (word > 0 && word < _wordSpots.Count && _wordSpots[word].TranslatePoint(default, LineScroll) is { } point)
+            {
+                start = point.Y;
+                end = start + _wordSpots[word].Bounds.Height;
+            }
+            else
+            {
+                end = start + height;
+            }
+        }
+
+        double shift = (start + end - height) / 2;
+        if (Math.Abs(shift) > 1)
+        {
+            LineScroll.Offset = new Vector(0, Math.Max(0, LineScroll.Offset.Y + shift));
+        }
     }
 
     private Control BuildLineHeader(LibraryLine line, LineOutline outline, bool edited)
@@ -507,6 +571,14 @@ public partial class MainWindow
     /// </summary>
     internal void PickCommand(CommandAddress address, KeyModifiers modifiers = KeyModifiers.None)
     {
+        _revealTrack = true;
+        // 타임라인은 접힌 커맨드도 보여 준다. 대본의 fold 표시는 유지하고 이 스텝만 화면에서 편다.
+        if (ShownOutline?.Steps.Any(s => s.Folded.Any(c => c.Address == address)) == true
+            && StepKey(address.Anchor) is { } key)
+        {
+            _expandedSteps.Add(key);
+        }
+
         if (modifiers.HasFlag(KeyModifiers.Control))
         {
             if (!_picked.Remove(address))
@@ -557,6 +629,10 @@ public partial class MainWindow
         PickedAnchor = anchor;
         _editMessage = null;
         ShowSelectedLine();
+        if (ShownTimeline?.Anchors.FirstOrDefault(a => a.Name == anchor) is { } selected)
+        {
+            RevealTime(selected.Open);
+        }
     }
 
     /// <summary>고른 것을 모두 놓는다.</summary>

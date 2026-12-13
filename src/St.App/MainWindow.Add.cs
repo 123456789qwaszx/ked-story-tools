@@ -121,7 +121,7 @@ public partial class MainWindow
 
     // ── 더하기의 칸 ─────────────────────────────────────────────────────────
 
-    private void BuildAddSection(OutlineStep step, bool editable)
+    private void BuildAddSection(string anchor, string where, bool editable)
     {
         if (!editable)
         {
@@ -129,12 +129,12 @@ public partial class MainWindow
         }
 
         // 다른 앵커로 옮겼으면 채우던 것을 새 앵커에 맞춰 다시 짓는다.
-        string target = $"{_shownLine}|{step.Anchor}";
+        string target = $"{_shownLine}|{anchor}";
 
         if (_addFor != target)
         {
             _addFor = target;
-            RebuildPending(step.Anchor);
+            RebuildPending(anchor);
         }
 
         int build = _inspectorBuild;
@@ -147,7 +147,7 @@ public partial class MainWindow
             Padding = new Thickness(0, 10, 0, 0),
             Child = new TextBlock
             {
-                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {WhereOf(step)}에" : $"{WhereOf(step)}에 더하기",
+                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {where}에" : $"{where}에 더하기",
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 13,
             },
@@ -269,7 +269,11 @@ public partial class MainWindow
             BuildCardNotes(card, build);
         }
 
-        IReadOnlyList<string> anchors = ShownOutline!.Steps.Select(s => s.Anchor).ToList();
+        List<string> anchors = ShownOutline!.Steps.Select(s => s.Anchor).ToList();
+        if (FreshBeat is { } name)
+        {
+            anchors.Add(name);
+        }
         _pendingFields.Clear();
 
         for (int i = 0; i < Pending.Count; i++)
@@ -354,10 +358,11 @@ public partial class MainWindow
         FormGrid fields = new();
         _pendingFields.Add(fields);
 
-        ComboBox anchor = new() { ItemsSource = anchors, SelectedItem = pending.Anchor, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var choices = anchors.Select(a => new AnchorChoice(a, AnchorWord(a), false)).ToList();
+        ComboBox anchor = new() { ItemsSource = choices, SelectedItem = choices.FirstOrDefault(a => a.Name == pending.Anchor), HorizontalAlignment = HorizontalAlignment.Stretch };
         anchor.SelectionChanged += (_, _) =>
         {
-            if (build == _inspectorBuild && anchor.SelectedItem is string picked)
+            if (build == _inspectorBuild && anchor.SelectedItem is AnchorChoice { Name: { } picked })
             {
                 pending.Anchor = picked;
 
@@ -368,7 +373,6 @@ public partial class MainWindow
                 }
             }
         };
-        fields.Add("앵커", anchor);
 
         // 넣을 자리 — 그 앵커의 마지막 커맨드 뒤다. 슬롯의 후보와 풀이를 거기서 센다.
         int at = LineAfterAnchor(pending.Anchor);
@@ -389,7 +393,7 @@ public partial class MainWindow
             return null;
         }
 
-        for (int i = 0; i < pending.Spec.Args.Count; i++)
+        foreach (int i in Enumerable.Range(0, pending.Spec.Args.Count).OrderBy(i => FieldPriority(pending.Spec.Name, pending.Spec.Args[i])))
         {
             int index = i;
             CommandArgSpec spec = pending.Spec.Args[i];
@@ -421,6 +425,7 @@ public partial class MainWindow
             fields.Add(spec.Label, editor, spec.Note, spec);
         }
 
+        fields.Add("앵커", anchor);
         return new Border
         {
             Background = Palette.Panel,
@@ -480,7 +485,7 @@ public partial class MainWindow
 
     private void RebuildPendingForPicked()
     {
-        if (PickedAnchor is { } anchor)
+        if ((FreshBeat ?? PickedAnchor) is { } anchor)
         {
             RebuildPending(anchor);
         }
@@ -524,7 +529,10 @@ public partial class MainWindow
         IReadOnlyDictionary<string, string> anchorMap = _replacingCard is { } replaced
             ? CardSwap.InOrder(CardSwap.Anchors(replaced), part.Commands.Where(c => Specs.TryGet(c.Name, out _)).Select(c => c.Anchor).ToList())
             : new Dictionary<string, string>();
-        string Moved(string anchor) => anchorMap.TryGetValue(anchor, out string? to) ? to : Place(anchor);
+        // 한 시점짜리 카드는 새 낱말에 커맨드와 간격을 함께 붙인다. 여러 시점을 쓴 카드는 원래 배치를 유지한다.
+        bool atWord = FreshBeat is not null && part.Commands.Select(c => c.Anchor)
+            .Concat(part.Gaps.Select(g => g.Anchor)).Distinct().Take(2).Count() == 1;
+        string Moved(string anchor) => atWord ? pickedAnchor : anchorMap.TryGetValue(anchor, out string? to) ? to : Place(anchor);
 
         foreach (CardCommand command in part.Commands)
         {
@@ -640,6 +648,21 @@ public partial class MainWindow
             edits.Add(new SetGap(lineId, anchor, duration));
         }
 
+        string? created = null;
+        if (_wordDraft is { } draft &&
+            (Pending.Any(p => p.Anchor == draft.Name) || PendingGaps.Any(g => g.Anchor == draft.Name)))
+        {
+            if (_pickedWord is not { } i || _session?.PrepareBeat(line, ShownWords[i].Position) != draft)
+            {
+                _editMessage = "대사가 바뀌었다 — 낱말을 다시 고른다";
+                RefreshInspector();
+                return null;
+            }
+
+            edits.Insert(0, draft.Edit);
+            created = draft.Name;
+        }
+
         // 어휘에서 세우기를 넣으면 그 스텝을 펴 둔다 — 세우기는 접힌 채 서서, 넣은 것이 보이지 않게 된다(§2.9 N3).
         // 카드에 든 세우기는 묶음의 일부라 그대로 접혀 있다.
         List<string> opened = !_addFromCards && _addKind == CommandKind.Setup
@@ -661,6 +684,11 @@ public partial class MainWindow
             {
                 _replacingCard = null;
                 _status.Text = $"카드 {replacing.Tag}를 {PickedCard()?.Id ?? "새 카드"}로 바꿨다 — 간격 · 지연은 건드리지 않았다 · 되돌리기 Ctrl+Z";
+            }
+
+            if (created is not null)
+            {
+                PickStep(created);
             }
 
             // 넣었으면 채우던 것을 비운다 — 같은 것을 또 넣으려면 다시 고른다.

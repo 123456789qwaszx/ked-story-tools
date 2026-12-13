@@ -1,4 +1,6 @@
 using Avalonia.Headless;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Input;
 using Ked.Presentation.Core;
@@ -369,5 +371,52 @@ public class NavigationTests
 
         window.MouseUp(new Avalonia.Point(start.X + dx, start.Y), MouseButton.Left);
         window.UpdateLayout();
+    }
+
+    [Fact]
+    public void 좁은_창에서_경로로_챕터를_넘고_표시를_바꿔도_넓은_창에_같은_선택이_남는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            window.Width = 420;
+            NarrowTests.Settle(window);
+            Assert.True(window.SelectLine("a1"));
+            NarrowTests.Settle(window);
+            Button location = window.GetVisualDescendants().OfType<Button>().First(b =>
+                b.IsEffectivelyVisible && b.Content is TextBlock t && t.Text?.Contains("막이 오른다") == true);
+            var flyout = Assert.IsType<Flyout>(location.Flyout);
+            flyout.ShowAt(location);
+            NarrowTests.Settle(window);
+            var scroll = Assert.IsType<ScrollViewer>(flyout.Content);
+            var chapters = Assert.IsType<StackPanel>(scroll.Content);
+            var chapter = Assert.IsType<Expander>(chapters.Children[1]);
+            chapter.IsExpanded = true;
+            var scenes = Assert.IsType<StackPanel>(chapter.Content);
+            var scene = Assert.IsType<Expander>(scenes.Children[0]);
+            scene.IsExpanded = true;
+            NarrowTests.Settle(window);
+            var episodes = Assert.IsType<StackPanel>(scene.Content);
+            var episode = Assert.IsType<Button>(episodes.Children[0]);
+            episode.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            NarrowTests.Settle(window);
+            Assert.Equal("line:c1", Shown(window));
+
+            Button display = window.GetVisualDescendants().OfType<Button>().First(b =>
+                b.IsEffectivelyVisible && b.Content is string title && title.StartsWith("표시 "));
+            display.Flyout!.ShowAt(display);
+            NarrowTests.Settle(window);
+            var camera = window.KindButton(CommandKind.Camera);
+            Assert.True(camera.IsEffectivelyVisible);
+            camera.IsChecked = false;
+            display.Flyout.Hide();
+            NarrowTests.Settle(window);
+            window.Width = 1080;
+            NarrowTests.Settle(window);
+            Assert.True(camera.IsEffectivelyVisible);
+            Assert.False(camera.IsChecked);
+            Assert.Equal("line:c1", Shown(window));
+            window.Close();
+        });
     }
 }

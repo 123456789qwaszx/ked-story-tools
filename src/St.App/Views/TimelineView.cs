@@ -32,7 +32,7 @@ internal sealed class TimelineView : Control
     private static readonly IBrush Lane = Palette.CanvasLane;
     private static readonly IBrush Rule = Palette.CanvasRule;
     private static readonly IBrush Ink = Palette.CanvasInk;
-    private static readonly Typeface Face = new(FontFamily.Default);
+    private static readonly Typeface Face = new(OperatingSystem.IsLinux() ? new FontFamily("Noto Sans CJK KR,DejaVu Sans,Inter") : FontFamily.Default);
     private static readonly Typeface MonoFace = new(Palette.Mono);
 
     private LineTimeline? _timeline;
@@ -42,7 +42,9 @@ internal sealed class TimelineView : Control
     private IReadOnlyDictionary<CommandAddress, string> _labels = new Dictionary<CommandAddress, string>();
     private (float Seconds, string Label)? _wordPin;
 
-    // 점 옆 글이 길면 이만큼에서 자른다 — 고른 점은 다 보인다. 전체는 마우스를 올리면 툴팁으로.
+    private readonly HashSet<CommandKind> _grouped = [];
+    private readonly Dictionary<CommandAddress, double> _labelWidths = [];
+    // 점 옆의 글은 그리는 폭만큼만 클릭할 수 있다. 전체 값은 툴팁에도 보인다.
     private const double PointLabelMax = 120;
     private KeyModifiers _pressedWith;
 
@@ -96,6 +98,12 @@ internal sealed class TimelineView : Control
         _picked = picked;
         _anchor = anchor;
         _labels = labels ?? new Dictionary<CommandAddress, string>();
+        _labelWidths.Clear();
+        foreach (TimelineBar point in timeline?.Bars.Where(b => b.Duration is null) ?? [])
+        {
+            _labelWidths[point.Address] = Math.Min(PointLabelMax, MeasureLabel(LabelOf(point)));
+        }
+
         _drag = TimelineHit.None;
         InvalidateMeasure();
         InvalidateVisual();
@@ -112,12 +120,13 @@ internal sealed class TimelineView : Control
     {
         _zoom = Math.Clamp(double.IsFinite(zoom) ? zoom : 1, 1, TimelineLayout.MaxZoom);
         _viewStart = Math.Max(0f, viewStart);
+        InvalidateMeasure();
         InvalidateVisual();
     }
 
     /// <summary>지금의 자리 셈. 보일 줄이 없으면 null.</summary>
     internal TimelineLayout? Layout
-        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width, _zoom, _viewStart, _wordPin);
+        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width, _zoom, _viewStart, _wordPin, _grouped, _labelWidths);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -128,7 +137,7 @@ internal sealed class TimelineView : Control
 
         // 폭이 끝없는 자리라면 정한 폭(Width), 없으면 기본 폭. 넓히기는 폭을 늘리지 않는다 — 배수로 셈한다.
         double width = double.IsFinite(availableSize.Width) ? availableSize.Width : double.IsNaN(Width) ? DefaultWidth : Width;
-        return new Size(width, new TimelineLayout(_timeline, _tracks, width, _zoom, _viewStart, _wordPin).Height);
+        return new Size(width, new TimelineLayout(_timeline, _tracks, width, _zoom, _viewStart, _wordPin, _grouped, _labelWidths).Height);
     }
 
     // ── 입력 ────────────────────────────────────────────────────────────────
@@ -143,6 +152,19 @@ internal sealed class TimelineView : Control
         }
 
         Point point = e.GetPosition(this);
+
+        if (layout.GroupAt(point) is { } kind)
+        {
+            if (!_grouped.Remove(kind))
+            {
+                _grouped.Add(kind);
+            }
+
+            InvalidateMeasure();
+            InvalidateVisual();
+            e.Handled = true;
+            return;
+        }
 
         // 눈금 — 바늘을 그 자리로, 끄는 동안 따른다.
         if (point.Y < TimelineLayout.RulerHeight && point.X >= TimelineLayout.LabelWidth)
@@ -188,9 +210,11 @@ internal sealed class TimelineView : Control
             return;
         }
 
-        TimelineHit hit = Layout?.HitTest(point) ?? TimelineHit.None;
+        TimelineLayout? layout = Layout;
+        TimelineHit hit = layout?.HitTest(point) ?? TimelineHit.None;
+        CommandKind? group = layout?.GroupAt(point);
         bool onRuler = point.Y < TimelineLayout.RulerHeight && point.X >= TimelineLayout.LabelWidth;
-        Cursor = onRuler ? new Cursor(StandardCursorType.SizeWestEast) : hit.Kind switch
+        Cursor = onRuler ? new Cursor(StandardCursorType.SizeWestEast) : group is not null ? new Cursor(StandardCursorType.Hand) : hit.Kind switch
         {
             TimelineHitKind.Bar or TimelineHitKind.AnchorName => new Cursor(StandardCursorType.Hand),
             TimelineHitKind.BarEnd => new Cursor(StandardCursorType.SizeWestEast),
@@ -198,7 +222,8 @@ internal sealed class TimelineView : Control
         };
 
         // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다. 눈금 위면 그 자리의 프레임과 초.
-        string? tip = TipOf(hit) ?? WordPinTipAt(point) ?? RulerTipAt(point) ?? RailTipAt(point);
+        string? tip = group is { } kind ? $"{CommandKinds.Label(kind)} · 누르면 {(_grouped.Contains(kind) ? "동작별로 펼친다" : "종류별로 묶는다")}"
+            : TipOf(hit) ?? WordPinTipAt(point) ?? RulerTipAt(point) ?? RailTipAt(point);
 
         if (!Equals(ToolTip.GetTip(this), tip))
         {
@@ -380,11 +405,15 @@ internal sealed class TimelineView : Control
         context.DrawRectangle(Back, null, new Rect(0, 0, Bounds.Width, layout.Height), 4, 4);
 
         // 왼쪽 이름 칸 — 넓혀서 굴려도 제자리다.
-        foreach (CommandKind kind in layout.Tracks)
+        foreach ((CommandKind kind, string name, double top) in layout.Rows)
         {
-            (double top, double height) = layout.Track(kind);
-            context.DrawEllipse(Palette.Of(kind), null, new Point(10, top + height / 2), 3.5, 3.5);
-            Text(context, CommandKinds.Label(kind), new Point(20, top + height / 2 - 8), 11, Ink);
+            bool grouped = _grouped.Contains(kind);
+            string title = grouped ? CommandKinds.Label(kind) : TrackName(name);
+            Text(context, grouped ? "▸" : "▾", new Point(4, top + 2), 12, Palette.Of(kind));
+            using (context.PushClip(new Rect(17, top, TimelineLayout.LabelWidth - 19, TimelineLayout.LaneHeight)))
+            {
+                Text(context, title, new Point(17, top + 2), 11, Ink);
+            }
         }
 
         // 시간 칸 — 보이는 자리 밖으로 넘친 것은 이름 칸에 그리지 않는다.
@@ -548,7 +577,7 @@ internal sealed class TimelineView : Control
         }
         else if (_drag.Index == index && _drag.Kind == TimelineHitKind.BarEnd)
         {
-            rect = rect.WithWidth(Math.Max(TimelineLayout.PointWidth, rect.Width + dragDelta * layout.PixelsPerSecond));
+            rect = rect.WithWidth(Math.Max(1, rect.Width + dragDelta * layout.PixelsPerSecond));
         }
 
         IBrush color = Palette.Of(bar.Kind);
@@ -573,9 +602,8 @@ internal sealed class TimelineView : Control
 
             context.DrawGeometry(color, outline, diamond);
 
-            // 점 옆에 핵심 값(「dain 04」) — 길면 자른다. 고른 점은 다 보인다. 길이를 모르니 막대처럼 늘리지 않는다.
-            double labelLeft = rect.Left + 2 * half + 3;
-            Rect room = new(labelLeft, rect.Top - 1, picked ? Bounds.Width : PointLabelMax, rect.Height + 2);
+            Rect room = layout.PointLabelRect(index).Translate(new Vector(rect.Left - layout.BarRect(index).Left, 0));
+            double labelLeft = room.Left;
 
             using (context.PushClip(room))
             {
@@ -589,10 +617,41 @@ internal sealed class TimelineView : Control
 
         using (context.PushClip(rect))
         {
-            string value = _labels.TryGetValue(bar.Address, out string? label) && label != bar.Name ? $"{bar.Name} {label}" : bar.Name;
-            Text(context, value, new Point(rect.Left + 4, rect.Top), 10, Palette.OnColor, MonoFace);
+            string label = LabelOf(bar);
+            string value = label == bar.Name ? TrackName(bar.Name) : label;
+            string length = TimeText.Format(bar.Duration.Value);
+            string[] choices = label == bar.Name
+                ? [$"{value} · {length}", value, length]
+                : [$"{TrackName(bar.Name)} · {value} · {length}", $"{value} · {length}", value, value.Split(' ')[0]];
+            double left = Math.Max(rect.Left, TimelineLayout.LabelWidth) + 4;
+            double available = Math.Min(rect.Right, Bounds.Width) - left - 3;
+            if (available > 6 && choices.FirstOrDefault(c => MeasureLabel(c) <= available) is { } caption)
+            {
+                Text(context, caption, new Point(left, rect.Top), 10, Palette.OnColor, MonoFace);
+            }
         }
     }
+
+    private static double MeasureLabel(string value)
+        => Math.Ceiling(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, MonoFace, 10, Ink).Width);
+
+    internal static string TrackName(string name) => name switch
+    {
+        "shot_dolly" => "돌리", "shot_track" => "트랙", "shot_zoom" => "줌", "shot_pan" => "팬",
+        "shot_focus" => "초점", "shot_roll" => "롤", "shot_shake" => "흔들기",
+        "shot_reset" => "샷 초기화", "shot_reset_all" => "전체 초기화",
+        "face" => "표정 변경", "face_swap" => "표정 전환", "motion" => "모션", "pose" => "포즈",
+        "left" => "왼쪽 배치", "right" => "오른쪽 배치", "up" => "위로", "down" => "아래로",
+        "place" => "배치", "size" => "크기", "depth" => "깊이", "mirror" => "뒤집기",
+        "fade_in" => "등장", "fade_out" => "퇴장", "fade" => "투명도",
+        "char_move_to" => "이동", "char_scale_to" => "크기 변경", "char_rotate_to" => "회전",
+        "char_visual_clear" => "효과 해제", "bg_sprite" => "배경 변경", "bg_move" => "배경 이동",
+        "bg_fade_in" => "배경 등장", "bg_fade_out" => "배경 퇴장", "bg_scale" => "배경 확대",
+        "screen_cover" => "화면 덮기", "screen_cover_clear" => "덮기 해제",
+        "screen_flash" => "섬광", "screen_flash_clear" => "섬광 해제",
+        "emoji" => "이모지", "emoji_off" => "이모지 끄기",
+        _ => name,
+    };
 
     /// <summary>막대 옆에 쓸 글 — 핵심 값이 있으면 그것, 없으면 커맨드 이름.</summary>
     internal string LabelOf(TimelineBar bar) => _labels.TryGetValue(bar.Address, out string? label) ? label : bar.Name;
