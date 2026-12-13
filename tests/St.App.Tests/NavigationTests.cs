@@ -313,4 +313,25 @@ public class NavigationTests
             again.Close();
         });
     }
+
+    [Fact]
+    public void 종류_단추는_가운데_머리에_서서_목록을_접어도_줄_보기를_바꾼다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            Assert.True(window.SelectLine("a1"));
+            window.SetLibraryOpen(false);
+
+            Avalonia.Controls.Primitives.ToggleButton camera = window.KindButton(CommandKind.Camera);
+            Assert.True(camera.IsEffectivelyVisible);
+
+            camera.IsChecked = false;
+            Assert.Equal(0, window.ShownOutline!.ShownCommands);
+            camera.IsChecked = true;
+            Assert.Equal(1, window.ShownOutline!.ShownCommands);
+            RenderShots.Save(window, "l4-kinds-center");
+            window.Close();
+        });
+    }
 }

@@ -31,6 +31,9 @@ public partial class MainWindow
     private bool _libraryOpen = true;
     private readonly Dictionary<CommandKind, ToggleButton> _kindButtons = [];
     private readonly CheckBox _onlyWithKind = new() { Content = "고른 종류가 있는 줄만", FontSize = 12 };
+
+    // 종류 단추(여섯)의 자리 — 가운데 머리의 자리 글 뒤. 좁으면 다음 줄로 넘긴다.
+    private readonly WrapPanel _kindBar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
     private readonly ListBox _lines = new();
     private readonly TextBlock _listCount = new() { FontSize = 11, Foreground = Palette.Dim };
 
@@ -140,9 +143,7 @@ public partial class MainWindow
             },
             supportsRecycling: false);
 
-        // 종류가 여섯이라 왼쪽 칸이 좁으면 다음 줄로 넘긴다.
-        WrapPanel kinds = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
-
+        // 종류 단추는 가운데 머리에 선다(§2.17 L4) — 줄 보기 · 타임라인을 정하는 스위치라 목록 칸을 접어도 보여야 한다.
         foreach (CommandKind kind in DirectorKinds)
         {
             ToggleButton button = new()
@@ -164,7 +165,7 @@ public partial class MainWindow
             };
 
             _kindButtons.Add(kind, button);
-            kinds.Children.Add(button);
+            _kindBar.Children.Add(button);
         }
 
         // 찾는 범위 — 하나만 켜진다. 범위마다 고르는 칸이 준다(장면: 챕터 · 장면 · 에피소드 / 챕터: 챕터 / 전체: 없음).
@@ -192,7 +193,7 @@ public partial class MainWindow
         {
             Spacing = 6,
             Margin = new Thickness(8, 8, 8, 4),
-            Children = { pickers, _search, kinds, _onlyWithKind, BuildCheckFilter() },
+            Children = { pickers, _search, _onlyWithKind, BuildCheckFilter() },
         };
 
         // 연출 층을 열었을 때만 서는 "할 일" 필터와 덮어쓰기(K8 I4).

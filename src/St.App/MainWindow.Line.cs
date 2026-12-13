@@ -56,18 +56,19 @@ public partial class MainWindow
     /// <summary>맞대어 보는 중이면 그 달라진 것. 아니면 빈 목록.</summary>
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
-    // 가운데 머리 — 지금의 자리(§2.17 L1-a). 줄을 굴려도 늘 보인다.
-    private readonly TextBlock _placeText = new() { FontSize = 12, Foreground = Palette.Dim, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-    private readonly DockPanel _lineBar = new() { LastChildFill = true };
+    // 가운데 머리 — 목록 칸의 접기 · 지금의 자리(§2.17 L1-a) · 종류 단추(L4). 줄을 굴려도 늘 보인다.
+    // 자리가 먼저다 — 칸이 좁으면 종류 단추가 다음 줄로 내려간다.
+    private readonly TextBlock _placeText = new() { FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    private readonly WrapPanel _lineBar = new() { Orientation = Orientation.Horizontal, LineSpacing = 6 };
 
     /// <summary>가운데 머리에 선 지금의 자리 — 고른 줄이 없으면 빈 글.</summary>
     internal string PlaceText => _placeText.Text ?? string.Empty;
 
     private Control BuildLinePanel()
     {
-        DockPanel.SetDock(_libraryToggle, Dock.Left);
         _lineBar.Children.Add(_libraryToggle);
         _lineBar.Children.Add(_placeText);
+        _lineBar.Children.Add(_kindBar);
 
         Border bar = new()
         {
@@ -122,7 +123,7 @@ public partial class MainWindow
 
             _lineHost.Children.Add(new TextBlock
             {
-                Text = Library is null ? "대본 폴더를 열면 챕터와 장면이 왼쪽에 선다." : "왼쪽에서 줄을 고른다.",
+                Text = Library is null ? "대본 폴더를 열면 챕터와 장면이 왼쪽에 선다." : "왼쪽 목록에서 줄을 고르거나 Space로 첫 줄에 선다.",
                 Foreground = Palette.Dim,
                 Margin = new Thickness(0, 40, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,
