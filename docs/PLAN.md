@@ -857,6 +857,19 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 
 차례: L1(+L1-a) → L2 → L3 → L4, 한 단계마다 전체 시험을 지나 커밋한다.
 
+**지은 것(2026-12-13 — 넷 모두).**
+
+| | |
+|---|---|
+| 도메인 | `ScriptLibrary.StoryLines`(이야기 차례 — `StoryPlace`: 챕터 · 장면 · 에피소드 · 줄 · 에피소드 안의 몇째) · `StoryChapter.Search` · `ScriptLibrary.Search`(장면마다 `SceneHits`) · `StoryChapter.LineCount` · `SearchScope`. 설정 `listScope` · 창의 꼴 `libraryClosed` |
+| 화면 | `MainWindow.Library.cs`(범위 단추 · 범위마다 고르는 칸 · 챕터 · 장면 머리와 접기 · `StepLine` · `GoTo` · `Reveal` · 목록 칸의 접기) · `MainWindow.Line.cs`(가운데 머리 — [목록][자리][종류 단추], 좁으면 종류 단추가 다음 줄로) · `MainWindow.Keys.cs`(Space · R은 창의 터널에서 먼저 듣는다 — `Shortcut.Early` · F3 · Ctrl+F) |
+| 시험 | 도메인 2(이야기 차례 · 챕터와 전체의 찾기) · 화면 10(`NavigationTests` — 경계 넘기 · 접힌 에피소드 · 에피소드 하나 · 좁힌 목록 · 버튼 포커스와 글 칸의 진짜 키 · 챕터 범위의 머리와 접힌 장면 · 전체 범위 · 범위를 바꿔도 고른 줄과 설정 · 목록 칸의 접기 · 가운데의 종류 단추, 그림 `l1-next-scene` · `l2-chapter` · `l2-all-search` · `l3-folded` · `l4-kinds-center`). 처음 범위가 챕터가 되어 장면을 전제한 시험 다섯은 장면 범위를 적거나 기대를 챕터로 고쳤다 |
+
+**알아 둘 것.**
+- 줄 12,000개(챕터 30 · 장면 150)의 지어낸 대본으로 재 보았다 — 전체로 바꾸기 0.26초 · 찾기 6ms · Space 20번 0.16초. 목록은 가상화되어 보이는 줄만 짓는다.
+- 처음 켤 때 목록 칸은 펴져 있다(대본을 열고 고를 자리라서) — 한 번 접으면 다음에도 접힌 채다.
+- **하지 않은 것**: 목록에서 줄을 고르면 칸을 저절로 접기 · 찾기 칸의 Esc로 접기 — 써 보고 정한다. Space · R이 분기(선택지)를 타는 길도 없다 — 파일에 적힌 차례다.
+
 ## 3. 그림
 
 ```
