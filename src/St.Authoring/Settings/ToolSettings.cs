@@ -43,6 +43,9 @@ public sealed class ToolSettings
     /// <summary>연속 보기 — 고른 줄의 앞뒤 대사를 함께 본다(docs/PLAN.md §2.21 W4). 처음은 한 줄 보기.</summary>
     public bool ContinuousView { get; set; }
 
+    /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 글자 · 타임라인 · 아래 칸으로 고친다.</summary>
+    public bool StepListOpen { get; set; }
+
     /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2) — 처음은 챕터.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Reading.SearchScope>))]
     public Reading.SearchScope ListScope { get; set; } = Reading.SearchScope.Chapter;

@@ -185,9 +185,17 @@ public partial class MainWindow
             _lineHost.Children.Add(BuildChanges(ShownChanges));
         }
 
-        foreach (OutlineStep step in outline.Steps)
+        // 앵커별 상세 목록 — 처음은 접혀 있다(§2.22 ⑤). 접힌 커맨드 · 세우기 · 카드로 보기처럼 목록에만 있는 것은 펴서 본다.
+        _lineHost.Children.Add(BuildStepListToggle(outline));
+        ShownStepRows = 0;
+
+        if (StepListOpen)
         {
-            _lineHost.Children.Add(BuildStep(step));
+            foreach (OutlineStep step in outline.Steps)
+            {
+                _lineHost.Children.Add(BuildStep(step));
+                ShownStepRows++;
+            }
         }
 
         ShownProblems = line.Read.Problems.Where(p => !IsEmptyBeatNote(p)).ToList();
@@ -210,6 +218,47 @@ public partial class MainWindow
         RefreshAddLink();
         RefreshPaneTitle();
         ApplyTimelineRow();
+    }
+
+    /// <summary>가운데에 선 스텝의 수 — 상세 목록을 접었으면 0.</summary>
+    internal int ShownStepRows { get; private set; }
+
+    /// <summary>상세 목록을 펴고 접는 단추의 글.</summary>
+    internal string StepListLabel { get; private set; } = string.Empty;
+
+    /// <summary>앵커별 상세 목록을 펴 두었는가 — 설정에 남는다.</summary>
+    internal bool StepListOpen => _settings.StepListOpen;
+
+    /// <summary>앵커별 상세 목록을 펴고 접는다 — 설정에 남는다.</summary>
+    internal void SetStepListOpen(bool open)
+    {
+        if (_settings.StepListOpen != open)
+        {
+            _settings.StepListOpen = open;
+            _settings.Save(_settingsPath);
+            ShowSelectedLine();
+        }
+    }
+
+    // 「▸ 상세 목록 · 앵커 4 · 커맨드 7 · 접어 둔 것 2」 — 누르면 펴고 접는다.
+    private Control BuildStepListToggle(LineOutline outline)
+    {
+        int commands = outline.Steps.SelectMany(s => s.Commands.Concat(s.Folded)).Select(c => c.Address).Distinct().Count();
+        int folded = outline.Steps.Sum(s => s.Folded.Count);
+        Button toggle = new()
+        {
+            Content = $"{(StepListOpen ? "▾" : "▸")} 상세 목록 · 앵커 {outline.Steps.Count} · 커맨드 {commands}{(folded > 0 ? $" · 접어 둔 것 {folded}" : string.Empty)}",
+            FontSize = 12,
+            Padding = new Thickness(6, 2),
+            Margin = new Thickness(0, 6, 0, 0),
+            Background = Brushes.Transparent,
+            Foreground = Palette.Dim,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        StepListLabel = (string)toggle.Content;
+        ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 글자 · 타임라인 · 아래 칸으로도 된다. 펴고 접은 것은 다음에도 그대로");
+        toggle.Click += (_, _) => SetStepListOpen(!StepListOpen);
+        return toggle;
     }
 
     private Control BuildLineHeader(LibraryLine line, LineOutline outline, bool edited)
