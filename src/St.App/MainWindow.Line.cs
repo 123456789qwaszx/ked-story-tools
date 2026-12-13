@@ -56,17 +56,11 @@ public partial class MainWindow
     /// <summary>맞대어 보는 중이면 그 달라진 것. 아니면 빈 목록.</summary>
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
-    // 가운데 머리 — 지금의 자리(§2.17 L1-a) · 종류 단추(L4). 줄을 굴려도 늘 보인다.
-    // 자리가 먼저다 — 칸이 좁으면 종류 단추가 다음 줄로 내려간다.
-    private readonly TextBlock _placeText = new() { FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+    // 가운데 머리 — 종류 단추(§2.17 L4) · 연속 보기. 줄을 굴려도 늘 보인다. 자리는 위쪽의 자리 막대에 있다(§2.23).
     private readonly WrapPanel _lineBar = new() { Orientation = Orientation.Horizontal, LineSpacing = 6 };
-
-    /// <summary>가운데 머리에 선 지금의 자리 — 고른 줄이 없으면 빈 글.</summary>
-    internal string PlaceText => _placeText.Text ?? string.Empty;
 
     private Control BuildLinePanel()
     {
-        _lineBar.Children.Add(_placeText);
         _lineBar.Children.Add(_kindBar);
         BuildContinuousToggle();
 
@@ -82,16 +76,9 @@ public partial class MainWindow
         return new Border { Background = Palette.Panel, Child = BuildCenter(bar) };
     }
 
-    // 「챕터 › 장면 › 에피소드 · n/m줄」 — 목록 칸을 접어도 어디쯤인지 안다.
-    private void RefreshPlace()
-        => _placeText.Text = CurrentPlace is { } place
-            ? $"{place.Chapter.Name}  ›  {place.Scene.Name}  ›  {place.Episode.Title}  ·  {place.Index + 1}/{place.Episode.Lines.Count}줄"
-            : string.Empty;
-
     /// <summary>고른 줄을 종류 필터로 걸러 가운데에 편다.</summary>
     private void ShowSelectedLine()
     {
-        RefreshPlace();
         _lineHost.Children.Clear();
         ShownOutline = null;
         ShownChanges = [];
@@ -102,7 +89,7 @@ public partial class MainWindow
         ShownProblems = [];
         ShownChecks = [];
 
-        if (_lines.SelectedItem is not LibraryLine line)
+        if (SelectedLine is not { } line)
         {
             _shownLine = null;
             _picked.Clear();
@@ -121,7 +108,7 @@ public partial class MainWindow
 
             _lineHost.Children.Add(new TextBlock
             {
-                Text = Library is null ? "대본 폴더를 열면 챕터와 장면이 왼쪽에 선다." : "왼쪽 목록에서 줄을 고르거나 Space로 첫 줄에 선다.",
+                Text = Library is null ? "☰에서 대본 폴더를 열면 위에 챕터 · 장면 · 에피소드가 선다." : Episode is { Missing: true } ? "이 에피소드는 대본에 없다 — 위에서 다른 에피소드를 고른다." : "Space로 이 에피소드의 첫 줄에 선다 — 위에서 고르거나 찾아도 된다.",
                 Foreground = Palette.Dim,
                 Margin = new Thickness(0, 40, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Center,

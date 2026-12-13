@@ -45,7 +45,7 @@ public partial class MainWindow
     {
         // 속성이 오른쪽에 설 때만 _inspector를 쥔다 — 처음 자리는 아래 칸이다(§2.20).
         _inspectorPanel = new SidePanel(
-            _body.ColumnDefinitions[4], _body.ColumnDefinitions[3], InspectorMin, "커맨드", onRight: true, "F4", BuildRightInspectorBody());
+            _body.ColumnDefinitions[2], _body.ColumnDefinitions[1], InspectorMin, "커맨드", onRight: true, "F4", BuildRightInspectorBody());
         return _inspectorPanel.View;
     }
 
@@ -262,7 +262,7 @@ public partial class MainWindow
     // 고른 줄이 든 파일의 후보와 도감 — 파일이 바뀌었거나 폴더가 바뀌었으면(Activated) 다시 모은다.
     private (string Path, int Revision, ValueCandidates Candidates, ProjectBook Book)? Gathered()
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line)
+        if (_session is null || SelectedLine is not { } line)
         {
             return null;
         }
@@ -304,7 +304,7 @@ public partial class MainWindow
     /// </summary>
     internal EditOutcome? ApplyEdits(IReadOnlyList<LineEdit> edits, bool keepStep, CommandAddress? pick = null)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line)
+        if (_session is null || SelectedLine is not { } line)
         {
             return null;
         }
@@ -375,7 +375,7 @@ public partial class MainWindow
     /// </summary>
     internal EditOutcome? MovePicked(string anchor)
     {
-        if (_picked.Count == 0 || ShownOutline is not { } outline || _lines.SelectedItem is not LibraryLine line
+        if (_picked.Count == 0 || ShownOutline is not { } outline || SelectedLine is not { } line
             || outline.Steps.All(s => s.Anchor != anchor))
         {
             return null;
@@ -433,13 +433,13 @@ public partial class MainWindow
         }
 
         IReadOnlyList<LineEdit> edits = CommandClips.Remove(_picked);
-        return ApplyEdits(_session is not null && _lines.SelectedItem is LibraryLine line ? _session.RemovingEmptiedBeats(line, edits) : edits, keepStep: true);
+        return ApplyEdits(_session is not null && SelectedLine is { } line ? _session.RemovingEmptiedBeats(line, edits) : edits, keepStep: true);
     }
 
     /// <summary>고른 커맨드를 복사해 둔다. 복사한 수를 돌려준다.</summary>
     internal int CopyPicked()
     {
-        if (_picked.Count == 0 || ShownOutline is null || _lines.SelectedItem is not LibraryLine line)
+        if (_picked.Count == 0 || ShownOutline is null || SelectedLine is not { } line)
         {
             return 0;
         }

@@ -34,69 +34,22 @@ public sealed record StoryEpisode(string Id, string Title, string NodeName, IRea
 public sealed record StoryScene(string Id, string Name, IReadOnlyList<StoryEpisode> Episodes)
 {
     public int LineCount => Episodes.Sum(e => e.Lines.Count);
-
-    /// <summary>
-    /// 장면 안에서 줄을 찾는다 — 에피소드의 차례 그대로, 맞는 줄만 남긴 에피소드의 목록을 낸다.
-    /// 낱말을 띄어 쓰면 모두 든 줄이고, <paramref name="withKinds"/>를 주면 그 종류의 커맨드가 하나라도 있는 줄만,
-    /// <paramref name="episodeId"/>를 주면 그 에피소드만 본다. 거르는 것이 있으면 줄이 남지 않은 에피소드는 빠진다.
-    /// </summary>
-    public IReadOnlyList<StoryEpisode> Search(string? query, IReadOnlySet<CommandKind>? withKinds = null, string? episodeId = null)
-    {
-        string[] words = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        bool narrowing = words.Length > 0 || withKinds is not null;
-        List<StoryEpisode> found = [];
-
-        foreach (StoryEpisode episode in Episodes)
-        {
-            if (episodeId is not null && episode.Id != episodeId)
-            {
-                continue;
-            }
-
-            List<LibraryLine> lines = episode.Lines
-                .Where(line => words.All(line.Matches))
-                .Where(line => withKinds is null || withKinds.Any(kind => line.Count(kind) > 0))
-                .ToList();
-
-            if (lines.Count > 0 || !narrowing)
-            {
-                found.Add(episode with { Lines = lines });
-            }
-        }
-
-        return found;
-    }
 }
 
 /// <summary>챕터 하나 — 진행 파일(<c>*.progression.json</c>) 하나다.</summary>
 public sealed record StoryChapter(string Id, string Name, IReadOnlyList<StoryScene> Scenes)
 {
     public int LineCount => Scenes.Sum(s => s.LineCount);
-
-    /// <summary>
-    /// 챕터 안의 모든 장면에서 줄을 찾는다(docs/PLAN.md §2.17 L2) — 장면마다 <see cref="StoryScene.Search"/>를 부른다.
-    /// 거르는 것이 있으면 맞는 줄이 없는 장면은 빠진다.
-    /// </summary>
-    public IReadOnlyList<SceneHits> Search(string? query, IReadOnlySet<CommandKind>? withKinds = null)
-    {
-        bool narrowing = !string.IsNullOrWhiteSpace(query) || withKinds is not null;
-
-        return [.. Scenes
-            .Select(scene => new SceneHits(this, scene, scene.Search(query, withKinds)))
-            .Where(hits => !narrowing || hits.Episodes.Count > 0)];
-    }
 }
 
-/// <summary>찾는 범위(docs/PLAN.md §2.17 L2) — 고른 장면 하나 · 고른 챕터 하나 · 대본 전체.</summary>
+/// <summary>찾는 범위(docs/PLAN.md §2.17 L2 · §2.23) — 지금의 에피소드 · 장면 · 챕터 · 대본 전체.</summary>
 public enum SearchScope
 {
+    Episode,
     Scene,
     Chapter,
     All,
 }
-
-/// <summary>장면 하나에서 찾은 것 — 맞는 줄만 든 에피소드의 목록과, 그 장면 · 챕터.</summary>
-public sealed record SceneHits(StoryChapter Chapter, StoryScene Scene, IReadOnlyList<StoryEpisode> Episodes);
 
 /// <summary>이야기 차례의 자리 하나 — 줄과 그 줄이 든 챕터 · 장면 · 에피소드. <see cref="Index"/>는 에피소드 안에서 몇째 줄인가(0부터).</summary>
 public sealed record StoryPlace(StoryChapter Chapter, StoryScene Scene, StoryEpisode Episode, LibraryLine Line, int Index);
@@ -156,9 +109,31 @@ public sealed partial class ScriptLibrary
 
     private IReadOnlyList<StoryPlace>? _storyLines;
 
-    /// <summary>대본 전체에서 줄을 찾는다(§2.17 L2) — 챕터마다 <see cref="StoryChapter.Search"/>를 부른다.</summary>
-    public IReadOnlyList<SceneHits> Search(string? query, IReadOnlySet<CommandKind>? withKinds = null)
-        => [.. Chapters.SelectMany(c => c.Search(query, withKinds))];
+    /// <summary>
+    /// 줄을 찾는다(docs/PLAN.md §2.23 — 위쪽의 찾기 칸) — 이야기 차례로, 범위(지금의 챕터 · 장면 · 에피소드를 Id로) 안에서.
+    /// 낱말을 띄어 쓰면 모두 든 줄이고(대사 글 · 화자 · LineId, 대소문자를 가리지 않는다), <paramref name="withKinds"/>를 주면 그 종류의 커맨드가
+    /// 하나라도 있는 줄만. 찾는 말이 비면 범위의 줄이 모두 온다. 범위의 Id가 없으면(대본을 막 열었다) 그 단계는 거르지 않는다.
+    /// </summary>
+    public IReadOnlyList<StoryPlace> Find(
+        string? query,
+        SearchScope scope,
+        string? chapterId,
+        string? sceneId,
+        string? episodeId,
+        IReadOnlySet<CommandKind>? withKinds = null)
+    {
+        string[] words = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+
+        bool InScope(StoryPlace place)
+            => (scope == SearchScope.All || chapterId is null || place.Chapter.Id == chapterId)
+               && (scope is SearchScope.All or SearchScope.Chapter || sceneId is null || place.Scene.Id == sceneId)
+               && (scope != SearchScope.Episode || episodeId is null || place.Episode.Id == episodeId);
+
+        return [.. StoryLines
+            .Where(InScope)
+            .Where(place => words.All(place.Line.Matches))
+            .Where(place => withKinds is null || withKinds.Any(kind => place.Line.Count(kind) > 0))];
+    }
 
     /// <summary>대사 줄의 수 — 모든 파일.</summary>
     public int LineCount => Files.Sum(f => f.Read.Lines.Count);

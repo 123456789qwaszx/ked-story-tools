@@ -248,7 +248,7 @@ public partial class MainWindow
     /// </summary>
     internal bool ClickGlyph(int position)
     {
-        if (ShownOutline is not { } outline || _lines.SelectedItem is not LibraryLine line || position < 0 || position >= _bodyString.Length)
+        if (ShownOutline is not { } outline || SelectedLine is not { } line || position < 0 || position >= _bodyString.Length)
         {
             return false;
         }
@@ -279,7 +279,7 @@ public partial class MainWindow
         // 앞서 놓고 비워 둔 새 박자가 있으면 먼저 되돌린다.
         RevertFreshBeat();
 
-        if (_lines.SelectedItem is not LibraryLine current)
+        if (SelectedLine is not { } current)
         {
             return false;
         }
@@ -316,7 +316,7 @@ public partial class MainWindow
     /// </summary>
     internal bool MoveBeat(string name, int position)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line || ShownOutline is not { Editable: true }
+        if (_session is null || SelectedLine is not { } line || ShownOutline is not { Editable: true }
             || ShownBeats?.Beats.FirstOrDefault(b => b.Movable && b.Name == name) is not { } beat)
         {
             return false;
@@ -354,7 +354,7 @@ public partial class MainWindow
     /// <summary>빈 박자를 걷는다 — 커맨드도 간격도 걸리지 않은 것만(Delete — 고른 커맨드가 없고 고른 앵커가 빈 박자일 때). 되돌리기 한 칸이다. 걷지 못했으면 false.</summary>
     internal bool RemoveEmptyBeat(string name)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line || ShownBeats?.Beats.FirstOrDefault(b => b.Name == name) is not { } beat)
+        if (_session is null || SelectedLine is not { } line || ShownBeats?.Beats.FirstOrDefault(b => b.Name == name) is not { } beat)
         {
             return false;
         }
@@ -407,7 +407,7 @@ public partial class MainWindow
 
         _freshBeat = null;
 
-        if (_lines.SelectedItem is not LibraryLine line || LineKey(line) != fresh.Line || !ShownEmptyBeats.Contains(fresh.Name))
+        if (SelectedLine is not { } line || LineKey(line) != fresh.Line || !ShownEmptyBeats.Contains(fresh.Name))
         {
             return false;
         }

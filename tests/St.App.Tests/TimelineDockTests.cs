@@ -137,13 +137,13 @@ public class TimelineDockTests
     {
         HeadlessUi.Run(() =>
         {
-            (MainWindow window, _, _) = Open();
+            (MainWindow window, string path, _) = Open();
             Assert.True(window.SelectCommand("t1/a/acting/0"));
             Assert.Equal("hop", window.ShownMotion!.Clip.Name);
             Assert.Contains("hop", window.MotionCaptionText);
 
-            // 찾은 것이 0건 — 이전 줄의 커브가 남지 않는다.
-            window.SearchFor("없는말");
+            // 대본을 다시 열어 고른 줄이 없다 — 이전 줄의 커브가 남지 않는다.
+            window.OpenPath(Path.GetDirectoryName(path)!);
 
             Assert.Null(window.ShownOutline);
             Assert.Null(window.ShownTimeline);
@@ -154,7 +154,6 @@ public class TimelineDockTests
             Assert.False(window.TimelineCanvas.IsHitTestVisible);
             RenderShots.Save(window, "t1-dock-empty");
 
-            window.SearchFor(string.Empty);
             Assert.True(window.SelectLine("t1"));
             Assert.NotNull(window.ShownTimeline);
             window.Close();

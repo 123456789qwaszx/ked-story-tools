@@ -19,7 +19,7 @@ public partial class MainWindow
     private readonly HashSet<string> _expandedSteps = new(StringComparer.Ordinal);
 
     private string? StepKey(string anchor)
-        => _lines.SelectedItem is LibraryLine line ? $"{line.File.Script.Path}|{line.Read.LineId}|{anchor}" : null;
+        => SelectedLine is { } line ? $"{line.File.Script.Path}|{line.Read.LineId}|{anchor}" : null;
 
     /// <summary>그 스텝을 펴 두었는가.</summary>
     internal bool StepExpanded(string anchor) => StepKey(anchor) is { } key && _expandedSteps.Contains(key);

@@ -21,8 +21,11 @@ public partial class MainWindow
 
     private readonly ToggleButton _continuousToggle = new() { Content = "연속 보기", Padding = new Thickness(8, 3), FontSize = 12 };
 
-    /// <summary>앞뒤 줄 하나 — 줄과, 그 줄과 고른 줄 사이에 건너뛴 대사의 수(좁힌 목록에서).</summary>
-    internal sealed record Neighbor(LibraryLine Line, int Skipped, bool Before);
+    /// <summary>앞뒤 줄 하나 — 이야기 속 자리와, 그 줄과 고른 줄 사이에 건너뛴 대사의 수(거르기를 켰을 때).</summary>
+    internal sealed record Neighbor(StoryPlace Place, int Skipped, bool Before)
+    {
+        public LibraryLine Line => Place.Line;
+    }
 
     /// <summary>연속 보기인가. 아니면 한 줄 보기.</summary>
     internal bool ContinuousView => _settings.ContinuousView;
@@ -52,20 +55,19 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 고른 줄의 앞뒤 줄 — Space · R의 차례(좁힌 목록이면 목록의 차례, 아니면 이야기 차례). 좁힌 목록이면 이야기 차례로 그 사이에 든 줄의 수를 센다.
+    /// 고른 줄의 앞뒤 줄 — Space · R의 차례(이야기 차례, 거르기를 켰으면 걸린 줄만). 거르기를 켰으면 이야기 차례로 그 사이에 든 줄의 수를 센다.
     /// </summary>
-    private IReadOnlyList<Neighbor> NeighborsOf(LibraryLine line)
+    private IReadOnlyList<Neighbor> NeighborsOf()
     {
-        if (Library is null)
+        if (Library is null || CurrentPlace is not { } now)
         {
             return [];
         }
 
         IReadOnlyList<StoryPlace> places = Library.StoryLines;
-        int StoryIndex(LibraryLine l) => places.ToList().FindIndex(p => p.Line == l);
-
-        IReadOnlyList<LibraryLine> order = ListNarrowed ? ListedLines : [.. places.Select(p => p.Line)];
-        int at = ListNarrowed ? order.ToList().IndexOf(line) : PlaceIndex(line);
+        IReadOnlyList<StoryPlace> order = StepOrder();
+        int StoryIndex(StoryPlace p) => IndexOf(places, p);
+        int at = IndexOf(order, now);
 
         if (at < 0)
         {
@@ -76,13 +78,13 @@ public partial class MainWindow
 
         for (int i = Math.Max(0, at - NeighborCount); i < at; i++)
         {
-            int skipped = ListNarrowed ? Math.Max(0, StoryIndex(order[i + 1]) - StoryIndex(order[i]) - 1) : 0;
+            int skipped = FilterOn ? Math.Max(0, StoryIndex(order[i + 1]) - StoryIndex(order[i]) - 1) : 0;
             found.Add(new Neighbor(order[i], skipped, Before: true));
         }
 
         for (int i = at + 1; i <= Math.Min(order.Count - 1, at + NeighborCount); i++)
         {
-            int skipped = ListNarrowed ? Math.Max(0, StoryIndex(order[i]) - StoryIndex(order[i - 1]) - 1) : 0;
+            int skipped = FilterOn ? Math.Max(0, StoryIndex(order[i]) - StoryIndex(order[i - 1]) - 1) : 0;
             found.Add(new Neighbor(order[i], skipped, Before: false));
         }
 
@@ -92,7 +94,7 @@ public partial class MainWindow
     // 연속 보기 — 머리 앞에 앞 줄, 뒤에 뒷 줄, 그리고 「이 줄의 연출」의 가름. 한 줄 보기면 아무것도 더하지 않는다.
     private void AddNeighbors(LibraryLine line, Control header)
     {
-        ShownNeighbors = _settings.ContinuousView ? NeighborsOf(line) : [];
+        ShownNeighbors = _settings.ContinuousView ? NeighborsOf() : [];
 
         if (ShownNeighbors.Count == 0)
         {
@@ -188,20 +190,7 @@ public partial class MainWindow
 
     /// <summary>앞뒤 줄을 누른 것과 같다 — Space · R과 같은 길로 그 줄에 간다. 연속 보기에 선 줄이 아니면 false.</summary>
     internal bool GoToNeighbor(LibraryLine line)
-    {
-        if (ShownNeighbors.All(n => n.Line != line))
-        {
-            return false;
-        }
-
-        if (ListNarrowed)
-        {
-            return Reveal(line);
-        }
-
-        int index = Library!.StoryLines.ToList().FindIndex(p => p.Line == line);
-        return index >= 0 && GoTo(Library.StoryLines[index]);
-    }
+        => ShownNeighbors.FirstOrDefault(n => n.Line == line) is { } neighbor && GoTo(neighbor.Place);
 
     /// <summary>연속 보기의 그 줄(LineId)로 간다(시험 손잡이).</summary>
     internal bool GoToNeighbor(string lineId)

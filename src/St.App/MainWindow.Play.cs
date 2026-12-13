@@ -9,7 +9,7 @@ namespace St.App;
 /// <b>「재생」</b>(docs/PLAN.md §2.12 P-3) — 도구 모음의 「▶ 재생」과 F6. 고른 줄을 플레이어에서 튼다: 플레이어가 켜져 있으면 그 줄로 보내고,
 /// 꺼져 있으면 그 줄에서 켠다. 차례는 <see cref="PlayerLink"/>가 안다 — 명령줄 <c>st play</c>와 같은 것이다.
 ///
-///   틀 줄: 고른 줄 → 없으면 줄 목록의 맨 위 줄(장면 · 에피소드를 골라 두었으면 그 첫 줄) → 줄이 하나도 없으면 이야기의 처음.
+///   틀 줄: 고른 줄 → 없으면 고른 에피소드의 첫 줄(거르기를 켰으면 걸린 줄) → 그런 줄이 없으면 이야기의 처음.
 ///   누르면 먼저 디스크를 다시 본다(F5와 같다) — 작가가 방금 저장한 대사가 있으면 합쳐 <c>game/</c>에 넣고 튼다.
 ///   프로젝트(<c>ked-project.json</c>이 있는 폴더) 밖의 대본에서는 단추가 꺼져 있고, 풍선 글이 까닭을 말한다.
 ///   한 일과 못 한 까닭은 아래의 상태 줄에 선다. 플레이어가 그 줄에 섰는지는 이 툴이 알지 못한다 — 플레이어의 화면이 말한다.
@@ -81,5 +81,5 @@ public partial class MainWindow
     }
 
     // 틀 줄 — 고른 줄, 없으면 목록의 맨 위 줄.
-    private LibraryLine? PlayTarget() => _lines.SelectedItem as LibraryLine ?? VisibleLines.FirstOrDefault();
+    private LibraryLine? PlayTarget() => SelectedLine ?? FirstLineHere();
 }

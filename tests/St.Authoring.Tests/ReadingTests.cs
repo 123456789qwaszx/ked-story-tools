@@ -125,51 +125,46 @@ public class ReadingTests
     }
 
     [Fact]
-    public void 챕터와_대본_전체에서_찾으면_장면마다_찾은_것이_온다()
+    public void 범위_안에서_이야기_차례로_대사_글과_화자와_LineId로_찾는다()
     {
         ScriptLibrary library = ScriptLibrary.Open(StoryFolder());
-        StoryChapter chapter = library.Chapters[0];
+        StoryPlace m3 = library.StoryLines.Single(p => p.Line.Id == "m3");
+        string?[] Find(string? query, SearchScope scope, IReadOnlySet<CommandKind>? kinds = null)
+            => [.. library.Find(query, scope, m3.Chapter.Id, m3.Scene.Id, m3.Episode.Id, kinds).Select(p => p.Line.Id)];
 
-        // 찾는 말이 없으면 장면이 모두 펼쳐진다(대본에 없는 에피소드도 머리로 남는다).
-        IReadOnlyList<SceneHits> all = chapter.Search(null);
-        Assert.Equal(new[] { "market", "welcome" }, all.Select(h => h.Scene.Id));
-        Assert.Equal(new[] { 2, 2 }, all.Select(h => h.Episodes.Count));
-        Assert.Equal(4, chapter.LineCount);
+        // 낱말 · 띄어 쓴 낱말 모두 · LineId(대소문자를 가리지 않는다).
+        Assert.Equal(new[] { "m1", "m3" }, Find("하나", SearchScope.Scene));
+        Assert.Equal(new[] { "m3" }, Find("가 갈래", SearchScope.Scene));
+        Assert.Equal(new[] { "m2" }, Find("M2", SearchScope.Scene));
+        Assert.Empty(Find("없는말", SearchScope.All));
 
-        // 맞는 줄이 없는 장면은 빠진다.
-        Assert.Equal(new[] { "market" }, chapter.Search("하나").Select(h => h.Scene.Id));
-        Assert.Equal(new[] { "market" }, chapter.Search(null, new HashSet<CommandKind> { CommandKind.Camera }).Select(h => h.Scene.Id));
+        // 범위 — 에피소드 · 장면 · 챕터 · 전체. 찾는 말이 비면 범위의 줄이 모두.
+        Assert.Equal(new[] { "m3" }, Find("  ", SearchScope.Episode));
+        Assert.Equal(new[] { "m1", "m2", "m3" }, Find(null, SearchScope.Scene));
+        Assert.Equal(new[] { "m1", "m2", "m3", "w1" }, Find(null, SearchScope.Chapter));
+        Assert.Equal(library.StoryLines.Count, Find(null, SearchScope.All).Length);
+        Assert.Equal(new[] { "w1" }, Find("w1", SearchScope.All));
 
-        // 대본 전체 — 진행 파일에 없는 대본의 챕터까지.
-        Assert.Equal(new[] { "ch01", "ch01", ScriptLibrary.LooseChapterId }, library.Search(null).Select(h => h.Chapter.Id));
-        Assert.Equal(new[] { "w1" }, library.Search("w1").SelectMany(h => h.Episodes).SelectMany(e => e.Lines).Select(l => l.Id));
-    }
+        // 종류 — 그 종류의 커맨드가 하나라도 있는 줄만.
+        Assert.All(library.Find(null, SearchScope.All, null, null, null, new HashSet<CommandKind> { CommandKind.Camera }), p => Assert.True(p.Line.Count(CommandKind.Camera) > 0));
 
-    [Fact]
-    public void 장면_안에서_대사_글과_화자와_LineId로_찾는다()
-    {
-        StoryScene market = ScriptLibrary.Open(StoryFolder()).Chapters[0].Scenes[0];
-
-        Assert.Equal(new[] { "m1", "m3" }, Ids(market.Search("하나")));
-        Assert.Equal(new[] { "m3" }, Ids(market.Search("가 갈래")));
-        Assert.Equal(new[] { "m2" }, Ids(market.Search("M2")));
-        Assert.Empty(market.Search("없는말"));
-
-        // 거르는 것이 없으면 에피소드가 모두 남고, 있으면 줄이 남은 에피소드만 남는다.
-        Assert.Equal(2, market.Search("  ").Count);
-        Assert.Equal(new[] { "갈래" }, market.Search("갈래").Select(e => e.Title));
+        // 범위의 Id가 없으면(대본을 막 열었다) 그 단계는 거르지 않는다.
+        Assert.Equal(library.StoryLines.Count, library.Find(null, SearchScope.Episode, null, null, null).Count);
     }
 
     [Fact]
     public void 종류가_있는_줄만_남기고_에피소드_하나만_볼_수_있다()
     {
-        StoryScene market = ScriptLibrary.Open(StoryFolder()).Chapters[0].Scenes[0];
+        ScriptLibrary library = ScriptLibrary.Open(StoryFolder());
+        StoryPlace m1 = library.StoryLines.Single(p => p.Line.Id == "m1");
+        string?[] Find(string? query, SearchScope scope, params CommandKind[] kinds)
+            => [.. library.Find(query, scope, m1.Chapter.Id, m1.Scene.Id, m1.Episode.Id, kinds.Length == 0 ? null : kinds.ToHashSet()).Select(p => p.Line.Id)];
 
-        Assert.Equal(new[] { "m3" }, Ids(market.Search(null, new HashSet<CommandKind> { CommandKind.Camera })));
-        Assert.Equal(new[] { "m1" }, Ids(market.Search(null, new HashSet<CommandKind> { CommandKind.Expression })));
-        Assert.Empty(market.Search(null, new HashSet<CommandKind> { CommandKind.Acting }));
-        Assert.Equal(new[] { "m1", "m2" }, Ids(market.Search(null, null, "ch01_market_01")));
-        Assert.Empty(market.Search("갈래", null, "ch01_market_01"));
+        Assert.Equal(new[] { "m3" }, Find(null, SearchScope.Scene, CommandKind.Camera));
+        Assert.Equal(new[] { "m1" }, Find(null, SearchScope.Scene, CommandKind.Expression));
+        Assert.Empty(Find(null, SearchScope.Scene, CommandKind.Acting));
+        Assert.Equal(new[] { "m1", "m2" }, Find(null, SearchScope.Episode));
+        Assert.Empty(Find("갈래", SearchScope.Episode));
     }
 
     [Fact]
@@ -199,8 +194,6 @@ public class ReadingTests
         Assert.Equal(2, library.Chapters.Count);
         Assert.Equal(2, library.Problems.Count);
     }
-
-    private static string?[] Ids(IReadOnlyList<StoryEpisode> episodes) => episodes.SelectMany(e => e.Lines).Select(l => l.Id).ToArray();
 
     // ── 스텝 목록 ───────────────────────────────────────────────────────────
 

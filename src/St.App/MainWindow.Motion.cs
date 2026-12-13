@@ -14,7 +14,7 @@ public partial class MainWindow
 {
     /// <summary>펴 보인 모션을 이 대본 파일에서 트는 커맨드의 수. 펴 보인 모션이 없으면 0.</summary>
     internal int ShownMotionUses
-        => ShownMotion is { } motion && _lines.SelectedItem is LibraryLine line ? MotionLibrary.Uses(line.File.Read, motion.Clip.Name) : 0;
+        => ShownMotion is { } motion && SelectedLine is { } line ? MotionLibrary.Uses(line.File.Read, motion.Clip.Name) : 0;
 
     // 고른 커맨드가 아는 모션을 틀 때 — 누가 쓰는지와 어디서 고치는지.
     private void BuildMotionSection()

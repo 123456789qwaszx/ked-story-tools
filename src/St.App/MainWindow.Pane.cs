@@ -359,7 +359,7 @@ public partial class MainWindow
     /// </summary>
     internal IReadOnlyList<CatalogEntry> QuickEntries()
     {
-        if (_lines.SelectedItem is not LibraryLine line)
+        if (SelectedLine is not { } line)
         {
             return [];
         }

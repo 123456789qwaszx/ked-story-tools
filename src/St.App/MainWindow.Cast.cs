@@ -16,7 +16,7 @@ public partial class MainWindow
     /// <summary>원문의 그 줄(1부터) 앞에서 슬롯마다 선 캐릭터. 줄을 고르지 않았으면 빈 것.</summary>
     private IReadOnlyDictionary<string, CastInfo> CastBefore(int line)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine shown)
+        if (_session is null || SelectedLine is not { } shown)
         {
             return new Dictionary<string, CastInfo>();
         }
@@ -37,7 +37,7 @@ public partial class MainWindow
     /// <summary>원문의 그 줄(1부터) 앞에서 자리별로 살아 있는 슬롯. 줄을 고르지 않았으면 빈 것.</summary>
     private StageSlots SlotsBefore(int line)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine shown)
+        if (_session is null || SelectedLine is not { } shown)
         {
             return StageSlots.Empty;
         }

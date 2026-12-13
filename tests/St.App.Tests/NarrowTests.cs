@@ -1,3 +1,4 @@
+using Ked.Presentation.Core;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -49,7 +50,7 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(1660, 860);
 
-            Assert.Equal(new[] { "대본 폴더 열기…", "이야기 잇기…", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 칸 (F2)", "설정 · 단축키 (F1)" }, window.MenuItems);
+            Assert.Equal(new[] { "대본 폴더 열기…", "이야기 잇기…", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 칸 (F2)", "게임 yarn 덮어쓰기", "설정 · 단축키 (F1)" }, window.MenuItems);
             Assert.True(window.CatalogMenuChecked);
 
             Assert.True(window.PressKey(Key.F2));
@@ -66,41 +67,34 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 폭이_모자라면_카탈로그_오른쪽_속성_목록의_차례로_임시로_줄이고_넓히면_돌아온다()
+    public void 폭이_모자라면_카탈로그_오른쪽_속성의_차례로_임시로_줄이고_넓히면_돌아온다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, string settings) = Open(1660, 860);
             window.SetInspectorAtBottom(false);
-            window.SetSideWidths(380, 340);
+            window.SetInspectorWidth(340);
             window.SetCatalogWidth(280);
             Settle(window);
-            Assert.Equal((false, false, false), window.Compacted);
+            Assert.Equal((false, false), window.Compacted);
 
-            // 1200 — 카탈로그만 숨는다(펴 두기로 한 것은 그대로).
-            Resize(window, 1200, 860);
-            Assert.Equal((true, false, false), window.Compacted);
+            // 900 — 카탈로그만 숨는다(펴 두기로 한 것은 그대로).
+            Resize(window, 900, 860);
+            Assert.Equal((true, false), window.Compacted);
             Assert.Equal(0, window.ActualWidths.Catalog);
             Assert.True(window.CatalogOpen);
 
-            // 900 — 오른쪽에 두었던 속성이 아래로 온다.
-            Resize(window, 900, 860);
-            Assert.Equal((true, true, false), window.Compacted);
+            // 600 — 오른쪽에 두었던 속성이 아래로 온다. 가운데는 최소 폭을 지킨다.
+            Resize(window, 600, 750);
+            Assert.Equal((true, true), window.Compacted);
             Assert.True(window.InspectorAtBottom);
             Assert.True(window.InspectorPrefersRight);
-
-            // 494 — 목록이 띠가 된다. 가운데는 최소 폭을 지킨다.
-            Resize(window, 494, 750);
-            Assert.Equal((true, true, true), window.Compacted);
-            Assert.Equal(St.App.Views.SidePanel.StripWidth, window.ActualWidths.Library);
             Assert.True(window.ActualWidths.Center >= 320);
-            Assert.True(window.LibraryOpen);
             RenderShots.Save(window, "w2-narrow-494");
 
             // 넓히면 사람이 정한 대로 돌아온다.
             Resize(window, 1660, 860);
-            Assert.Equal((false, false, false), window.Compacted);
-            Assert.Equal(380, window.ActualWidths.Library, 0);
+            Assert.Equal((false, false), window.Compacted);
             Assert.Equal(280, window.ActualWidths.Catalog, 0);
             Assert.False(window.InspectorAtBottom);
 
@@ -108,8 +102,6 @@ public class NarrowTests
             Resize(window, 494, 750);
             window.Close();
             WindowLayout layout = ToolSettings.Load(settings).Window!;
-            Assert.False(layout.LibraryClosed);
-            Assert.Equal(380, layout.Left);
             Assert.False(layout.CatalogClosed);
             Assert.Equal(280, layout.Catalog);
             Assert.True(layout.InspectorRight);
@@ -118,19 +110,13 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 좁은_창의_F3_Ctrl_F_F2는_겹친_칸으로_열고_가운데는_밀리지_않는다()
+    public void 좁은_창의_F2는_겹친_칸으로_열고_Ctrl_F는_위쪽의_찾기_칸으로_간다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _) = Open(494, 750);
-            Assert.Equal((true, false, true), window.Compacted);
+            Assert.Equal((true, false), window.Compacted);
             double center = window.ActualWidths.Center;
-
-            Assert.True(window.PressKey(Key.F3));
-            Settle(window);
-            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
-            Assert.Equal(center, window.ActualWidths.Center, 0);
-            RenderShots.Save(window, "w2-drawer-library");
 
             Assert.True(window.PressKey(Key.F2));
             Settle(window);
@@ -142,38 +128,26 @@ public class NarrowTests
             Assert.True(window.PressKey(Key.Escape));
             Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
 
-            // Ctrl+F — 겹친 목록의 찾기 칸으로. 줄을 고르면 닫힌다.
+            // Ctrl+F — 위쪽의 찾기 칸으로. 찾은 줄을 고르면 창이 닫히고 그 줄로 간다.
             Assert.True(window.PressKey(Key.F, KeyModifiers.Control));
             Settle(window);
-            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
             Assert.True(window.SearchBox.IsFocused);
-            Assert.True(window.SelectLine("t2"));
-            Settle(window);
-            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            window.SearchFor("가만히");
+            Assert.True(window.PickSearchResult("t2"));
             Assert.Equal("line:t2", window.ShownOutline!.Line.LineId);
 
-            // 바깥을 눌러도 닫힌다 — 펴 두기로 한 것은 그대로다.
-            Assert.True(window.PressKey(Key.F3));
-            window.ClickOutsideDrawer();
-            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
-            Assert.True(window.LibraryOpen);
-            Assert.True(window.CatalogOpen);
+            // F3은 걷었다.
+            Assert.False(window.PressKey(Key.F3));
             window.Close();
         });
     }
 
     [Fact]
-    public void 좁은_창에서_띠와_접기는_겹친_칸을_여닫고_카탈로그의_항목을_누르면_닫고_아래_칸에_선다()
+    public void 좁은_창에서_카탈로그의_항목을_누르면_겹친_칸을_닫고_아래_칸에_선다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _) = Open(494, 750);
-
-            window.ClickLibraryFold(strip: true);
-            Assert.Equal(MainWindow.DrawerKind.Library, window.Drawer);
-            window.ClickLibraryFold(strip: false);
-            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
-            Assert.True(window.LibraryOpen);
 
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.AddFromCatalog("pose"));
@@ -185,7 +159,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 양쪽_칸을_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
+    public void 옆_칸을_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
     {
         HeadlessUi.Run(() =>
         {
@@ -193,16 +167,17 @@ public class NarrowTests
             File.WriteAllText(settings, """{ "window": { "width": 494, "height": 750, "left": 380, "right": 340, "catalog": 280, "inspectorRight": true } }""");
 
             (MainWindow window, _, _) = Open(494, 750, settings);
-            Assert.Equal((true, true, true), window.Compacted);
+            Assert.Equal((true, true), window.Compacted);
             Assert.True(window.ActualWidths.Center >= 320);
             Assert.True(window.InspectorAtBottom);
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Assert.True(window.PaneOpen);
             window.Close();
 
+            // 옛 설정의 왼쪽 칸(left)은 읽고 버린다.
             WindowLayout layout = ToolSettings.Load(settings).Window!;
-            Assert.Equal(380, layout.Left);
             Assert.True(layout.InspectorRight);
+            Assert.Equal(340, layout.Right);
             Assert.False(layout.CatalogClosed);
         });
     }
@@ -213,8 +188,8 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(420, 700);
             Assert.Equal(420, window.Bounds.Width, 0);
-            (double library, double center, double inspector, double catalog) = window.ActualWidths;
-            Assert.True(library + center + inspector + catalog <= 420 + 0.5, $"{library} + {center} + {inspector} + {catalog}");
+            (double center, double inspector, double catalog) = window.ActualWidths;
+            Assert.True(center + inspector + catalog <= 420 + 0.5, $"{center} + {inspector} + {catalog}");
             Assert.True(center >= 320);
 
             // 아래 칸이 열려도 대사 칸 · 타임라인 · 아래 칸이 저마다 굴린다.
@@ -255,18 +230,19 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 좁힌_목록의_연속_보기는_목록의_차례이고_건너뛴_대사를_센다()
+    public void 거르기를_켠_연속_보기는_걸린_줄의_차례이고_건너뛴_대사를_센다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _) = Open(494, 750);
             window.SetContinuousView(true);
 
-            // 「다인」으로 찾으면 t0 · t1 · t3 — t1의 뒤 t3 사이에 t2 하나를 건너뛴다.
-            window.SearchFor("다인");
+            // 표정이 있는 줄만 — t1 · t3, 그 사이에 t2 하나를 건너뛴다. t0(세우기만)은 빠진다.
+            window.SetKinds(CommandKind.Expression);
+            window.SetOnlyWithKind(true);
             Assert.True(window.SelectLine("t1"));
-            Assert.Equal(new[] { "t0", "t3" }, window.ShownNeighbors.Select(n => n.Line.Id));
-            Assert.Equal(new[] { 0, 1 }, window.ShownNeighbors.Select(n => n.Skipped));
+            Assert.Equal(new[] { "t3" }, window.ShownNeighbors.Select(n => n.Line.Id));
+            Assert.Equal(new[] { 1 }, window.ShownNeighbors.Select(n => n.Skipped));
             RenderShots.Save(window, "w4-continuous-skipped");
 
             Assert.True(window.GoToNeighbor("t3"));

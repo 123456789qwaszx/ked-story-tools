@@ -12,8 +12,8 @@ namespace St.App;
 
 /// <summary>
 /// 층의 할 일(K8 I4 — docs/PLAN.md §2.5 C7) — 연출 층 폴더를 열었을 때만 선다.
-/// 줄 목록의 딱지(다시 볼 것 · 박자 다시 놓을 것 · 연출 없음)와 그것으로 거르는 "할 일" 필터, 고른 줄의 옛 글과 새 글 · 「확인」,
-/// 손으로 고친 게임 yarn의 「덮어쓰기」(C6). 상태는 파일에 적지 않는다 — 두 층을 견주어 나온다(<see cref="EditSession.StateOf"/>).
+/// 줄의 딱지(다시 볼 것 · 박자 다시 놓을 것 · 연출 없음 — 위쪽의 줄 목록 · 찾은 줄)와 그것으로 거르는 "할 일"(「거르기 ▾」 — §2.23),
+/// 고른 줄의 옛 글과 새 글 · 「확인」, 손으로 고친 게임 yarn의 「덮어쓰기」(C6 — 위쪽의 경고 띠와 ☰). 상태는 파일에 적지 않는다 — 두 층을 견주어 나온다(<see cref="EditSession.StateOf"/>).
 /// </summary>
 public partial class MainWindow
 {
@@ -41,9 +41,9 @@ public partial class MainWindow
     private readonly WrapPanel _todoRow = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4, IsVisible = false };
     private readonly TextBlock _heldText = new() { FontSize = 12, Foreground = Palette.Warning, TextWrapping = TextWrapping.Wrap };
     private readonly Button _overwrite = new() { Content = "덮어쓰기", FontSize = 12, Padding = new Thickness(8, 3), HorizontalAlignment = HorizontalAlignment.Left };
-    private readonly StackPanel _heldBar = new() { Spacing = 4, IsVisible = false };
+    private readonly StackPanel _heldBar = new() { IsVisible = false };
 
-    /// <summary>"할 일" 필터에서 켜진 것 — 하나라도 켜면 그 할 일이 있는 줄만 목록에 선다.</summary>
+    /// <summary>"할 일" 필터에서 켜진 것 — 하나라도 켜면 Space · R · 찾기가 그 할 일이 있는 줄만 밟는다.</summary>
     internal IReadOnlySet<Todo> Todos => _todoButtons.Where(b => b.Value.Button.IsChecked == true).Select(b => b.Key).ToHashSet();
 
     /// <summary>고른 범위에서 그 할 일이 있는 줄의 수 — 단추에 적힌 수.</summary>
@@ -58,8 +58,8 @@ public partial class MainWindow
     /// <summary>덮어쓰기 단추가 서 있는가 — 손으로 고친 게임 yarn에 쓰지 못했을 때만.</summary>
     internal bool OverwriteShown => _heldBar.IsVisible && _overwrite.IsVisible;
 
-    /// <summary>"할 일" 필터와 덮어쓰기의 자리 — 줄 목록의 머리에 든다.</summary>
-    private IEnumerable<Control> BuildTodoControls()
+    /// <summary>"할 일" 단추의 줄 — 「거르기 ▾」에 든다.</summary>
+    private Control BuildTodoControls()
     {
         foreach ((Todo todo, string label) in TodoLabels)
         {
@@ -70,10 +70,20 @@ public partial class MainWindow
             _todoRow.Children.Add(button);
         }
 
+        return _todoRow;
+    }
+
+    /// <summary>손으로 고친 게임 yarn에 쓰지 못했을 때의 경고 띠 — 위쪽의 자리 막대 밑에 선다. 「덮어쓰기」는 ☰에도 있다.</summary>
+    private Control BuildHeldBar()
+    {
         _overwrite.Click += (_, _) => OverwriteGame();
+        _overwrite.Margin = new Thickness(8, 0, 0, 0);
+        _heldBar.Orientation = Orientation.Horizontal;
+        _heldBar.Margin = new Thickness(0, 6, 0, 0);
+        _heldText.VerticalAlignment = VerticalAlignment.Center;
         _heldBar.Children.Add(_heldText);
         _heldBar.Children.Add(_overwrite);
-        return [_todoRow, _heldBar];
+        return _heldBar;
     }
 
     private bool Has(LibraryLine line, Todo todo)
@@ -84,26 +94,11 @@ public partial class MainWindow
             _ => state.NoStaging,
         };
 
-    /// <summary>
-    /// 켜 둔 할 일이 있는 줄만 남긴다 — 켠 것이 없으면 그대로. <b>고른 줄은 할 일이 없어져도 남긴다</b>: 확인하거나 박자를 놓은
-    /// 그 줄이 목록에서 빠지면 가운데가 비어 연출이 사라진 것처럼 보인다. 다른 줄을 고르면 그때 빠진다.
-    /// </summary>
-    private IReadOnlyList<StoryEpisode> FilterTodo(IReadOnlyList<StoryEpisode> episodes, LibraryLine? keep)
-    {
-        IReadOnlySet<Todo> todos = Todos;
+    /// <summary>할 일 거르기가 켜져 있는가 — 연출 층을 열었고 하나라도 켰을 때.</summary>
+    private bool TodoFilterOn => _session?.Layers is not null && Todos.Count > 0;
 
-        if (_session?.Layers is null || todos.Count == 0)
-        {
-            return episodes;
-        }
-
-        bool Kept(LibraryLine line) => keep?.Id is { } id && line.Id == id && line.File.Script.Path == keep.File.Script.Path;
-
-        return episodes
-            .Select(e => e with { Lines = e.Lines.Where(l => Kept(l) || todos.Any(t => Has(l, t))).ToList() })
-            .Where(e => e.Lines.Count > 0)
-            .ToList();
-    }
+    /// <summary>켜 둔 할 일 가운데 하나라도 있는 줄인가 — 거르기가 꺼져 있으면 늘 그렇다.</summary>
+    private bool PassesTodo(LibraryLine line) => !TodoFilterOn || Todos.Any(t => Has(line, t));
 
     /// <summary>단추의 수와 덮어쓰기의 자리를 지금의 범위 · 지금의 합치기에 맞춘다.</summary>
     private void RefreshTodo(IReadOnlyList<LibraryLine> range)
@@ -229,7 +224,7 @@ public partial class MainWindow
     /// <summary>고른 줄을 확인한다 — 연출 층의 대사를 새 글로 갈아 적는다(되돌리기 한 칸). 볼 것이 없었으면 false.</summary>
     internal bool ConfirmLine()
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line)
+        if (_session is null || SelectedLine is not { } line)
         {
             return false;
         }
@@ -359,7 +354,7 @@ public partial class MainWindow
     /// <summary>보관소의 그 줄(LineId)의 연출을 고른 줄로 옮긴다 — 되돌리기 한 칸. 옮기지 못했으면 false.</summary>
     internal bool AdoptShelved(string lineId)
     {
-        if (_session is null || _lines.SelectedItem is not LibraryLine line
+        if (_session is null || SelectedLine is not { } line
             || ShelfLines.FirstOrDefault(e => CommandAddress.ShortLineId(e.Line.LineId) == lineId) is not { } entry)
         {
             return false;

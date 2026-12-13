@@ -8,7 +8,7 @@ using St.Authoring.Reading;
 namespace St.App;
 
 /// <summary>
-/// 점검(K11 M3 — docs/PLAN.md §2.8) — 대본 파일을 훑어 걸린 것을 세 곳에 보인다: 줄 목록의 「점검」 딱지와 그것으로 거르는 단추,
+/// 점검(K11 M3 — docs/PLAN.md §2.8) — 대본 파일을 훑어 걸린 것을 세 곳에 보인다: 줄의 「점검」 딱지(위쪽의 줄 목록 · 찾은 줄)와 그것으로 거르는 단추(「거르기 ▾」),
 /// 고른 줄 아래의 "점검 — …" 줄, 가운데에서 걸린 커맨드의 경고 딱지. 규칙은 도메인의 <see cref="StagingChecks"/>가 안다.
 /// </summary>
 public partial class MainWindow
@@ -19,7 +19,7 @@ public partial class MainWindow
     // 파일마다의 점검 — 대본이 바뀔 때만 다시 훑는다. 슬롯 칸이 쓰는 접은 차례(_slots)와 따로다 — 장면의 다른 파일도 셈해야 한다.
     private readonly Dictionary<string, (int Revision, StagingChecks Checks)> _checks = new(StringComparer.Ordinal);
 
-    /// <summary>"점검" 단추가 켜져 있는가 — 켜면 걸린 것이 있는 줄만 목록에 선다.</summary>
+    /// <summary>"점검" 단추가 켜져 있는가 — 켜면 Space · R · 찾기가 걸린 것이 있는 줄만 밟는다.</summary>
     internal bool CheckFilterOn => _checkFilter?.IsChecked == true;
 
     /// <summary>고른 범위에서 점검에 걸린 줄의 수 — 단추에 적힌 수.</summary>
@@ -36,11 +36,11 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>줄 목록 머리의 "점검" 단추.</summary>
+    /// <summary>「거르기 ▾」의 "점검" 단추.</summary>
     private ToggleButton BuildCheckFilter()
     {
         _checkFilter = new ToggleButton { Padding = new Thickness(8, 3), Content = _checkText, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
-        ToolTip.SetTip(_checkFilter, "켜면 점검에 걸린 줄만 보인다 — 사라진 슬롯을 부른다 · 세우지 않은 슬롯 · 덮는 화면을 여는데 안의 것이 숨어 있다 · 열지 않은 화면을 닫는다 · 세웠는데 열지 않았다");
+        ToolTip.SetTip(_checkFilter, "켜면 Space · R · 찾기가 점검에 걸린 줄만 밟는다 — 사라진 슬롯을 부른다 · 세우지 않은 슬롯 · 덮는 화면을 여는데 안의 것이 숨어 있다 · 열지 않은 화면을 닫는다 · 세웠는데 열지 않았다");
         _checkFilter.IsCheckedChanged += (_, _) => RefreshLibrary();
         return _checkFilter;
     }
@@ -61,21 +61,8 @@ public partial class MainWindow
     /// <summary>그 대사 줄에 걸린 것.</summary>
     private IReadOnlyList<CheckFinding> ChecksOf(LibraryLine line) => ChecksOf(line.File).ForDialogue(line.Read.Line);
 
-    /// <summary>켜 두었으면 걸린 것이 있는 줄만 남긴다 — 고른 줄은 남긴다(할 일 필터와 같다).</summary>
-    private IReadOnlyList<StoryEpisode> FilterChecks(IReadOnlyList<StoryEpisode> episodes, LibraryLine? keep)
-    {
-        if (!CheckFilterOn)
-        {
-            return episodes;
-        }
-
-        bool Kept(LibraryLine line) => keep?.Id is { } id && line.Id == id && line.File.Script.Path == keep.File.Script.Path;
-
-        return episodes
-            .Select(e => e with { Lines = e.Lines.Where(l => Kept(l) || ChecksOf(l).Count > 0).ToList() })
-            .Where(e => e.Lines.Count > 0)
-            .ToList();
-    }
+    /// <summary>점검에 걸린 줄인가 — 거르기가 꺼져 있으면 늘 그렇다.</summary>
+    private bool PassesChecks(LibraryLine line) => !CheckFilterOn || ChecksOf(line).Count > 0;
 
     /// <summary>단추의 수를 지금의 범위에 맞춘다.</summary>
     private void RefreshChecks(IReadOnlyList<LibraryLine> range)
@@ -112,7 +99,7 @@ public partial class MainWindow
     /// <summary>가운데에서 걸린 커맨드의 끝에 붙는 경고 딱지. 걸린 것이 없으면 null.</summary>
     private Control? CheckChip(int source)
     {
-        if (_lines.SelectedItem is not LibraryLine line || ChecksOf(line.File).At(source) is not { Count: > 0 } found)
+        if (SelectedLine is not { } line || ChecksOf(line.File).At(source) is not { Count: > 0 } found)
         {
             return null;
         }

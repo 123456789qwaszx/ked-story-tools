@@ -63,7 +63,7 @@ public class LayersTests
 
             // 열면서 합쳤다 — 새 줄이 연출 층에 들어와 목록에 선다.
             Assert.True(window.TodoShown);
-            Assert.Equal(new string?[] { "ln_a1", "ln_a3", "ln_a2" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a1", "ln_a3", "ln_a2" }, window.StepLines.Select(l => l.Id));
             Assert.Equal(1, window.TodoCounts[MainWindow.Todo.Review]);
             Assert.Equal(1, window.TodoCounts[MainWindow.Todo.Beats]);
             Assert.Equal(1, window.TodoCounts[MainWindow.Todo.NoStaging]);
@@ -71,17 +71,17 @@ public class LayersTests
             RenderShots.Save(window, "k8-i4-todo");
 
             window.SetTodos(MainWindow.Todo.Review);
-            Assert.Equal(new string?[] { "ln_a2" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a2" }, window.StepLines.Select(l => l.Id));
 
             window.SetTodos(MainWindow.Todo.NoStaging);
-            Assert.Equal(new string?[] { "ln_a3" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a3" }, window.StepLines.Select(l => l.Id));
 
             // 둘을 켜면 어느 하나라도 있는 줄.
             window.SetTodos(MainWindow.Todo.Review, MainWindow.Todo.NoStaging);
-            Assert.Equal(new string?[] { "ln_a3", "ln_a2" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a3", "ln_a2" }, window.StepLines.Select(l => l.Id));
 
             window.SetTodos();
-            Assert.Equal(3, window.VisibleLines.Count);
+            Assert.Equal(3, window.StepLines.Count);
         });
     }
 
@@ -94,7 +94,7 @@ public class LayersTests
 
             Assert.False(window.TodoShown);
             Assert.False(window.OverwriteShown);
-            Assert.Equal(2, window.VisibleLines.Count);
+            Assert.Equal(2, window.StepLines.Count);
             Assert.True(window.SelectLine("ln_a2"));
             Assert.Null(window.ShownReview);
             Assert.False(window.ConfirmLine());
@@ -315,14 +315,14 @@ public class LayersTests
 
             // 확인하면 다시 볼 것이 아니게 된다 — 그래도 고른 채로 남아 가운데가 비지 않는다.
             Assert.True(window.ConfirmLine());
-            Assert.Equal(new string?[] { "ln_a2" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a2" }, window.StepLines.Select(l => l.Id));
             Assert.Equal(commands, window.ShownOutline!.Steps.Sum(s => s.Commands.Count));
 
             // 다른 줄로 옮기면 그때 빠진다.
             window.SetTodos(MainWindow.Todo.Review, MainWindow.Todo.NoStaging);
             Assert.True(window.SelectLine("ln_a3"));
             window.SetTodos(MainWindow.Todo.NoStaging);
-            Assert.Equal(new string?[] { "ln_a3" }, window.VisibleLines.Select(l => l.Id));
+            Assert.Equal(new string?[] { "ln_a3" }, window.StepLines.Select(l => l.Id));
         });
     }
 }

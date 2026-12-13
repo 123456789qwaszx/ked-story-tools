@@ -87,11 +87,11 @@ public partial class MainWindow
     }
 
     /// <summary>카탈로그 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
-    internal double CatalogWidth => CatalogShowing && _body.ColumnDefinitions[6].Width.Value > 0 ? _body.ColumnDefinitions[6].Width.Value : _catalogWidth;
+    internal double CatalogWidth => CatalogShowing && _body.ColumnDefinitions[4].Width.Value > 0 ? _body.ColumnDefinitions[4].Width.Value : _catalogWidth;
 
     private Control BuildCatalogPanel()
     {
-        _body.ColumnDefinitions[6].MinWidth = CatalogMin;
+        _body.ColumnDefinitions[4].MinWidth = CatalogMin;
         Button fold = new() { Content = "접기", Padding = new Thickness(8, 2), FontSize = 11 };
         fold.Click += (_, _) => SetCatalogOpen(false);
         ToolTip.SetTip(fold, "F2 — 카탈로그 칸을 접고 편다");
@@ -356,9 +356,9 @@ public partial class MainWindow
     // 열이 서 있었으면 그 폭(가름대로 끈 것)을 기억한다 — 접거나 숨기기 전에.
     private void CaptureCatalogWidth()
     {
-        if (_body.ColumnDefinitions[6].Width.Value > 0)
+        if (_body.ColumnDefinitions[4].Width.Value > 0)
         {
-            _catalogWidth = _body.ColumnDefinitions[6].Width.Value;
+            _catalogWidth = _body.ColumnDefinitions[4].Width.Value;
         }
     }
 
@@ -371,9 +371,9 @@ public partial class MainWindow
             CaptureCatalogWidth();
         }
 
-        _body.ColumnDefinitions[5].Width = new GridLength(showing ? 4 : 0);
-        _body.ColumnDefinitions[6].MinWidth = showing ? CatalogMin : 0;
-        _body.ColumnDefinitions[6].Width = new GridLength(showing ? _catalogWidth : 0);
+        _body.ColumnDefinitions[3].Width = new GridLength(showing ? 4 : 0);
+        _body.ColumnDefinitions[4].MinWidth = showing ? CatalogMin : 0;
+        _body.ColumnDefinitions[4].Width = new GridLength(showing ? _catalogWidth : 0);
 
         if (_catalogColumn is not null && _drawerKind != DrawerKind.Catalog)
         {
@@ -417,7 +417,7 @@ public partial class MainWindow
 
         if (CatalogShowing)
         {
-            _body.ColumnDefinitions[6].Width = new GridLength(width);
+            _body.ColumnDefinitions[4].Width = new GridLength(width);
         }
 
         ApplyCompact();

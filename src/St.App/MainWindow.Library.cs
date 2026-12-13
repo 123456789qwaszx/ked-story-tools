@@ -2,69 +2,67 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Ked.Presentation.Core;
 using St.App.Views;
-using St.Authoring.Editing;
 using St.Authoring.Reading;
 
 namespace St.App;
 
+/// <summary>
+/// 위쪽의 자리 막대(docs/PLAN.md §2.23 — 왼쪽의 줄 목록 칸을 걷었다). 왼쪽에서부터 <b>챕터 ▾ / 장면 ▾ / 에피소드 ▾</b> · 「n/m줄 ▾」(그 에피소드의 줄 목록) · ↑ ↓,
+/// 오른쪽에 「거르기 ▾」(고른 종류가 있는 줄만 · 점검 · 할 일)와 찾기 칸(쳐 넣으면 밑에 찾은 줄이 뜬다 — 범위는 에피소드 · 장면 · 챕터 · 전체).
+/// 고른 줄은 하나다(<see cref="SelectedLine"/>) — 고르는 칸은 그 줄의 자리를 따른다. 챕터 · 장면 · 에피소드를 고르면 그 첫 줄로 간다.
+/// Space · R은 이야기 차례로 간다 — 거르기를 켜면 걸린 줄만 밟는다.
+/// </summary>
 public partial class MainWindow
 {
     private const int ExcerptLength = 34;
 
-    private readonly ComboBox _chapters = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ComboBox _scenes = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly ComboBox _episodes = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
-    private readonly TextBox _search = new() { PlaceholderText = "줄 찾기 — 대사 글 · 화자 · LineId" };
+    // 찾은 줄은 이만큼까지만 늘어놓는다 — 넘치면 범위를 좁히거나 더 적게 알린다.
+    private const int MaxResults = 200;
+
+    private readonly ComboBox _chapters = Picker("챕터");
+    private readonly ComboBox _scenes = Picker("장면");
+    private readonly ComboBox _episodes = Picker("에피소드");
+
+    private readonly TextBox _search = new() { PlaceholderText = "줄 찾기 (Ctrl+F)", Width = 200, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Popup _searchPopup = new() { Placement = PlacementMode.BottomEdgeAlignedRight, IsLightDismissEnabled = true };
+    private readonly ListBox _results = new();
+    private readonly TextBlock _resultCount = new() { FontSize = 11, Foreground = Palette.Faint, Margin = new Thickness(2, 4) };
     private readonly Dictionary<SearchScope, ToggleButton> _scopeButtons = [];
-    private readonly List<Control> _chapterRow = [];
-    private readonly List<Control> _sceneRows = [];
     private SearchScope _scope;
 
-    // 줄 목록 칸 — 접히는 옆 칸(§2.17 L3). 접으면 왼쪽에 좁은 띠(› 목록)가 남는다.
-    private const double LibraryMin = 240;
-    private SidePanel? _libraryPanel;
+    private readonly Button _lineCount = SmallButton("—");
+    private readonly ListBox _episodeList = new();
+    private readonly Flyout _episodeFlyout = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
+    private readonly Button _prevLine = SmallButton("↑");
+    private readonly Button _nextLine = SmallButton("↓");
+
+    private readonly Button _filterButton = SmallButton("거르기 ▾");
 
     private readonly Dictionary<CommandKind, ToggleButton> _kindButtons = [];
     private readonly CheckBox _onlyWithKind = new() { Content = "고른 종류가 있는 줄만", FontSize = 12 };
 
-    // 종류 단추(여섯)의 자리 — 가운데 머리의 자리 글 뒤. 좁으면 다음 줄로 넘긴다.
+    // 종류 단추(여섯)의 자리 — 가운데 머리. 좁으면 다음 줄로 넘긴다.
     private readonly WrapPanel _kindBar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
-    private readonly ListBox _lines = new();
-    private readonly TextBlock _listCount = new() { FontSize = 11, Foreground = Palette.Dim };
 
     private bool _refreshing;
 
-    // 접어 둔 머리 — 에피소드는 Id, 장면 · 챕터는 SceneKey · ChapterKey. 머리만 보인다.
-    private readonly HashSet<string> _collapsed = new(StringComparer.Ordinal);
+    // 고른 줄 — 하나다. 고르는 칸(챕터 · 장면 · 에피소드)은 이 줄의 자리를 따른다. 에피소드에 줄이 없으면 null.
+    private LibraryLine? _currentLine;
 
     private static readonly (SearchScope Scope, string Label)[] ScopeLabels =
     [
+        (SearchScope.Episode, "에피소드"),
         (SearchScope.Scene, "장면"),
         (SearchScope.Chapter, "챕터"),
         (SearchScope.All, "전체"),
     ];
 
-    // 마지막으로 고른 줄 — 에피소드의 머리를 눌러 접고 펼 때 고른 줄을 돌려놓는다.
-    private LibraryLine? _currentLine;
-
-    /// <summary>목록의 에피소드 머리 — 그 아래에 그 에피소드의 줄이 선다.</summary>
-    private sealed record EpisodeHeader(StoryEpisode Episode, int Total, bool Collapsed);
-
-    /// <summary>목록의 장면 머리 — 범위가 장면이 아닐 때(§2.17 L2).</summary>
-    private sealed record SceneHeader(SceneHits Hits, bool Collapsed);
-
-    /// <summary>목록의 챕터 머리 — 범위가 전체일 때.</summary>
-    private sealed record ChapterHeader(StoryChapter Chapter, int Shown, bool Collapsed);
-
-    private static string SceneKey(StoryChapter chapter, StoryScene scene) => $"scene:{chapter.Id}/{scene.Id}";
-
-    private static string ChapterKey(StoryChapter chapter) => $"chapter:{chapter.Id}";
-
-    /// <summary>찾는 범위 — 장면 · 챕터 · 전체(§2.17 L2).</summary>
+    /// <summary>찾는 범위 — 에피소드 · 장면 · 챕터 · 전체(§2.23). 설정에 남는다.</summary>
     internal SearchScope Scope => _scope;
 
     /// <summary>종류 필터에서 켜진 종류. 처음에는 모두 켜져 있다.</summary>
@@ -77,78 +75,76 @@ public partial class MainWindow
             ? Library.Chapters[_chapters.SelectedIndex]
             : null;
 
-    /// <summary>고른 장면 — 그 장면의 에피소드가 한 번에 목록에 선다.</summary>
+    /// <summary>고른 장면.</summary>
     internal StoryScene? Scene
         => Chapter is { } chapter && _scenes.SelectedIndex >= 0 && _scenes.SelectedIndex < chapter.Scenes.Count
             ? chapter.Scenes[_scenes.SelectedIndex]
             : null;
 
-    /// <summary>하나만 골라 보는 에피소드. "전체"면 null.</summary>
+    /// <summary>고른 에피소드.</summary>
     internal StoryEpisode? Episode
-        => Scene is { } scene && _episodes.SelectedIndex >= 1 && _episodes.SelectedIndex <= scene.Episodes.Count
-            ? scene.Episodes[_episodes.SelectedIndex - 1]
+        => Scene is { } scene && _episodes.SelectedIndex >= 0 && _episodes.SelectedIndex < scene.Episodes.Count
+            ? scene.Episodes[_episodes.SelectedIndex]
             : null;
 
-    /// <summary>목록에 선 장면마다의 찾은 것 — 찾기와 필터를 지난 줄만 든 채로.</summary>
-    internal IReadOnlyList<SceneHits> ListedScenes { get; private set; } = [];
+    /// <summary>고른 줄 — 가운데에 편 줄. 없으면 null.</summary>
+    internal LibraryLine? SelectedLine => _currentLine;
 
-    /// <summary>목록에 선 에피소드 — 찾기와 필터를 지난 줄만 든 채로.</summary>
-    internal IReadOnlyList<StoryEpisode> ListedEpisodes => [.. ListedScenes.SelectMany(h => h.Episodes)];
+    /// <summary>고른 에피소드의 줄 — 「n/m줄 ▾」의 목록.</summary>
+    internal IReadOnlyList<LibraryLine> EpisodeLines => Episode?.Lines ?? [];
 
-    /// <summary>목록에 보이는 줄 — 에피소드의 차례대로.</summary>
-    internal IReadOnlyList<LibraryLine> ListedLines => ListedEpisodes.SelectMany(e => e.Lines).ToList();
+    /// <summary>Space · R이 밟는 줄 — 이야기 차례, 거르기를 켰으면 걸린 줄만(고른 줄은 남긴다).</summary>
+    internal IReadOnlyList<LibraryLine> StepLines => [.. StepOrder().Select(p => p.Line)];
 
-    private Control BuildLibraryPanel()
+    /// <summary>찾기 칸 밑에 뜬 찾은 줄 — 이야기 차례.</summary>
+    internal IReadOnlyList<StoryPlace> SearchResults { get; private set; } = [];
+
+    /// <summary>찾은 줄의 창이 떠 있는가.</summary>
+    internal bool SearchOpen => _searchPopup.IsOpen;
+
+    /// <summary>「n/m줄」의 글.</summary>
+    internal string LineCountText => _lineCount.Content as string ?? string.Empty;
+
+    /// <summary>「거르기 ▾」의 글 — 켠 것이 있으면 그 수.</summary>
+    internal string FilterText => _filterButton.Content as string ?? string.Empty;
+
+    /// <summary>↑ · ↓ 단추 — 시험이 누른다.</summary>
+    internal Button PrevLineButton => _prevLine;
+
+    internal Button NextLineButton => _nextLine;
+
+    /// <summary>찾기 칸 — 시험이 포커스를 주고 키를 누른다.</summary>
+    internal TextBox SearchBox => _search;
+
+    /// <summary>종류 단추 — 시험이 포커스를 주고 키를 누른다.</summary>
+    internal ToggleButton KindButton(CommandKind kind) => _kindButtons[kind];
+
+    /// <summary>거르기가 켜져 있는가 — 고른 종류가 있는 줄만 · 점검 · 할 일. 켜면 Space · R · 찾기가 걸린 줄만 밟는다.</summary>
+    internal bool FilterOn => _onlyWithKind.IsChecked == true || CheckFilterOn || TodoFilterOn;
+
+    // 거르기에 걸리는 줄인가 — 켠 것 모두에.
+    private bool Passes(LibraryLine line)
+        => (_onlyWithKind.IsChecked != true || Kinds.Any(k => line.Count(k) > 0)) && PassesChecks(line) && PassesTodo(line);
+
+    private static ComboBox Picker(string what)
+    {
+        ComboBox picker = new() { MinWidth = 70, MaxWidth = 220, FontSize = 12, Padding = new Thickness(6, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(picker, $"{what}를 고르면 그 첫 줄로 간다");
+        return picker;
+    }
+
+    private static Button SmallButton(string text)
+        => new() { Content = text, FontSize = 12, Padding = new Thickness(7, 2), MinHeight = 0, VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>위쪽의 자리 막대 — 왼쪽에 고르는 칸들, 오른쪽에 거르기와 찾기. 그 밑에 덮어쓰기의 경고 띠(있을 때만).</summary>
+    private Control BuildLocationBar()
     {
         _chapters.SelectionChanged += (_, _) => OnChapterPicked();
         _scenes.SelectionChanged += (_, _) => OnScenePicked();
-        _episodes.SelectionChanged += (_, _) => RefreshLibrary();
-        _search.TextChanged += (_, _) => RefreshLibrary();
+        _episodes.SelectionChanged += (_, _) => OnEpisodePicked();
         _onlyWithKind.IsCheckedChanged += (_, _) => RefreshLibrary();
-        _lines.SelectionChanged += (_, _) =>
-        {
-            if (_refreshing)
-            {
-                return;
-            }
 
-            // 머리는 고르는 줄이 아니다 — 누르면 접고 편다.
-            switch (_lines.SelectedItem)
-            {
-                case EpisodeHeader header:
-                    ToggleEpisode(header.Episode.Id);
-                    return;
-                case SceneHeader header:
-                    ToggleHeader(SceneKey(header.Hits.Chapter, header.Hits.Scene));
-                    return;
-                case ChapterHeader header:
-                    ToggleHeader(ChapterKey(header.Chapter));
-                    return;
-            }
-
-            _currentLine = _lines.SelectedItem as LibraryLine;
-            ShowSelectedLine();
-
-            // 좁은 창의 겹친 칸에서 줄을 골랐다 — 닫고 가운데를 보인다. 고르는 중의 목록을 떼지 않게 한 박자 뒤에.
-            if (_drawerKind == DrawerKind.Library && _currentLine is not null)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.Post(() => CloseDrawer());
-            }
-        };
-
-        // 목록을 갈아 끼우는 사이에 틀이 빈 항목으로 불릴 수 있다.
-        _lines.ItemTemplate = new FuncDataTemplate<object>(
-            (item, _) => item switch
-            {
-                EpisodeHeader header => BuildEpisodeRow(header),
-                SceneHeader header => BuildSceneRow(header),
-                ChapterHeader header => BuildChapterRow(header),
-                LibraryLine line => BuildLineRow(line, _session?.IsEdited(line) == true),
-                _ => new Control(),
-            },
-            supportsRecycling: false);
-
-        // 종류 단추는 가운데 머리에 선다(§2.17 L4) — 줄 보기 · 타임라인을 정하는 스위치라 목록 칸을 접어도 보여야 한다.
+        // 종류 단추는 가운데 머리에 선다(§2.17 L4).
         foreach (CommandKind kind in DirectorKinds)
         {
             ToggleButton button = new()
@@ -163,144 +159,231 @@ public partial class MainWindow
                 },
             };
 
-            button.IsCheckedChanged += (_, _) =>
-            {
-                RefreshLibrary();
-                ShowSelectedLine();
-            };
-
+            button.IsCheckedChanged += (_, _) => RefreshLibrary();
             _kindButtons.Add(kind, button);
             _kindBar.Children.Add(button);
         }
 
-        // 찾는 범위 — 하나만 켜진다. 범위마다 고르는 칸이 준다(장면: 챕터 · 장면 · 에피소드 / 챕터: 챕터 / 전체: 없음).
-        StackPanel scopes = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 0, 0, 4) };
+        // 「n/m줄 ▾」 — 그 에피소드의 줄을 늘어놓는다. 누르면 그 줄로.
+        _episodeList.ItemTemplate = new FuncDataTemplate<StoryPlace>((place, _) => place is null ? new Control() : BuildLineRow(place.Line, _session?.IsEdited(place.Line) == true), supportsRecycling: false);
+        _episodeList.Tapped += (_, _) => PickFrom(_episodeList, () => _episodeFlyout.Hide());
+        _episodeList.KeyDown += (_, e) => PickOnEnter(_episodeList, e, () => _episodeFlyout.Hide());
+        _episodeFlyout.Content = new Border { Width = 400, MaxHeight = 440, Child = new ScrollViewer { Content = _episodeList } };
+        _episodeFlyout.Opening += (_, _) => FillEpisodeList();
+        _lineCount.Flyout = _episodeFlyout;
+        ToolTip.SetTip(_lineCount, "이 에피소드의 몇째 줄인가 — 누르면 줄을 늘어놓는다");
+
+        _prevLine.Click += (_, _) => StepLine(-1);
+        _nextLine.Click += (_, _) => StepLine(+1);
+        ToolTip.SetTip(_prevLine, "앞 줄 (R)");
+        ToolTip.SetTip(_nextLine, "다음 줄 (Space)");
+
+        // 「거르기 ▾」 — 고른 종류가 있는 줄만 · 점검 · 할 일(연출 층을 열었을 때만).
+        _filterButton.Flyout = new Flyout
+        {
+            Placement = PlacementMode.BottomEdgeAlignedRight,
+            Content = new StackPanel
+            {
+                Spacing = 8,
+                Width = 300,
+                Children =
+                {
+                    new TextBlock { Text = "켜면 Space · R · 찾기가 걸린 줄만 밟는다", FontSize = 11, Foreground = Palette.Faint, TextWrapping = TextWrapping.Wrap },
+                    _onlyWithKind,
+                    BuildCheckFilter(),
+                    BuildTodoControls(),
+                },
+            },
+        };
+        ToolTip.SetTip(_filterButton, "거르기 — 고른 종류가 있는 줄만 · 점검에 걸린 줄 · 할 일. 수는 이 챕터의 것");
+
+        BuildSearch();
+
+        WrapPanel left = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
+        left.Children.Add(_chapters);
+        left.Children.Add(Slash());
+        left.Children.Add(_scenes);
+        left.Children.Add(Slash());
+        left.Children.Add(_episodes);
+        left.Children.Add(new Border { Width = 6 });
+        left.Children.Add(_lineCount);
+        left.Children.Add(_prevLine);
+        left.Children.Add(_nextLine);
+
+        StackPanel right = new() { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Children = { _filterButton, _search, _searchPopup } };
+
+        // 찾기는 늘 오른쪽 끝 — 고르는 칸들이 남은 폭에서 줄을 넘긴다. 좁은 창이면 찾기 칸이 준다.
+        DockPanel.SetDock(right, Dock.Right);
+        DockPanel row = new() { LastChildFill = true, Children = { right, left } };
+        row.SizeChanged += (_, e) => _search.Width = e.NewSize.Width < 640 ? 130 : 220;
+
+        return new StackPanel { Children = { row, BuildHeldBar() } };
+
+        static TextBlock Slash() => new() { Text = "/", Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    // 찾기 칸 — 쳐 넣으면 밑에 찾은 줄이 뜬다. ↓로 목록에, Enter로 고른(없으면 첫) 줄에, Esc로 닫는다.
+    private void BuildSearch()
+    {
+        StackPanel scopes = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
         _scope = _settings.ListScope;
 
         foreach ((SearchScope scope, string label) in ScopeLabels)
         {
-            ToggleButton button = new() { IsChecked = scope == _scope, Padding = new Thickness(10, 3), Content = new TextBlock { Text = label, FontSize = 12 } };
+            ToggleButton button = new() { IsChecked = scope == _scope, Padding = new Thickness(8, 2), Content = new TextBlock { Text = label, FontSize = 11 } };
             button.Click += (_, _) => SetScope(scope);
             _scopeButtons.Add(scope, button);
             scopes.Children.Add(button);
         }
 
-        ToolTip.SetTip(scopes, "찾는 범위 — 고른 장면 하나 · 고른 챕터의 모든 장면 · 대본 전체. 찾는 말을 비우면 그 범위가 모두 펼쳐진다");
+        ToolTip.SetTip(scopes, "찾는 범위 — 지금의 에피소드 · 장면 · 챕터 · 대본 전체");
 
-        Grid pickers = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto") };
-        AddPicker(pickers, 0, "범위", scopes);
-        _chapterRow.AddRange(AddPicker(pickers, 1, "챕터", _chapters));
-        _sceneRows.AddRange(AddPicker(pickers, 2, "장면", _scenes));
-        _sceneRows.AddRange(AddPicker(pickers, 3, "에피소드", _episodes));
-        RefreshPickerRows();
-
-        StackPanel head = new()
+        _results.ItemTemplate = new FuncDataTemplate<StoryPlace>((place, _) => place is null ? new Control() : BuildResultRow(place), supportsRecycling: false);
+        _results.Tapped += (_, _) => PickFrom(_results, CloseSearch);
+        _results.KeyDown += (_, e) =>
         {
-            Spacing = 6,
-            Margin = new Thickness(8, 8, 8, 4),
-            Children = { pickers, _search, _onlyWithKind, BuildCheckFilter() },
-        };
-
-        // 연출 층을 열었을 때만 서는 "할 일" 필터와 덮어쓰기(K8 I4).
-        head.Children.AddRange(BuildTodoControls());
-        head.Children.Add(_listCount);
-        DockPanel.SetDock(head, Dock.Top);
-
-        _libraryPanel = new SidePanel(_body.ColumnDefinitions[0], _body.ColumnDefinitions[1], LibraryMin, "목록", onRight: false, "F3", new DockPanel { Children = { head, _lines } })
-        {
-            // 좁은 창에서는 띠 · 접기가 겹친 칸을 여닫는다(§2.21 W2).
-            OpenDrawer = () => OpenLibraryDrawer(),
-            CloseDrawer = () => CloseDrawer(),
-        };
-        return _libraryPanel.View;
-    }
-
-    /// <summary>접힌 띠가 서 있는가.</summary>
-    internal bool LibraryStripShown => _libraryPanel!.StripShown;
-
-    /// <summary>칸 머리의 접기(‹) · 접힌 띠를 누른 것과 같다(시험 손잡이).</summary>
-    internal void ClickLibraryFold(bool strip) => _libraryPanel!.Click(strip);
-
-    /// <summary>줄 목록 칸이 펴져 있는가.</summary>
-    internal bool LibraryOpen => _libraryPanel!.IsOpen;
-
-    /// <summary>줄 목록 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
-    internal double LibraryWidth => _libraryPanel!.Width;
-
-    /// <summary>줄 목록 칸을 펴거나 접는다(§2.17 L3 — F3 · 칸 머리의 ‹ · 접힌 띠). 접으면 좁은 띠가 남는다. 접어도 고른 줄과 Space · R은 그대로다.</summary>
-    internal void SetLibraryOpen(bool open)
-    {
-        _libraryPanel!.SetOpen(open);
-        ApplyCompact();
-    }
-
-    // F3 — 좁은 창이면 겹친 칸을 여닫고, 아니면 칸을 펴고 접는다.
-    private bool ToggleLibrary()
-    {
-        if (_libraryPanel!.Compact)
-        {
-            if (_drawerKind == DrawerKind.Library)
+            if (e.Key == Key.Escape)
             {
-                CloseDrawer();
-            }
-            else
-            {
-                OpenLibraryDrawer();
+                CloseSearch();
+                _search.Focus();
+                e.Handled = true;
+                return;
             }
 
-            return true;
-        }
-
-        SetLibraryOpen(!LibraryOpen);
-        return true;
-    }
-
-    // Ctrl+F — 접혀 있으면 펴고 찾기 칸에 들어간다. 적어 둔 말은 모두 골라 바로 새로 적을 수 있게.
-    private bool FocusSearch()
-    {
-        // 좁은 창이면 겹친 칸으로 — 칸을 펴 두기로 바꾸지 않는다.
-        if (!OpenLibraryDrawer())
-        {
-            SetLibraryOpen(true);
-        }
-
-        _search.SelectAll();
-        return _search.Focus();
-    }
-
-    private static Control[] AddPicker(Grid grid, int row, string label, Control picker)
-    {
-        TextBlock caption = new()
-        {
-            Text = label,
-            FontSize = 12,
-            Foreground = Palette.Dim,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
+            PickOnEnter(_results, e, CloseSearch);
         };
-        picker.Margin = new Thickness(0, 0, 0, 4);
 
-        Grid.SetRow(caption, row);
-        Grid.SetRow(picker, row);
-        Grid.SetColumn(picker, 1);
-        grid.Children.Add(caption);
-        grid.Children.Add(picker);
-        return [caption, picker];
+        _searchPopup.PlacementTarget = _search;
+        _searchPopup.Child = new Border
+        {
+            Background = Palette.Panel,
+            BorderBrush = Palette.Line,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6),
+            Width = 440,
+            MaxHeight = 460,
+            Child = new DockPanel
+            {
+                Children =
+                {
+                    Docked(scopes, Dock.Top),
+                    Docked(_resultCount, Dock.Top),
+                    new ScrollViewer { Content = _results },
+                },
+            },
+        };
+
+        _search.TextChanged += (_, _) => RefreshSearch(open: true);
+        _search.GotFocus += (_, _) => RefreshSearch(open: true);
+        _search.KeyDown += (_, e) =>
+        {
+            switch (e.Key)
+            {
+                case Key.Escape when _searchPopup.IsOpen:
+                    CloseSearch();
+                    e.Handled = true;
+                    break;
+                case Key.Down when SearchResults.Count > 0:
+                    _results.SelectedIndex = 0;
+                    _results.ContainerFromIndex(0)?.Focus();
+                    e.Handled = true;
+                    break;
+                case Key.Enter when SearchResults.Count > 0:
+                    GoTo(_results.SelectedItem as StoryPlace ?? SearchResults[0]);
+                    CloseSearch();
+                    e.Handled = true;
+                    break;
+            }
+        };
+
+        static Control Docked(Control control, Dock dock)
+        {
+            DockPanel.SetDock(control, dock);
+            return control;
+        }
     }
 
-    private void RefreshPickerRows()
+    // 찾은 줄 하나 — 위에 자리(챕터 · 장면 › 에피소드), 아래에 줄 목록과 같은 줄.
+    private Control BuildResultRow(StoryPlace place)
     {
-        _chapterRow.ForEach(c => c.IsVisible = _scope != SearchScope.All);
-        _sceneRows.ForEach(c => c.IsVisible = _scope == SearchScope.Scene);
+        string where = _scope == SearchScope.All
+            ? $"{place.Chapter.Name} › {place.Scene.Name} › {place.Episode.Title}"
+            : $"{place.Scene.Name} › {place.Episode.Title}";
+
+        return new StackPanel
+        {
+            Spacing = 1,
+            Children =
+            {
+                new TextBlock { Text = where, FontSize = 10, Foreground = Palette.Faint, TextTrimming = TextTrimming.CharacterEllipsis },
+                BuildLineRow(place.Line, _session?.IsEdited(place.Line) == true),
+            },
+        };
     }
 
-    /// <summary>
-    /// 찾는 범위를 바꾼다 — 설정에 남는다. 고른 줄이 있으면 그 줄은 그대로 고른 채다(새 범위의 고르는 칸을 그 줄의 자리로 옮긴다).
-    /// 범위 단추를 누른 것과 같다.
-    /// </summary>
+    // 목록에서 고른 자리로 간다 — 누르기 · Enter.
+    private void PickFrom(ListBox list, Action close)
+    {
+        if (list.SelectedItem is StoryPlace place)
+        {
+            close();
+            GoTo(place);
+        }
+    }
+
+    private void PickOnEnter(ListBox list, KeyEventArgs e, Action close)
+    {
+        if (e.Key == Key.Enter)
+        {
+            PickFrom(list, close);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>찾기 칸의 말로 찾은 줄을 다시 채운다 — 말이 비면 창을 닫는다. <paramref name="open"/>이면 창을 연다.</summary>
+    private void RefreshSearch(bool open)
+    {
+        string text = _search.Text ?? string.Empty;
+
+        if (Library is null || string.IsNullOrWhiteSpace(text))
+        {
+            SearchResults = [];
+            _results.ItemsSource = null;
+            _searchPopup.IsOpen = false;
+            return;
+        }
+
+        IReadOnlySet<CommandKind>? kinds = _onlyWithKind.IsChecked == true ? Kinds : null;
+        SearchResults = [.. Library.Find(text, _scope, Chapter?.Id, Scene?.Id, Episode?.Id, kinds).Where(p => PassesChecks(p.Line) && PassesTodo(p.Line))];
+        _results.ItemsSource = SearchResults.Take(MaxResults).ToList();
+        _resultCount.Text = SearchResults.Count == 0 ? "찾은 줄이 없다"
+            : SearchResults.Count > MaxResults ? $"{SearchResults.Count}줄 — 앞의 {MaxResults}줄만 보인다(범위를 좁히거나 더 적는다)"
+            : $"{SearchResults.Count}줄 — 누르거나 Enter로 간다";
+
+        if (open)
+        {
+            _searchPopup.IsOpen = true;
+        }
+    }
+
+    private void CloseSearch() => _searchPopup.IsOpen = false;
+
+    // 「n/m줄 ▾」의 목록 — 지금의 에피소드의 줄, 고른 줄에 선다.
+    private void FillEpisodeList()
+    {
+        List<StoryPlace> places = [.. Library?.StoryLines.Where(p => SamePlace(p.Episode, p.Scene, p.Chapter)) ?? []];
+        _episodeList.ItemsSource = places;
+        _episodeList.SelectedItem = places.FirstOrDefault(p => p.Line == _currentLine);
+    }
+
+    // 그 자리가 지금 고른 챕터 · 장면 · 에피소드인가.
+    private bool SamePlace(StoryEpisode episode, StoryScene scene, StoryChapter chapter)
+        => episode.Id == Episode?.Id && scene.Id == Scene?.Id && chapter.Id == Chapter?.Id;
+
+    /// <summary>찾는 범위를 바꾼다 — 설정에 남는다. 범위 단추를 누른 것과 같다.</summary>
     internal void SetScope(SearchScope scope)
     {
-        StoryPlace? place = CurrentPlace;
         _scope = scope;
 
         foreach ((SearchScope each, ToggleButton button) in _scopeButtons)
@@ -308,50 +391,33 @@ public partial class MainWindow
             button.IsChecked = each == scope;
         }
 
-        RefreshPickerRows();
-
         if (_settings.ListScope != scope)
         {
             _settings.ListScope = scope;
             _settings.Save(_settingsPath);
         }
 
-        if (place is not null && scope != SearchScope.All && Chapter?.Id != place.Chapter.Id)
-        {
-            SelectChapter(place.Chapter.Id);
-        }
-
-        if (place is not null && scope == SearchScope.Scene)
-        {
-            if (Scene?.Id != place.Scene.Id)
-            {
-                SelectScene(place.Scene.Id);
-            }
-
-            if (Episode is not null && Episode.Id != place.Episode.Id)
-            {
-                SelectEpisode(null);
-            }
-        }
-
-        RefreshLibrary();
-
-        if (place is not null)
-        {
-            Reveal(place.Line);
-        }
+        RefreshSearch(open: false);
     }
 
-    /// <summary>대본을 새로 열었다 — 챕터의 목록을 채우고 첫 챕터 · 첫 장면을 고른다.</summary>
+    // Ctrl+F — 찾기 칸에 들어간다. 적어 둔 말은 모두 골라 바로 새로 적을 수 있게.
+    private bool FocusSearch()
+    {
+        _search.SelectAll();
+        return _search.Focus();
+    }
+
+    /// <summary>대본을 새로 열었다 — 챕터의 목록을 채우고 첫 챕터 · 첫 장면 · 첫 에피소드를 고른다. 줄은 아직 고르지 않는다(Space로 첫 줄).</summary>
     private void ResetPickers()
     {
         _refreshing = true;
 
         try
         {
-            _chapters.ItemsSource = Library?.Chapters.Select(c => $"{c.Name}  ·  장면 {c.Scenes.Count}").ToList() ?? [];
+            FillChapters();
             _chapters.SelectedIndex = Library is { Chapters.Count: > 0 } ? 0 : -1;
             FillScenes();
+            _currentLine = null;
         }
         finally
         {
@@ -361,51 +427,11 @@ public partial class MainWindow
         RefreshLibrary();
     }
 
-    private void OnChapterPicked()
-    {
-        if (_refreshing)
-        {
-            return;
-        }
-
-        _refreshing = true;
-
-        try
-        {
-            FillScenes();
-        }
-        finally
-        {
-            _refreshing = false;
-        }
-
-        RefreshLibrary();
-    }
-
-    private void OnScenePicked()
-    {
-        if (_refreshing)
-        {
-            return;
-        }
-
-        _refreshing = true;
-
-        try
-        {
-            FillEpisodes();
-        }
-        finally
-        {
-            _refreshing = false;
-        }
-
-        RefreshLibrary();
-    }
+    private void FillChapters() => _chapters.ItemsSource = Library?.Chapters.Select(c => c.Name).ToList() ?? [];
 
     private void FillScenes(string? keepScene = null, string? keepEpisode = null)
     {
-        _scenes.ItemsSource = Chapter?.Scenes.Select(s => $"{s.Name}  ·  에피소드 {s.Episodes.Count} · {s.LineCount}줄").ToList() ?? [];
+        _scenes.ItemsSource = Chapter?.Scenes.Select(s => s.Name).ToList() ?? [];
 
         int kept = keepScene is null ? -1 : Chapter?.Scenes.ToList().FindIndex(s => s.Id == keepScene) ?? -1;
         _scenes.SelectedIndex = kept >= 0 ? kept : Chapter is { Scenes.Count: > 0 } ? 0 : -1;
@@ -414,12 +440,39 @@ public partial class MainWindow
 
     private void FillEpisodes(string? keepEpisode = null)
     {
-        List<string> names = ["전체"];
-        names.AddRange(Scene?.Episodes.Select(e => $"{e.Title}  ·  {(e.Missing ? "대본에 없다" : $"{e.Lines.Count}줄")}") ?? []);
-        _episodes.ItemsSource = names;
+        _episodes.ItemsSource = Scene?.Episodes.Select(e => e.Missing ? $"{e.Title} · 대본에 없다" : e.Title).ToList() ?? [];
 
         int kept = keepEpisode is null ? -1 : Scene?.Episodes.ToList().FindIndex(e => e.Id == keepEpisode) ?? -1;
-        _episodes.SelectedIndex = kept + 1;
+        _episodes.SelectedIndex = kept >= 0 ? kept : Scene is { Episodes.Count: > 0 } ? 0 : -1;
+    }
+
+    private void OnChapterPicked() => Picked(() => FillScenes());
+
+    private void OnScenePicked() => Picked(() => FillEpisodes());
+
+    private void OnEpisodePicked() => Picked(() => { });
+
+    // 사람이 고르는 칸을 바꿨다 — 아래 칸을 다시 채우고 그 에피소드의 첫 줄로 간다(줄이 없으면 고른 줄이 없다).
+    private void Picked(Action fill)
+    {
+        if (_refreshing)
+        {
+            return;
+        }
+
+        _refreshing = true;
+
+        try
+        {
+            fill();
+            _currentLine = Library?.StoryLines.FirstOrDefault(p => SamePlace(p.Episode, p.Scene, p.Chapter))?.Line;
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+
+        RefreshLibrary();
     }
 
     /// <summary>
@@ -441,23 +494,24 @@ public partial class MainWindow
 
     private void ReloadKeepingSelectionCore()
     {
-        string? chapter = Chapter?.Id;
-        string? scene = Scene?.Id;
-        string? episode = Episode?.Id;
-        string? line = (_lines.SelectedItem as LibraryLine)?.Id;
-
-        // 목록을 갈아 끼우는 동안 고른 줄이 잠깐 비고, 그때 가운데가 고른 커맨드를 놓는다 — 쥐고 있다가 돌려준다.
-        (List<CommandAddress> commands, string? anchor, string? shown) = (_picked.ToList(), PickedAnchor, _shownLine);
+        (string? chapter, string? scene, string? episode) = (Chapter?.Id, Scene?.Id, Episode?.Id);
+        LibraryLine? before = _currentLine;
 
         _refreshing = true;
 
         try
         {
-            _chapters.ItemsSource = Library?.Chapters.Select(c => $"{c.Name}  ·  장면 {c.Scenes.Count}").ToList() ?? [];
-
+            FillChapters();
             int kept = chapter is null ? -1 : Library?.Chapters.ToList().FindIndex(c => c.Id == chapter) ?? -1;
             _chapters.SelectedIndex = kept >= 0 ? kept : Library is { Chapters.Count: > 0 } ? 0 : -1;
             FillScenes(kept >= 0 ? scene : null, episode);
+
+            // 새로 읽은 줄 — 같은 파일의 같은 LineId(지금의 에피소드에서 먼저 찾는다).
+            _currentLine = before is null ? null : Library?.StoryLines
+                .Where(p => p.Line.Id == before.Id && p.Line.File.Script.Path == before.File.Script.Path)
+                .OrderByDescending(p => SamePlace(p.Episode, p.Scene, p.Chapter))
+                .Select(p => p.Line)
+                .FirstOrDefault();
         }
         finally
         {
@@ -465,17 +519,9 @@ public partial class MainWindow
         }
 
         RefreshLibrary();
-
-        if (line is not null)
-        {
-            _picked.Clear();
-            _picked.AddRange(commands);
-            (PickedAnchor, _shownLine) = (anchor, shown);
-            SelectLine(line);
-        }
     }
 
-    /// <summary>고른 장면을 찾기와 필터로 걸러 목록을 다시 채운다. 고른 줄이 남아 있으면 그대로 고른 채다.</summary>
+    /// <summary>자리 막대를 지금에 맞추고 가운데를 다시 편다 — 「n/m줄」 · ↑↓ · 거르기의 수 · 찾은 줄 · 상태 줄.</summary>
     private void RefreshLibrary()
     {
         if (_refreshing)
@@ -487,79 +533,39 @@ public partial class MainWindow
 
         try
         {
-            LibraryLine? selected = _lines.SelectedItem as LibraryLine ?? _currentLine;
-            IReadOnlySet<CommandKind>? kinds = _onlyWithKind.IsChecked == true ? Kinds : null;
-            bool narrowed = ListNarrowed;
-
-            ListedScenes = [.. FindHits(kinds)
-                .Select(h => h with { Episodes = FilterChecks(FilterTodo(h.Episodes, selected), selected) })
-                .Where(h => h.Episodes.Count > 0 || !narrowed)];
-
-            List<LibraryLine> range = RangeLines();
+            // 거르기의 수 — 지금의 챕터에서.
+            List<LibraryLine> range = [.. Chapter?.Scenes.SelectMany(s => s.Episodes).SelectMany(e => e.Lines) ?? []];
             RefreshTodo(range);
             RefreshChecks(range);
 
-            List<object> items = [];
+            int on = (_onlyWithKind.IsChecked == true ? 1 : 0) + (CheckFilterOn ? 1 : 0) + (TodoFilterOn ? Todos.Count : 0);
+            _filterButton.Content = on > 0 ? $"거르기 {on} ▾" : "거르기 ▾";
 
-            foreach (IGrouping<string, SceneHits> chapter in ListedScenes.GroupBy(h => h.Chapter.Id))
+            // 꺼져 있으면 물려받은 색 그대로 — Foreground에 null을 넣으면 글이 보이지 않는다.
+            if (on > 0)
             {
-                StoryChapter story = chapter.First().Chapter;
-
-                if (_scope == SearchScope.All)
-                {
-                    bool folded = _collapsed.Contains(ChapterKey(story));
-                    items.Add(new ChapterHeader(story, chapter.Sum(h => h.Episodes.Sum(e => e.Lines.Count)), folded));
-
-                    if (folded)
-                    {
-                        continue;
-                    }
-                }
-
-                foreach (SceneHits hit in chapter)
-                {
-                    if (_scope != SearchScope.Scene)
-                    {
-                        bool folded = _collapsed.Contains(SceneKey(hit.Chapter, hit.Scene));
-                        items.Add(new SceneHeader(hit, folded));
-
-                        if (folded)
-                        {
-                            continue;
-                        }
-                    }
-
-                    foreach (StoryEpisode episode in hit.Episodes)
-                    {
-                        bool collapsed = _collapsed.Contains(episode.Id);
-                        items.Add(new EpisodeHeader(episode, hit.Scene.Episodes.First(e => e.Id == episode.Id).Lines.Count, collapsed));
-
-                        if (!collapsed)
-                        {
-                            items.AddRange(episode.Lines);
-                        }
-                    }
-                }
+                _filterButton.Foreground = Palette.Warning;
+            }
+            else
+            {
+                _filterButton.ClearValue(Button.ForegroundProperty);
             }
 
-            _lines.ItemsSource = items;
-            _lines.SelectedItem = _currentLine = selected is not null && items.Contains(selected) ? selected : null;
+            StoryPlace? place = CurrentPlace;
+            _lineCount.Content = place is not null ? $"{place.Index + 1}/{place.Episode.Lines.Count}줄 ▾"
+                : Episode is { Missing: true } ? "대본에 없다"
+                : $"—/{EpisodeLines.Count}줄 ▾";
+            _lineCount.IsEnabled = EpisodeLines.Count > 0;
+            _prevLine.IsEnabled = _nextLine.IsEnabled = Library is not null;
 
-            int shown = ListedScenes.Sum(h => h.Episodes.Sum(e => e.Lines.Count));
-            _listCount.Text = _scope switch
-            {
-                SearchScope.Scene when Scene is { } scene => $"{shown}줄 / 이 장면 {scene.LineCount}줄 · 에피소드 {ListedEpisodes.Count}/{scene.Episodes.Count}",
-                SearchScope.Chapter when Chapter is { } chapter => $"{shown}줄 / 이 챕터 {chapter.LineCount}줄 · 장면 {ListedScenes.Count}/{chapter.Scenes.Count}",
-                SearchScope.All when Library is { } library => $"{shown}줄 / 전체 {library.StoryLines.Count}줄 · 장면 {ListedScenes.Count}/{library.Chapters.Sum(c => c.Scenes.Count)}",
-                _ => string.Empty,
-            };
             _status.Text = Library switch
             {
-                null => "대본 폴더를 연다 — 챕터와 장면을 고르면 그 장면의 에피소드가 한 번에 선다",
+                null => "대본 폴더를 연다(☰) — 위에서 챕터 · 장면 · 에피소드를 고르고 Space로 줄을 넘긴다",
                 { Problems.Count: > 0 } => $"문제 {Library.Problems.Count}개 — {Library.Problems[0]}",
                 _ => $"{Library.Root} — 챕터 {Library.Chapters.Count}개 · 대사 줄 {Library.LineCount}개",
             };
             RefreshUndoButtons();
+            RefreshSearch(open: false);
         }
         finally
         {
@@ -567,93 +573,6 @@ public partial class MainWindow
         }
 
         ShowSelectedLine();
-    }
-
-    // 범위의 찾은 것 — 장면은 고른 에피소드 하나만 볼 수 있다.
-    private IReadOnlyList<SceneHits> FindHits(IReadOnlySet<CommandKind>? kinds) => _scope switch
-    {
-        SearchScope.Scene => Chapter is { } chapter && Scene is { } scene ? [new SceneHits(chapter, scene, scene.Search(_search.Text, kinds, Episode?.Id))] : [],
-        SearchScope.Chapter => Chapter?.Search(_search.Text, kinds) ?? [],
-        _ => Library?.Search(_search.Text, kinds) ?? [],
-    };
-
-    // 범위의 모든 줄 — 점검 · 할 일의 수를 센다.
-    private List<LibraryLine> RangeLines() => _scope switch
-    {
-        SearchScope.Scene => [.. Scene?.Episodes.SelectMany(e => e.Lines) ?? []],
-        SearchScope.Chapter => [.. Chapter?.Scenes.SelectMany(s => s.Episodes).SelectMany(e => e.Lines) ?? []],
-        _ => [.. Library?.StoryLines.Select(p => p.Line) ?? []],
-    };
-
-    private static Control BuildChapterRow(ChapterHeader header)
-        => new Border
-        {
-            BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(0, 10, 0, 4),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = header.Collapsed ? "▸" : "▾", FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = header.Chapter.Name, FontWeight = FontWeight.Bold, FontSize = 14 },
-                    new TextBlock { Text = $"{header.Shown}줄", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center },
-                },
-            },
-        };
-
-    private static Control BuildSceneRow(SceneHeader header)
-    {
-        SceneHits hits = header.Hits;
-        int shown = hits.Episodes.Sum(e => e.Lines.Count);
-        string count = shown == hits.Scene.LineCount ? $"{shown}줄" : $"{shown} / {hits.Scene.LineCount}줄";
-
-        return new Border
-        {
-            BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(0, 8, 0, 4),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = header.Collapsed ? "▸" : "▾", FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = hits.Scene.Name, FontWeight = FontWeight.SemiBold, FontSize = 13 },
-                    new TextBlock { Text = $"에피소드 {hits.Scene.Episodes.Count} · {count}", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center },
-                },
-            },
-        };
-    }
-
-    private static Control BuildEpisodeRow(EpisodeHeader header)
-    {
-        StoryEpisode episode = header.Episode;
-        string count = episode.Missing ? "대본에 이 노드가 없다"
-            : episode.Lines.Count == header.Total ? $"{header.Total}줄"
-            : $"{episode.Lines.Count} / {header.Total}줄";
-
-        return new Border
-        {
-            BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(0, 6, 0, 4),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = header.Collapsed ? "▸" : "▾", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = episode.Title, FontWeight = FontWeight.SemiBold, FontSize = 12, Foreground = Palette.Dim },
-                    new TextBlock { Text = episode.NodeName, FontFamily = Palette.Mono, FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center },
-                    new TextBlock { Text = count, FontSize = 11, Foreground = episode.Missing ? Palette.Warning : Palette.Faint, VerticalAlignment = VerticalAlignment.Center },
-                },
-            },
-        };
     }
 
     private Control BuildLineRow(LibraryLine line, bool edited)
@@ -719,9 +638,146 @@ public partial class MainWindow
         return new StackPanel { Spacing = 2, Margin = new Thickness(0, 2), Children = { first, second } };
     }
 
+    // ── 넘기기 ─────────────────────────────────────────────────────────────
+
+    /// <summary>지금 고른 줄의 이야기 속 자리 — 고른 에피소드의 것을 먼저. 고른 줄이 없으면 null.</summary>
+    internal StoryPlace? CurrentPlace
+        => Library is null || _currentLine is not { } line ? null
+            : Library.StoryLines.FirstOrDefault(p => p.Line == line && SamePlace(p.Episode, p.Scene, p.Chapter))
+              ?? Library.StoryLines.FirstOrDefault(p => p.Line == line);
+
+    /// <summary>Space · R이 밟는 차례 — 이야기 차례, 거르기를 켰으면 걸린 줄만(고른 줄은 남긴다).</summary>
+    private IReadOnlyList<StoryPlace> StepOrder()
+        => Library is null ? []
+            : FilterOn ? [.. Library.StoryLines.Where(p => p.Line == _currentLine || Passes(p.Line))]
+            : Library.StoryLines;
+
+    /// <summary>고른 줄이 없을 때 Space가 설 줄 — 고른 에피소드의 첫 줄(거르기를 켰으면 걸린 줄). 없으면 null.</summary>
+    private LibraryLine? FirstLineHere() => StepOrder().FirstOrDefault(p => SamePlace(p.Episode, p.Scene, p.Chapter))?.Line;
+
+    /// <summary>
+    /// 다음(+1) · 앞(-1) 줄로 — Space · R · Alt+↓/↑ · ↑↓ 단추(§2.17 L1). 이야기 차례로 가며 에피소드 · 장면 · 챕터를 넘는다(고르는 칸이 따라간다).
+    /// 거르기를 켰으면 걸린 줄만 밟는다. 고른 줄이 없으면 고른 에피소드의 첫 줄(앞이면 끝 줄)부터. 더 갈 데가 없으면 false.
+    /// </summary>
+    internal bool StepLine(int direction)
+    {
+        IReadOnlyList<StoryPlace> order = StepOrder();
+
+        if (order.Count == 0)
+        {
+            return false;
+        }
+
+        if (CurrentPlace is { } now)
+        {
+            int at = IndexOf(order, now) + direction;
+            return at >= 0 && at < order.Count && GoTo(order[at]);
+        }
+
+        // 고른 줄이 없다 — 고른 에피소드에서 시작한다(없으면 이야기의 처음 · 끝).
+        int start = IndexOfFirst(order, p => SamePlace(p.Episode, p.Scene, p.Chapter), direction);
+
+        if (start < 0)
+        {
+            start = direction > 0 ? 0 : order.Count - 1;
+        }
+
+        return GoTo(order[start]);
+    }
+
+    private static int IndexOf(IReadOnlyList<StoryPlace> order, StoryPlace place)
+    {
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (order[i] == place)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // 맞는 첫 자리(앞으로 가면 처음의 것, 뒤로 가면 마지막의 것).
+    private static int IndexOfFirst(IReadOnlyList<StoryPlace> order, Func<StoryPlace, bool> match, int direction)
+    {
+        int found = -1;
+
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (match(order[i]))
+            {
+                found = i;
+
+                if (direction > 0)
+                {
+                    break;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>이야기 속 자리로 간다 — 고르는 칸을 그 자리로 옮기고 그 줄을 고른다.</summary>
+    private bool GoTo(StoryPlace place)
+    {
+        _refreshing = true;
+
+        try
+        {
+            if (Chapter?.Id != place.Chapter.Id)
+            {
+                _chapters.SelectedIndex = Library!.Chapters.ToList().FindIndex(c => c.Id == place.Chapter.Id);
+                FillScenes(place.Scene.Id, place.Episode.Id);
+            }
+            else if (Scene?.Id != place.Scene.Id)
+            {
+                _scenes.SelectedIndex = Chapter.Scenes.ToList().FindIndex(s => s.Id == place.Scene.Id);
+                FillEpisodes(place.Episode.Id);
+            }
+            else if (Episode?.Id != place.Episode.Id)
+            {
+                _episodes.SelectedIndex = Scene!.Episodes.ToList().FindIndex(e => e.Id == place.Episode.Id);
+            }
+
+            _currentLine = place.Line;
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+
+        RefreshLibrary();
+        return true;
+    }
+
+    /// <summary>앞(-1)이나 뒤(+1)의, 켜 둔 종류의 커맨드가 있는 줄로 옮긴다(Alt+Shift+↑/↓) — 이야기 차례. 더 갈 데가 없으면 false.</summary>
+    internal bool MoveToKindLine(int direction)
+    {
+        if (Library is null)
+        {
+            return false;
+        }
+
+        IReadOnlyList<StoryPlace> order = Library.StoryLines;
+        IReadOnlySet<CommandKind> kinds = Kinds;
+        int index = CurrentPlace is { } now ? IndexOf(order, now) : direction > 0 ? -1 : order.Count;
+
+        for (int i = index + direction; i >= 0 && i < order.Count; i += direction)
+        {
+            if (kinds.Any(k => order[i].Line.Count(k) > 0))
+            {
+                return GoTo(order[i]);
+            }
+        }
+
+        return false;
+    }
+
     // ── 테스트 손잡이 ───────────────────────────────────────────────────────
 
-    /// <summary>챕터를 Id로 고른다. 없으면 false.</summary>
+    /// <summary>챕터를 Id로 고른 것과 같다 — 그 첫 줄로 간다. 없으면 false.</summary>
     internal bool SelectChapter(string chapterId)
     {
         int index = Library?.Chapters.ToList().FindIndex(c => c.Id == chapterId) ?? -1;
@@ -729,7 +785,7 @@ public partial class MainWindow
         return index >= 0;
     }
 
-    /// <summary>고른 챕터의 장면을 Id로 고른다. 없으면 false.</summary>
+    /// <summary>고른 챕터의 장면을 Id로 고른 것과 같다 — 그 첫 줄로 간다. 없으면 false.</summary>
     internal bool SelectScene(string sceneId)
     {
         int index = Chapter?.Scenes.ToList().FindIndex(s => s.Id == sceneId) ?? -1;
@@ -737,19 +793,39 @@ public partial class MainWindow
         return index >= 0;
     }
 
-    /// <summary>에피소드 하나만 본다. null이면 장면의 에피소드 전체.</summary>
-    internal bool SelectEpisode(string? episodeId)
+    /// <summary>고른 장면의 에피소드를 Id로 고른 것과 같다 — 그 첫 줄로 간다. 없으면 false.</summary>
+    internal bool SelectEpisode(string episodeId)
     {
-        int index = episodeId is null ? 0 : (Scene?.Episodes.ToList().FindIndex(e => e.Id == episodeId) ?? -1) + 1;
+        int index = Scene?.Episodes.ToList().FindIndex(e => e.Id == episodeId) ?? -1;
         _episodes.SelectedIndex = index;
-        return index > 0 || episodeId is null;
+        return index >= 0;
     }
 
-    // TextChanged는 디스패처를 한 번 돈 뒤에 온다 — 테스트가 바로 읽을 수 있게 여기서 채운다.
+    /// <summary>찾기 칸에 적은 것과 같다 — 찾은 줄이 바로 채워진다.</summary>
     internal void SearchFor(string text)
     {
         _search.Text = text;
-        RefreshLibrary();
+        RefreshSearch(open: !string.IsNullOrWhiteSpace(text));
+    }
+
+    /// <summary>찾은 줄 가운데 그 LineId로 간 것과 같다(찾은 창이 닫힌다). 없으면 false.</summary>
+    internal bool PickSearchResult(string lineId)
+    {
+        if (SearchResults.FirstOrDefault(p => p.Line.Id == lineId) is not { } place)
+        {
+            return false;
+        }
+
+        CloseSearch();
+        return GoTo(place);
+    }
+
+    /// <summary>「n/m줄 ▾」의 목록에서 그 LineId를 고른 것과 같다. 지금의 에피소드에 없으면 false.</summary>
+    internal bool PickEpisodeLine(string lineId)
+    {
+        FillEpisodeList();
+        StoryPlace? place = (_episodeList.ItemsSource as IEnumerable<StoryPlace>)?.FirstOrDefault(p => p.Line.Id == lineId);
+        return place is not null && GoTo(place);
     }
 
     internal void SetKinds(params CommandKind[] kinds)
@@ -762,191 +838,16 @@ public partial class MainWindow
 
     internal void SetOnlyWithKind(bool on) => _onlyWithKind.IsChecked = on;
 
-    /// <summary>고르는 칸이 서 있는가 — 챕터 칸 · 장면과 에피소드 칸(범위에 따라 준다).</summary>
-    internal (bool Chapter, bool Scene) PickersShown => (_chapterRow[0].IsVisible, _sceneRows[0].IsVisible);
-
-    /// <summary>목록 머리의 셈 글(「n줄 / 이 챕터 m줄 · …」).</summary>
-    internal string ListCountText => _listCount.Text ?? string.Empty;
-
-    /// <summary>종류 단추 — 시험이 포커스를 주고 키를 누른다.</summary>
-    internal ToggleButton KindButton(CommandKind kind) => _kindButtons[kind];
-
-    /// <summary>찾기 칸 — 시험이 포커스를 주고 키를 누른다.</summary>
-    internal TextBox SearchBox => _search;
-
-    /// <summary>LineId로 목록의 줄을 고른다. 목록에 없으면 false.</summary>
+    /// <summary>
+    /// LineId로 줄을 고른다 — 지금의 에피소드 · 장면 · 챕터에서 먼저 찾고, 없으면 대본 전체에서. 고르는 칸이 그 자리로 간다. 없으면 false.
+    /// </summary>
     internal bool SelectLine(string lineId)
     {
-        LibraryLine? line = VisibleLines.FirstOrDefault(l => l.Id == lineId);
-        _lines.SelectedItem = line;
-        return line is not null;
-    }
+        StoryPlace? place = Library?.StoryLines
+            .Where(p => p.Line.Id == lineId)
+            .OrderByDescending(p => (SamePlace(p.Episode, p.Scene, p.Chapter) ? 4 : 0) + (p.Scene.Id == Scene?.Id ? 2 : 0) + (p.Chapter.Id == Chapter?.Id ? 1 : 0))
+            .FirstOrDefault();
 
-    /// <summary>목록에 실제로 선 줄 — 접은 에피소드의 줄은 빠진다.</summary>
-    internal IReadOnlyList<LibraryLine> VisibleLines => (_lines.ItemsSource as IEnumerable<object>)?.OfType<LibraryLine>().ToList() ?? [];
-
-    /// <summary>에피소드를 접거나 편다 — 접으면 머리만 남는다. 고른 줄이 그 안에 있었으면 놓는다.</summary>
-    internal void ToggleEpisode(string episodeId) => ToggleHeader(episodeId);
-
-    /// <summary>장면의 머리를 접거나 편다(범위가 챕터 · 전체일 때).</summary>
-    internal void ToggleScene(string chapterId, string sceneId) => ToggleHeader($"scene:{chapterId}/{sceneId}");
-
-    /// <summary>챕터의 머리를 접거나 편다(범위가 전체일 때).</summary>
-    internal void ToggleChapter(string chapterId) => ToggleHeader($"chapter:{chapterId}");
-
-    private void ToggleHeader(string key)
-    {
-        if (!_collapsed.Remove(key))
-        {
-            _collapsed.Add(key);
-        }
-
-        RefreshLibrary();
-    }
-
-    /// <summary>접어 둔 에피소드인가.</summary>
-    internal bool IsCollapsed(string episodeId) => _collapsed.Contains(episodeId);
-
-    /// <summary>접어 둔 장면인가.</summary>
-    internal bool IsSceneCollapsed(string chapterId, string sceneId) => _collapsed.Contains($"scene:{chapterId}/{sceneId}");
-
-    /// <summary>목록에 선 머리의 글 — 차례대로(챕터 · 장면 · 에피소드). 시험이 본다.</summary>
-    internal IReadOnlyList<string> ListedHeaders
-        => [.. ((_lines.ItemsSource as IEnumerable<object>) ?? []).Select(item => item switch
-        {
-            ChapterHeader h => $"챕터:{h.Chapter.Name}",
-            SceneHeader h => $"장면:{h.Hits.Scene.Name}",
-            EpisodeHeader h => $"에피소드:{h.Episode.Title}",
-            _ => null,
-        }).OfType<string>()];
-
-    /// <summary>목록을 좁혀 두었는가 — 찾는 말 · 고른 종류가 있는 줄만 · 점검 · 할 일(§2.17 L1).</summary>
-    internal bool ListNarrowed
-        => !string.IsNullOrWhiteSpace(_search.Text) || _onlyWithKind.IsChecked == true || CheckFilterOn || (_session?.Layers is not null && Todos.Count > 0);
-
-    /// <summary>
-    /// 다음(+1) · 앞(-1) 줄로 — Space · R · Alt+↓/↑(§2.17 L1). 목록을 좁혀 두었으면 목록에 선 줄 사이를, 아니면 이야기 차례로 가며
-    /// 범위의 끝에서 다음 장면 · 챕터로 넘어간다(고르는 칸을 그쪽으로 옮긴다). 접어 둔 에피소드는 편다.
-    /// 고른 줄이 없으면 목록의 첫 줄(앞이면 끝 줄). 더 갈 데가 없으면 false.
-    /// </summary>
-    internal bool StepLine(int direction)
-    {
-        if (Library is null)
-        {
-            return false;
-        }
-
-        LibraryLine? now = _lines.SelectedItem as LibraryLine;
-        IReadOnlyList<LibraryLine> listed = ListedLines;
-
-        if (now is null)
-        {
-            LibraryLine? first = direction > 0 ? listed.FirstOrDefault() : listed.LastOrDefault();
-            return first is not null && Reveal(first);
-        }
-
-        if (ListNarrowed)
-        {
-            int at = listed.ToList().IndexOf(now) + direction;
-            return at >= 0 && at < listed.Count && Reveal(listed[at]);
-        }
-
-        IReadOnlyList<StoryPlace> places = Library.StoryLines;
-        int index = PlaceIndex(now);
-        int next = index + direction;
-        return index >= 0 && next >= 0 && next < places.Count && GoTo(places[next]);
-    }
-
-    /// <summary>지금 고른 줄의 이야기 속 자리. 고른 줄이 없으면 null.</summary>
-    internal StoryPlace? CurrentPlace
-        => Library is not null && _lines.SelectedItem is LibraryLine now && PlaceIndex(now) is >= 0 and var index ? Library.StoryLines[index] : null;
-
-    // 같은 줄이 둘 이상의 자리에 들면(같은 노드를 두 에피소드가 부른다) 지금의 장면의 것을 고른다.
-    private int PlaceIndex(LibraryLine line)
-    {
-        IReadOnlyList<StoryPlace> places = Library!.StoryLines;
-        int any = -1;
-
-        for (int i = 0; i < places.Count; i++)
-        {
-            if (places[i].Line == line)
-            {
-                StoryPlace place = places[i];
-
-                if (ListedScenes.Any(h => h.Scene.Id == place.Scene.Id && h.Chapter.Id == place.Chapter.Id))
-                {
-                    return i;
-                }
-
-                any = any < 0 ? i : any;
-            }
-        }
-
-        return any;
-    }
-
-    // 이야기 속 자리로 간다 — 범위 밖이면 고르는 칸을 옮기고(장면 범위에서 에피소드 하나만 보고 있었으면 그 에피소드로), 접힌 머리는 편다.
-    private bool GoTo(StoryPlace place)
-    {
-        if (_scope != SearchScope.All && Chapter?.Id != place.Chapter.Id)
-        {
-            SelectChapter(place.Chapter.Id);
-        }
-
-        if (_scope == SearchScope.Scene && Scene?.Id != place.Scene.Id)
-        {
-            SelectScene(place.Scene.Id);
-        }
-
-        if (_scope == SearchScope.Scene && Episode is not null && Episode.Id != place.Episode.Id)
-        {
-            SelectEpisode(place.Episode.Id);
-        }
-
-        return Reveal(place.Line);
-    }
-
-    // 목록의 줄을 고르고 보이게 한다 — 접어 둔 챕터 · 장면 · 에피소드에 들었으면 편다.
-    private bool Reveal(LibraryLine line)
-    {
-        if (ListedScenes.FirstOrDefault(h => h.Episodes.Any(e => e.Lines.Contains(line))) is { } hit)
-        {
-            StoryEpisode episode = hit.Episodes.First(e => e.Lines.Contains(line));
-            bool opened = _collapsed.Remove(ChapterKey(hit.Chapter)) | _collapsed.Remove(SceneKey(hit.Chapter, hit.Scene)) | _collapsed.Remove(episode.Id);
-
-            if (opened)
-            {
-                RefreshLibrary();
-            }
-        }
-
-        if (!VisibleLines.Contains(line))
-        {
-            return false;
-        }
-
-        _lines.SelectedItem = line;
-        _lines.ScrollIntoView(line);
-        return true;
-    }
-
-    /// <summary>목록에서 고른 줄의 앞(-1)이나 뒤(+1)의, 켜 둔 종류의 커맨드가 있는 줄로 옮긴다(Alt+Shift+↑/↓). 더 갈 데가 없으면 false.</summary>
-    internal bool MoveToKindLine(int direction)
-    {
-        IReadOnlyList<LibraryLine> lines = VisibleLines;
-        IReadOnlySet<CommandKind> kinds = Kinds;
-        int index = _lines.SelectedItem is LibraryLine now ? lines.ToList().IndexOf(now) : direction > 0 ? -1 : lines.Count;
-
-        for (int i = index + direction; i >= 0 && i < lines.Count; i += direction)
-        {
-            if (kinds.Any(k => lines[i].Count(k) > 0))
-            {
-                _lines.SelectedItem = lines[i];
-                _lines.ScrollIntoView(lines[i]);
-                return true;
-            }
-        }
-
-        return false;
+        return place is not null && GoTo(place);
     }
 }

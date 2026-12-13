@@ -53,7 +53,14 @@ public partial class MainWindow
         MenuItem settings = new() { Header = "설정 · 단축키 (F1)" };
         settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
 
-        _menuButton.Flyout = new MenuFlyout { Items = { open, link, reload, catalog, _catalogMenuItem, settings } };
+        // 손으로 고친 게임 yarn을 덮어쓴다(K8 C6) — 쓰지 못했을 때만 누를 수 있다. 위쪽의 경고 띠에도 같은 단추가 선다.
+        MenuItem overwrite = new() { Header = "게임 yarn 덮어쓰기" };
+        overwrite.Click += (_, _) => OverwriteGame();
+        ToolTip.SetTip(overwrite, "연출 층을 합친 것으로 손으로 고친 게임 yarn을 덮어쓴다 — 합치기가 쓰지 못했을 때만");
+
+        MenuFlyout menu = new() { Items = { open, link, reload, catalog, _catalogMenuItem, overwrite, settings } };
+        menu.Opening += (_, _) => overwrite.IsEnabled = _session?.Composed?.Held == true;
+        _menuButton.Flyout = menu;
         ToolTip.SetTip(_menuButton, "대본 폴더 열기 · 이야기 잇기 · 다시 읽기 · 카드 폴더 · 카탈로그 칸 · 설정");
 
         _undoButton.Click += (_, _) => Undo();

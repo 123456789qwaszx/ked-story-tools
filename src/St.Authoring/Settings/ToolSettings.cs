@@ -46,7 +46,7 @@ public sealed class ToolSettings
     /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 글자 · 타임라인 · 아래 칸으로 고친다.</summary>
     public bool StepListOpen { get; set; }
 
-    /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2) — 처음은 챕터.</summary>
+    /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2 · §2.23) — 처음은 챕터.</summary>
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Reading.SearchScope>))]
     public Reading.SearchScope ListScope { get; set; } = Reading.SearchScope.Chapter;
 
@@ -95,9 +95,6 @@ public sealed class WindowLayout
 
     public double Height { get; set; }
 
-    /// <summary>왼쪽(줄 목록)의 폭.</summary>
-    public double Left { get; set; }
-
     /// <summary>오른쪽(칸)의 폭.</summary>
     public double Right { get; set; }
 
@@ -106,9 +103,6 @@ public sealed class WindowLayout
 
     /// <summary>카탈로그 칸을 접어 두었는가.</summary>
     public bool CatalogClosed { get; set; }
-
-    /// <summary>줄 목록 칸(왼쪽)을 접었는가 — §2.17 L3. 접었을 때도 <see cref="Left"/>는 편 때의 폭이다.</summary>
-    public bool LibraryClosed { get; set; }
 
     /// <summary>커맨드 칸(오른쪽)을 접었는가. 접었을 때도 <see cref="Right"/>는 편 때의 폭이다.</summary>
     public bool InspectorClosed { get; set; }

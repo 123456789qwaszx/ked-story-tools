@@ -8,10 +8,10 @@ namespace St.App;
 
 /// <summary>
 /// 좁은 창(docs/PLAN.md §2.21 W2 — 세로형 연출 편집기 4단계). 큰 플레이어 · 디렉터 곁에 작게 띄우면 칸이 다 들어가지 않는다 —
-/// 가운데가 최소 폭(320)을 지키도록 <b>카탈로그 → 오른쪽 속성 → 목록</b>의 차례로 임시로 줄인다: 카탈로그는 숨고(F2는 겹친 칸으로 연다),
-/// 오른쪽에 두었던 속성은 아래 칸으로 오고, 목록은 띠가 된다(F3 · Ctrl+F · 띠는 겹친 칸으로 연다).
+/// 가운데가 최소 폭(320)을 지키도록 <b>카탈로그 → 오른쪽 속성</b>의 차례로 임시로 줄인다: 카탈로그는 숨고(F2는 겹친 칸으로 연다),
+/// 오른쪽에 두었던 속성은 아래 칸으로 온다. 줄을 고르는 것은 위쪽의 자리 막대라 줄일 것이 없다(§2.23).
 /// 임시로 줄인 것은 사람이 정한 것(펴 둠 · 폭 · 속성의 자리)을 덮지 않는다 — 창을 넓히면 돌아오고, 창의 꼴에는 사람이 정한 것이 남는다.
-/// 겹친 칸은 가운데 위에 뜬다 — 바깥(흐린 바탕)을 누르거나 Esc로 닫고, 목록에서 줄을 고르면 닫힌다.
+/// 겹친 칸은 가운데 위에 뜬다 — 바깥(흐린 바탕)을 누르거나 Esc로 닫는다.
 /// </summary>
 public partial class MainWindow
 {
@@ -36,15 +36,14 @@ public partial class MainWindow
     internal enum DrawerKind
     {
         None,
-        Library,
         Catalog,
     }
 
     /// <summary>지금 떠 있는 겹친 칸.</summary>
     internal DrawerKind Drawer => _drawerKind;
 
-    /// <summary>좁은 창이라 임시로 줄인 것 — 카탈로그(숨김) · 오른쪽 속성(아래로) · 목록(띠).</summary>
-    internal (bool Catalog, bool Inspector, bool Library) Compacted => (_catalogCompact, _inspectorCompact, _libraryPanel?.Compact == true);
+    /// <summary>좁은 창이라 임시로 줄인 것 — 카탈로그(숨김) · 오른쪽 속성(아래로).</summary>
+    internal (bool Catalog, bool Inspector) Compacted => (_catalogCompact, _inspectorCompact);
 
     // 몸 위에 겹친 칸의 자리를 얹는다 — 흐린 바탕을 누르면 닫힌다.
     private Control BuildBodyHost(Control body)
@@ -59,25 +58,23 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 지금의 폭에 맞춰 임시로 줄인다 — 사람이 정한 칸들(목록 · 카탈로그 · 오른쪽 속성 · 그 폭)과 가운데의 최소 폭이 들어가지 않으면
-    /// 카탈로그 → 오른쪽 속성 → 목록의 차례로. 창이 넓어지면 되돌린다. 칸을 펴고 접거나 폭 · 자리를 바꿀 때마다 다시 잰다.
+    /// 지금의 폭에 맞춰 임시로 줄인다 — 사람이 정한 칸들(카탈로그 · 오른쪽 속성 · 그 폭)과 가운데의 최소 폭이 들어가지 않으면
+    /// 카탈로그 → 오른쪽 속성의 차례로. 창이 넓어지면 되돌린다. 칸을 펴고 접거나 폭 · 자리를 바꿀 때마다 다시 잰다.
     /// </summary>
     internal void ApplyCompact()
     {
         double width = _body.Bounds.Width;
 
-        if (width <= 0 || _libraryPanel is null || _inspectorPanel is null)
+        if (width <= 0 || _inspectorPanel is null)
         {
             return;
         }
 
-        double library = _libraryPanel.IsOpen ? _libraryPanel.Width + 4 : SidePanel.StripWidth;
         double catalog = _catalogOpen ? CatalogWidth + 4 : 0;
         double inspector = !_inspectorPrefersRight ? 0 : _inspectorPanel.IsOpen ? _inspectorPanel.Width + 4 : SidePanel.StripWidth;
 
-        bool catalogCompact = library + catalog + inspector + CenterMin > width;
-        bool inspectorCompact = catalogCompact && inspector > 0 && library + inspector + CenterMin > width;
-        bool libraryCompact = catalogCompact && library + (inspectorCompact ? 0 : inspector) + CenterMin > width;
+        bool catalogCompact = catalog + inspector + CenterMin > width;
+        bool inspectorCompact = catalogCompact && inspector > 0 && inspector + CenterMin > width;
 
         if (_catalogCompact != catalogCompact)
         {
@@ -91,41 +88,11 @@ public partial class MainWindow
             ApplyCatalogColumn();
         }
 
-        if (!libraryCompact && _drawerKind == DrawerKind.Library)
-        {
-            CloseDrawer();
-        }
-
-        _libraryPanel.SetCompact(libraryCompact);
-
         if (_inspectorCompact != inspectorCompact)
         {
             _inspectorCompact = inspectorCompact;
             ApplyInspectorDock(!_inspectorPrefersRight || inspectorCompact);
         }
-    }
-
-    /// <summary>목록을 겹친 칸으로 연다 — 좁은 창에서 띠 · F3 · Ctrl+F. 넓은 창이면 아무것도 하지 않고 false.</summary>
-    internal bool OpenLibraryDrawer()
-    {
-        if (_libraryPanel is not { Compact: true } panel)
-        {
-            return false;
-        }
-
-        if (_drawerKind == DrawerKind.Library)
-        {
-            return true;
-        }
-
-        CloseDrawer();
-        Control content = panel.DetachBody();
-        ShowDrawer(DrawerKind.Library, content, onRight: false, panel.Width, () =>
-        {
-            _drawer.Child = null;
-            panel.AttachBody();
-        });
-        return true;
     }
 
     /// <summary>카탈로그를 겹친 칸으로 연다 — 좁은 창에서 F2 · 메뉴. 넓은 창이면 아무것도 하지 않고 false.</summary>
@@ -147,7 +114,7 @@ public partial class MainWindow
         ShowDrawer(DrawerKind.Catalog, column, onRight: true, CatalogWidth, () =>
         {
             _drawer.Child = null;
-            Grid.SetColumn(column, 6);
+            Grid.SetColumn(column, 4);
             _body.Children.Add(column);
             ApplyCatalogColumn();
         });

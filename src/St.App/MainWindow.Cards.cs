@@ -110,7 +110,7 @@ public partial class MainWindow
     /// </summary>
     internal EditOutcome? RemoveCard(string tag)
     {
-        if (ShownCards.FirstOrDefault(c => c.Tag == tag) is not { } card || _lines.SelectedItem is not LibraryLine line)
+        if (ShownCards.FirstOrDefault(c => c.Tag == tag) is not { } card || SelectedLine is not { } line)
         {
             return null;
         }

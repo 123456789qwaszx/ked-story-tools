@@ -187,28 +187,6 @@ public class UxTests
     }
 
     [Fact]
-    public void 에피소드를_접으면_머리만_남는다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            (MainWindow window, _, _) = Open();
-            string first = window.ListedEpisodes[0].Id;
-            int all = window.VisibleLines.Count;
-
-            window.ToggleEpisode(first);
-
-            Assert.True(window.IsCollapsed(first));
-            Assert.Equal(all - 3, window.VisibleLines.Count);
-            Assert.Null(window.ShownOutline);
-            RenderShots.Save(window, "k4-5-collapsed");
-
-            window.ToggleEpisode(first);
-            Assert.Equal(all, window.VisibleLines.Count);
-            window.Close();
-        });
-    }
-
-    [Fact]
     public void 타임라인은_넓히고_좁힌다()
     {
         HeadlessUi.Run(() =>
@@ -235,18 +213,18 @@ public class UxTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, string settings) = Open();
-            window.SetSideWidths(300, 420);
+            window.SetInspectorWidth(420);
             window.Close();
 
             Assert.NotNull(ToolSettings.Load(settings).Window);
 
             MainWindow again = new(settings);
             again.Show();
-            Assert.Equal((300, 420), again.SideWidths);
+            Assert.Equal(420, again.InspectorWidth);
 
             // 너무 좁은 값은 받지 않는다.
-            again.SetSideWidths(10, 10);
-            Assert.Equal((300, 420), again.SideWidths);
+            again.SetInspectorWidth(10);
+            Assert.Equal(420, again.InspectorWidth);
             again.Close();
         });
     }

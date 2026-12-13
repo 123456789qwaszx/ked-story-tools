@@ -27,7 +27,7 @@ public class CheckTests
         return (window, path);
     }
 
-    private static string[] ListedIds(MainWindow window) => [.. window.ListedEpisodes.SelectMany(e => e.Lines).Select(l => l.Id ?? string.Empty)];
+    private static string[] ListedIds(MainWindow window) => [.. window.StepLines.Select(l => l.Id ?? string.Empty)];
 
     [Fact]
     public void 걸린_줄의_수가_단추에_서고_켜면_그_줄만_남는다()

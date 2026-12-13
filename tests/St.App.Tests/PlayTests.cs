@@ -177,9 +177,9 @@ public class PlayTests
         {
             MainWindow window = Open(out Story story, out FakeOutside outside);
 
-            // 다시 볼 것만 남겼다 — 그런 줄이 없어 목록이 비었다.
+            // 다시 볼 것만 거른다 — 그런 줄이 없어 밟을 줄이 없다.
             window.SetTodos(MainWindow.Todo.Review);
-            Assert.Empty(window.VisibleLines);
+            Assert.Empty(window.StepLines);
 
             Assert.Equal(PlayOutcome.Started, window.Play()!.Outcome);
             Assert.Equal(new[] { "--project", story.Root, "--story", "eunseol" }, Assert.Single(outside.Started));

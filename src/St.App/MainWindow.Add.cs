@@ -567,7 +567,7 @@ public partial class MainWindow
         }
 
         // 다른 카드로 바꾸는 중이면 슬롯을 옛 카드의 것으로 옮겨 적는다(K7-5).
-        if (_replacingCard is { } old && _lines.SelectedItem is LibraryLine line)
+        if (_replacingCard is { } old && SelectedLine is { } line)
         {
             List<string> fresh = Pending
                 .SelectMany(p => p.Spec.Args.Select((a, i) => (a, i)).Where(x => x.a.Kind == ArgKind.Slot && p.Values[x.i].Length > 0).Select(x => p.Values[x.i]))
@@ -611,7 +611,7 @@ public partial class MainWindow
     /// </summary>
     internal EditOutcome? InsertPending()
     {
-        if (ShownOutline is null || _lines.SelectedItem is not LibraryLine line || (Pending.Count == 0 && PendingGaps.Count == 0))
+        if (ShownOutline is null || SelectedLine is not { } line || (Pending.Count == 0 && PendingGaps.Count == 0))
         {
             return null;
         }
