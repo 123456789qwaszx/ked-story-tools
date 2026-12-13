@@ -56,7 +56,7 @@ public partial class MainWindow
     /// <summary>맞대어 보는 중이면 그 달라진 것. 아니면 빈 목록.</summary>
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
-    // 가운데 머리 — 목록 칸의 접기 · 지금의 자리(§2.17 L1-a) · 종류 단추(L4). 줄을 굴려도 늘 보인다.
+    // 가운데 머리 — 지금의 자리(§2.17 L1-a) · 종류 단추(L4). 줄을 굴려도 늘 보인다.
     // 자리가 먼저다 — 칸이 좁으면 종류 단추가 다음 줄로 내려간다.
     private readonly TextBlock _placeText = new() { FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
     private readonly WrapPanel _lineBar = new() { Orientation = Orientation.Horizontal, LineSpacing = 6 };
@@ -66,7 +66,6 @@ public partial class MainWindow
 
     private Control BuildLinePanel()
     {
-        _lineBar.Children.Add(_libraryToggle);
         _lineBar.Children.Add(_placeText);
         _lineBar.Children.Add(_kindBar);
 

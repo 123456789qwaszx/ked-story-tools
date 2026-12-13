@@ -37,8 +37,35 @@ public partial class MainWindow
     /// <summary>복사해 둔 커맨드의 수.</summary>
     internal int ClipboardCount => _clipboard.Count;
 
+    // 커맨드 칸 — 접히는 옆 칸(§2.17 L3 — 소유자 12-13). 접으면 오른쪽에 좁은 띠(‹ 커맨드)가 남는다.
+    private const double InspectorMin = 240;
+    private SidePanel? _inspectorPanel;
+
     private Control BuildInspectorPanel()
-        => new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _inspector };
+    {
+        _inspectorPanel = new SidePanel(
+            _body.ColumnDefinitions[4], _body.ColumnDefinitions[3], InspectorMin, "커맨드", onRight: true, "F4",
+            new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _inspector });
+        return _inspectorPanel.View;
+    }
+
+    /// <summary>커맨드 칸이 펴져 있는가.</summary>
+    internal bool InspectorOpen => _inspectorPanel!.IsOpen;
+
+    /// <summary>커맨드 칸의 접힌 띠가 서 있는가.</summary>
+    internal bool InspectorStripShown => _inspectorPanel!.StripShown;
+
+    /// <summary>커맨드 칸을 펴거나 접는다(F4 · 칸 머리의 › · 접힌 띠).</summary>
+    internal void SetInspectorOpen(bool open) => _inspectorPanel!.SetOpen(open);
+
+    /// <summary>커맨드 칸 머리의 접기(›) · 접힌 띠를 누른 것과 같다(시험 손잡이).</summary>
+    internal void ClickInspectorFold(bool strip) => _inspectorPanel!.Click(strip);
+
+    private bool ToggleInspector()
+    {
+        SetInspectorOpen(!InspectorOpen);
+        return true;
+    }
 
     private void RefreshInspector()
     {

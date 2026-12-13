@@ -33,7 +33,9 @@ public partial class MainWindow : Window
     private readonly TextBlock _status = new() { FontSize = 11, Opacity = 0.8 };
 
     private const double MinWindow = 400;
-    private const double MinSide = 160;
+
+    // 가운데 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다. 옆 칸의 최소 폭은 칸마다(목록 · 커맨드 · 카탈로그).
+    private const double CenterMin = 320;
 
     private readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("380,4,*,4,340,4,280") };
 
@@ -65,6 +67,7 @@ public partial class MainWindow : Window
         shell.Children.Add(bottom);
 
         Grid body = _body;
+        body.ColumnDefinitions[2].MinWidth = CenterMin;
         Control[] columns =
         [
             BuildLibraryPanel(),
@@ -127,6 +130,7 @@ public partial class MainWindow : Window
 
         SetSideWidths(layout.Left, layout.Right);
         SetLibraryOpen(!layout.LibraryClosed);
+        SetInspectorOpen(!layout.InspectorClosed);
         SetCatalogWidth(layout.Catalog);
         SetCatalogOpen(!layout.CatalogClosed);
         SetCatalogFold(commands: true, layout.CommandsFolded);
@@ -144,37 +148,37 @@ public partial class MainWindow : Window
             Height = double.IsFinite(size.Height) ? size.Height : 0,
             // 양쪽 칸은 픽셀로 선 칸이다 — 가름대를 끌면 이 값이 바뀐다.
             Left = LibraryWidth,
-            Right = _body.ColumnDefinitions[4].Width.Value,
+            Right = _inspectorPanel!.Width,
             Catalog = CatalogWidth,
             CatalogClosed = !_catalogOpen,
-            LibraryClosed = !_libraryOpen,
+            LibraryClosed = !LibraryOpen,
+            InspectorClosed = !InspectorOpen,
             CommandsFolded = _foldCommands,
             CardsFolded = _foldCards,
         };
         _settings.Save(_settingsPath);
     }
 
-    /// <summary>왼쪽(줄 목록)과 오른쪽(칸)의 폭을 정한다 — 너무 좁은 값은 받지 않는다.</summary>
+    /// <summary>왼쪽(줄 목록)과 오른쪽(커맨드 칸)의 폭을 정한다 — 칸의 최소 폭보다 좁은 값은 받지 않는다. 접어 두었으면 펼 때 쓴다.</summary>
     internal void SetSideWidths(double left, double right)
     {
-        if (left >= MinSide)
-        {
-            _libraryWidth = left;
-
-            if (_libraryOpen)
-            {
-                _body.ColumnDefinitions[0].Width = new GridLength(left);
-            }
-        }
-
-        if (right >= MinSide)
-        {
-            _body.ColumnDefinitions[4].Width = new GridLength(right);
-        }
+        _libraryPanel!.SetWidth(left);
+        _inspectorPanel!.SetWidth(right);
     }
 
-    /// <summary>왼쪽과 오른쪽 칸의 폭 — 왼쪽을 접어 두었으면 편 때의 폭.</summary>
-    internal (double Left, double Right) SideWidths => (LibraryWidth, _body.ColumnDefinitions[4].Width.Value);
+    /// <summary>왼쪽과 오른쪽 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
+    internal (double Left, double Right) SideWidths => (LibraryWidth, _inspectorPanel!.Width);
+
+    /// <summary>칸마다 실제로 그려진 폭 — 목록 · 가운데 · 커맨드 · 카탈로그(시험이 본다).</summary>
+    internal (double Library, double Center, double Inspector, double Catalog) ActualWidths
+        => (_body.ColumnDefinitions[0].ActualWidth, _body.ColumnDefinitions[2].ActualWidth, _body.ColumnDefinitions[4].ActualWidth, _body.ColumnDefinitions[6].ActualWidth);
+
+    /// <summary>열의 가름대 — 시험이 끈다. 0은 목록 곁, 1은 커맨드 칸 곁, 2는 카탈로그 곁.</summary>
+    internal GridSplitter Splitter(int index) => _body.Children.OfType<GridSplitter>().ElementAt(index);
+
+    /// <summary>칸마다의 최소 폭 — 목록 · 가운데 · 커맨드 · 카탈로그(시험이 본다).</summary>
+    internal (double Library, double Center, double Inspector, double Catalog) MinWidths
+        => (_body.ColumnDefinitions[0].MinWidth, _body.ColumnDefinitions[2].MinWidth, _body.ColumnDefinitions[4].MinWidth, _body.ColumnDefinitions[6].MinWidth);
 
     /// <summary>상태 줄의 글.</summary>
     internal string StatusLine => _status.Text ?? string.Empty;

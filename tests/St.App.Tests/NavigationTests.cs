@@ -1,4 +1,5 @@
 using Avalonia.Headless;
+using Avalonia;
 using Avalonia.Input;
 using Ked.Presentation.Core;
 using St.Authoring.Reading;
@@ -287,6 +288,11 @@ public class NavigationTests
             Assert.False(window.LibraryOpen);
             Assert.Equal(300, window.LibraryWidth);
 
+            // 접어도 왼쪽에 좁은 띠가 남는다.
+            window.UpdateLayout();
+            Assert.True(window.LibraryStripShown);
+            Assert.Equal(St.App.Views.SidePanel.StripWidth, window.ActualWidths.Library);
+
             // 접어도 고른 줄은 그대로이고 Space로 넘긴다 — 가운데 머리가 자리를 보인다.
             Assert.True(window.PressKey(Key.Space));
             Assert.Equal("line:a2", Shown(window));
@@ -309,6 +315,13 @@ public class NavigationTests
             Assert.True(again.SearchBox.IsFocused);
 
             Assert.True(again.PressKey(Key.F3, inText: true));
+            Assert.False(again.LibraryOpen);
+
+            // 띠를 누르면 펴고, 칸 머리의 ‹로 접는다.
+            again.ClickLibraryFold(strip: true);
+            Assert.True(again.LibraryOpen);
+            Assert.False(again.LibraryStripShown);
+            again.ClickLibraryFold(strip: false);
             Assert.False(again.LibraryOpen);
             again.Close();
         });
@@ -333,5 +346,94 @@ public class NavigationTests
             RenderShots.Save(window, "l4-kinds-center");
             window.Close();
         });
+    }
+
+    [Fact]
+    public void 커맨드_칸도_F4와_머리의_접기로_접히고_오른쪽에_띠가_남으며_기억한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            string settings = SettingsOf(window);
+            Assert.True(window.SelectLine("a1"));
+            window.SetSideWidths(0, 360);
+
+            Assert.True(window.PressKey(Key.F4));
+            Assert.False(window.InspectorOpen);
+            window.UpdateLayout();
+            Assert.True(window.InspectorStripShown);
+            Assert.Equal(St.App.Views.SidePanel.StripWidth, window.ActualWidths.Inspector);
+            Assert.Equal(360, window.SideWidths.Right);
+
+            window.SetLibraryOpen(false);
+            RenderShots.Save(window, "l3-both-folded");
+            window.Close();
+
+            St.Authoring.Settings.WindowLayout layout = St.Authoring.Settings.ToolSettings.Load(settings).Window!;
+            Assert.True(layout.InspectorClosed);
+            Assert.Equal(360, layout.Right);
+
+            MainWindow again = new(settings);
+            again.Show();
+            Assert.False(again.InspectorOpen);
+            again.ClickInspectorFold(strip: true);
+            Assert.True(again.InspectorOpen);
+            Assert.Equal(360, again.SideWidths.Right);
+            again.ClickInspectorFold(strip: false);
+            Assert.False(again.InspectorOpen);
+            again.Close();
+        });
+    }
+
+    [Fact]
+    public void 칸마다_최소_폭이_있어_가름대를_끌어도_그보다_좁아지지_않는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            MainWindow window = Open();
+            window.Width = 1600;
+            window.Height = 900;
+            window.UpdateLayout();
+
+            Assert.Equal((240d, 320d, 240d, 200d), window.MinWidths);
+
+            // 최소보다 좁은 폭은 받지 않는다.
+            window.SetSideWidths(300, 300);
+            window.SetSideWidths(100, 200);
+            Assert.Equal((300d, 300d), window.SideWidths);
+
+            // 목록 곁의 가름대를 왼쪽 끝까지 끈다 — 목록은 최소 폭에서 멈춘다.
+            Drag(window, window.Splitter(0), -400);
+            Assert.Equal(240, window.ActualWidths.Library, 0);
+
+            // 커맨드 칸 곁의 가름대(커맨드 칸의 왼쪽)를 오른쪽 끝까지 — 커맨드 칸이 최소 폭에서 멈춘다.
+            Drag(window, window.Splitter(1), +600);
+            Assert.Equal(240, window.ActualWidths.Inspector, 0);
+
+            // 접으면 최소 폭이 풀려 띠만 남고, 펴면 돌아온다.
+            window.SetLibraryOpen(false);
+            Assert.Equal(0, window.MinWidths.Library);
+            window.SetLibraryOpen(true);
+            Assert.Equal(240, window.MinWidths.Library);
+            window.Close();
+        });
+    }
+
+    private static void Drag(MainWindow window, Avalonia.Controls.GridSplitter splitter, double dx)
+    {
+        // 헤드리스는 한 장을 그려야 눌린 자리를 찾는다(hit test).
+        window.UpdateLayout();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Avalonia.Point start = new Avalonia.Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2).Transform(splitter.TransformToVisual(window)!.Value);
+        window.MouseDown(start, MouseButton.Left);
+
+        for (int i = 1; i <= 10; i++)
+        {
+            window.MouseMove(new Avalonia.Point(start.X + dx * i / 10, start.Y));
+        }
+
+        window.MouseUp(new Avalonia.Point(start.X + dx, start.Y), MouseButton.Left);
+        window.UpdateLayout();
     }
 }

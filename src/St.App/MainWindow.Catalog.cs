@@ -23,6 +23,9 @@ public partial class MainWindow
 {
     private const double DefaultCatalogWidth = 280;
 
+    // 카탈로그 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다(§2.17 — 소유자 12-13). 접힌 동안만 풀린다.
+    private const double CatalogMin = 200;
+
     private readonly StackPanel _catalogList = new() { Spacing = 2 };
     private readonly TextBox _catalogQuery = new() { PlaceholderText = "커맨드 · 카드 찾기 — 이름 · 설명", FontSize = 12 };
     private readonly Dictionary<CommandKind, ToggleButton> _catalogKindButtons = [];
@@ -89,6 +92,7 @@ public partial class MainWindow
 
     private Control BuildCatalogPanel()
     {
+        _body.ColumnDefinitions[6].MinWidth = CatalogMin;
         Button fold = new() { Content = "접기", Padding = new Thickness(8, 2), FontSize = 11 };
         fold.Click += (_, _) => SetCatalogOpen(false);
         ToolTip.SetTip(fold, "F2 — 카탈로그 칸을 접고 편다");
@@ -360,6 +364,7 @@ public partial class MainWindow
 
         _catalogOpen = open;
         _body.ColumnDefinitions[5].Width = new GridLength(open ? 4 : 0);
+        _body.ColumnDefinitions[6].MinWidth = open ? CatalogMin : 0;
         _body.ColumnDefinitions[6].Width = new GridLength(open ? _catalogWidth : 0);
 
         if (_catalogColumn is not null)
@@ -379,7 +384,7 @@ public partial class MainWindow
     /// <summary>카탈로그 칸의 폭을 정한다 — 너무 좁은 값은 받지 않는다. 접어 두었으면 펼 때 쓴다.</summary>
     internal void SetCatalogWidth(double width)
     {
-        if (width < MinSide)
+        if (width < CatalogMin)
         {
             return;
         }

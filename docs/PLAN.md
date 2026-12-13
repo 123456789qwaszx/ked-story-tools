@@ -857,12 +857,21 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 
 차례: L1(+L1-a) → L2 → L3 → L4, 한 단계마다 전체 시험을 지나 커밋한다.
 
+소유자가 써 본 뒤 덧붙였다(12-13).
+
+| | 정한 것 | 까닭 · 딸린 것 |
+|---|---|---|
+| L3-a | **접기 단추는 칸 안의 머리에 — 접어도 띠가 남는다.** 칸 머리에 이름과 ‹, 접으면 왼쪽에 좁은 띠(› · 세로 글 「목록」)가 남고 띠를 누르면 편다. ked-story-director의 하이어아키와 같은 꼴(소유자의 그림) | 가운데 머리의 「목록」 단추는 걷었다. 아예 사라지면 접혔다는 것도 펴는 자리도 안 보인다 |
+| L5 | **커맨드 칸(오른쪽)도 같은 꼴로 접는다** — 머리에 「커맨드」와 ›, 접으면 오른쪽에 띠(‹ 커맨드) · F4 | 두 칸이 같은 부품(`Views/SidePanel`)을 쓴다. 카탈로그 칸(F2)은 지금처럼 0으로 접는다 |
+| L6 | **칸마다 최소 폭** — 목록 240 · 가운데 320 · 커맨드 240 · 카탈로그 200. 가름대를 끌어도 그보다 좁아지지 않고(`ColumnDefinition.MinWidth`), 접힌 동안만 풀린다. 그보다 좁은 폭은 설정에서도 받지 않는다 | 끌어서 칸이 0까지 줄면 안의 것이 깨진다. 수는 칸 안의 것(범위 단추 · 고르는 칸 · 커맨드의 칸 · 타임라인)이 서는 폭으로 잡았다 — 써 보고 고친다 |
+
 **지은 것(2026-12-13 — 넷 모두).**
 
 | | |
 |---|---|
 | 도메인 | `ScriptLibrary.StoryLines`(이야기 차례 — `StoryPlace`: 챕터 · 장면 · 에피소드 · 줄 · 에피소드 안의 몇째) · `StoryChapter.Search` · `ScriptLibrary.Search`(장면마다 `SceneHits`) · `StoryChapter.LineCount` · `SearchScope`. 설정 `listScope` · 창의 꼴 `libraryClosed` |
-| 화면 | `MainWindow.Library.cs`(범위 단추 · 범위마다 고르는 칸 · 챕터 · 장면 머리와 접기 · `StepLine` · `GoTo` · `Reveal` · 목록 칸의 접기) · `MainWindow.Line.cs`(가운데 머리 — [목록][자리][종류 단추], 좁으면 종류 단추가 다음 줄로) · `MainWindow.Keys.cs`(Space · R은 창의 터널에서 먼저 듣는다 — `Shortcut.Early` · F3 · Ctrl+F) |
+| 화면 | `MainWindow.Library.cs`(범위 단추 · 범위마다 고르는 칸 · 챕터 · 장면 머리와 접기 · `StepLine` · `GoTo` · `Reveal` · 목록 칸의 접기) · `MainWindow.Line.cs`(가운데 머리 — [자리][종류 단추], 좁으면 종류 단추가 다음 줄로) · `MainWindow.Keys.cs`(Space · R은 창의 터널에서 먼저 듣는다 — `Shortcut.Early` · F3 · Ctrl+F) |
+| L3-a · L5 · L6 | `Views/SidePanel`(머리 · 접기 · 띠 · 최소 폭 · 편 때의 폭) — 목록과 커맨드 칸이 쓴다. 창의 꼴 `inspectorClosed`. 시험 2(커맨드 칸의 접기와 띠 · 최소 폭과 진짜 마우스로 가름대 끌기 — 최소를 걷으면 0까지 줄어 깨짐을 확인했다), 그림 `l3-both-folded` |
 | 시험 | 도메인 2(이야기 차례 · 챕터와 전체의 찾기) · 화면 10(`NavigationTests` — 경계 넘기 · 접힌 에피소드 · 에피소드 하나 · 좁힌 목록 · 버튼 포커스와 글 칸의 진짜 키 · 챕터 범위의 머리와 접힌 장면 · 전체 범위 · 범위를 바꿔도 고른 줄과 설정 · 목록 칸의 접기 · 가운데의 종류 단추, 그림 `l1-next-scene` · `l2-chapter` · `l2-all-search` · `l3-folded` · `l4-kinds-center`). 처음 범위가 챕터가 되어 장면을 전제한 시험 다섯은 장면 범위를 적거나 기대를 챕터로 고쳤다 |
 
 **알아 둘 것.**
