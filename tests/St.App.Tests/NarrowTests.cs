@@ -141,7 +141,7 @@ public class NarrowTests
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.AddFromCatalog("pose"));
             Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Equal("pose", Assert.Single(window.Pending).Spec.Name);
             window.Close();
         });
@@ -159,7 +159,7 @@ public class NarrowTests
             Assert.True(window.Compacted);
             Assert.True(window.ActualWidths.Center >= 320);
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-            Assert.True(window.PaneOpen);
+            Assert.Contains("표정", window.InspectorFields);
             window.Close();
 
             // 옛 설정의 왼쪽 칸(left) · 오른쪽 속성 칸(right · inspectorRight)은 읽고 버린다.
@@ -179,10 +179,10 @@ public class NarrowTests
             Assert.True(center + catalog <= 420 + 0.5, $"{center} + {catalog}");
             Assert.True(center >= 320);
 
-            // 아래 칸이 열려도 대사 칸 · 타임라인 · 아래 칸이 저마다 굴린다.
+            // 커맨드를 골라도 속성은 별도의 창이라 대사 칸 · 타임라인이 저마다 최소를 지킨다.
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.True(window.LineScroll.Bounds.Height >= MainWindow.ScriptMin - 0.5);
             Assert.True(window.TimelineShownHeight >= MainWindow.TimelineMin - 0.5);
             window.Close();

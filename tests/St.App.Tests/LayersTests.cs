@@ -224,7 +224,7 @@ public class LayersTests
             Assert.True(window.ClickWord(1));
             Assert.True(window.OpenAdd());
             Assert.Equal("a", window.FreshBeat);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Empty(window.ShownEmptyBeats);
             Assert.Empty(window.ShownProblems);
             Assert.Equal(before, File.ReadAllText(story.StagingFile));

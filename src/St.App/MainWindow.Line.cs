@@ -121,11 +121,13 @@ public partial class MainWindow
             RefreshTimeline(null);
             RefreshAddLink();
 
-            // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 채우던 것과 아래 칸을 그대로 둔다(곧 같은 줄이 다시 골라진다).
+            // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 채우던 것을 그대로 둔다(곧 같은 줄이 다시 골라진다).
             if (!_reloading)
             {
                 _draftLine = null;
-                SetPaneOpen(false);
+                DiscardDraft();
+                RefreshInspector();
+                RefreshConsoleTitle();
             }
 
 
@@ -156,12 +158,11 @@ public partial class MainWindow
             _comparing = false;
         }
 
-        // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버리고 아래 칸을 닫는다(§2.20). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
+        // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버린다(§2.20 B5). 속성 창은 그대로다(§2.28 C4). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
         if (key != _draftLine)
         {
             _draftLine = key;
             DiscardDraft();
-            _pane.IsVisible = false;
         }
 
         _shownLine = key;
@@ -234,7 +235,7 @@ public partial class MainWindow
         RefreshTimeline(line);
         RefreshInspector();
         RefreshAddLink();
-        RefreshPaneTitle();
+        RefreshConsoleTitle();
         ApplyTimelineRow();
     }
 
@@ -274,7 +275,7 @@ public partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         StepListLabel = (string)toggle.Content;
-        ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 낱말 · 타임라인 · 아래 칸으로도 된다. 펴고 접은 것은 다음에도 그대로");
+        ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 낱말 · 타임라인 · 속성 창으로도 된다. 펴고 접은 것은 다음에도 그대로");
         toggle.Click += (_, _) => SetStepListOpen(!StepListOpen);
         return toggle;
     }
@@ -616,11 +617,6 @@ public partial class MainWindow
         _replacingCard = null;
         ShowSelectedLine();
 
-        // 커맨드를 골랐다 — 아래 칸에 그 칸을 연다.
-        if (_picked.Count > 0)
-        {
-            SetPaneOpen(true);
-        }
     }
 
     private void PickStep(string anchor)

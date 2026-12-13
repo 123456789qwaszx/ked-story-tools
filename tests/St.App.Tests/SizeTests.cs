@@ -76,7 +76,7 @@ public class SizeTests
             // 더하기 — 「대사 시작에 연출 추가」 → 빠른 추가 → 넣기.
             Assert.True(window.AddLinkEnabled);
             Assert.True(window.OpenAdd());
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.True(window.QuickAdd("face"));
             Assert.True(window.TypePending(0, "슬롯", "s1"));
             Assert.True(window.TypePending(0, "표정", "05"));
@@ -90,9 +90,10 @@ public class SizeTests
             NarrowTests.Settle(window);
             RenderShots.Save(window, $"w-size-{width}x{height}");
 
-            // 닫기 — Esc.
+            // Esc — 고른 것을 놓아도 속성 창은 그대로이고 비어 있다.
             Assert.True(window.PressKey(Key.Escape));
-            Assert.False(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
+            Assert.True(window.ConsoleEmpty);
 
             // 재생 — 켜진 플레이어에 고른 줄을 보낸다.
             outside.Running = true;

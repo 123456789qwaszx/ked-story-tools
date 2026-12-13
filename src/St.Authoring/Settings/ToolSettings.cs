@@ -43,7 +43,7 @@ public sealed class ToolSettings
     /// <summary>연속 보기 — 고른 줄의 앞뒤 대사를 함께 본다(docs/PLAN.md §2.21 W4). 처음은 한 줄 보기.</summary>
     public bool ContinuousView { get; set; }
 
-    /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 글자 · 타임라인 · 아래 칸으로 고친다.</summary>
+    /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 낱말 · 타임라인 · 속성 창으로 고친다.</summary>
     public bool StepListOpen { get; set; }
 
     /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2 · §2.23) — 처음은 챕터.</summary>
@@ -52,6 +52,9 @@ public sealed class ToolSettings
 
     /// <summary>창의 꼴 — 크기와 양쪽 칸의 폭. 한 번도 닫지 않았으면 null.</summary>
     public WindowLayout? Window { get; set; }
+
+    /// <summary>속성 창을 늘 맨 위에 두는가 — 끄면 이 툴 창보다만 위(docs/PLAN.md §2.28 C2). 처음은 켜져 있다.</summary>
+    public bool ConsoleOnTop { get; set; } = true;
 
     /// <summary>설정 파일을 읽지 못한 까닭. 읽었거나 파일이 없으면 null.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -100,6 +103,21 @@ public sealed class WindowLayout
 
     /// <summary>카탈로그 칸을 접어 두었는가.</summary>
     public bool CatalogClosed { get; set; }
+
+    /// <summary>속성 창의 자리(화면의 픽셀) — 띄운 적이 없으면 null.</summary>
+    public int? ConsoleX { get; set; }
+
+    /// <summary>속성 창의 자리(화면의 픽셀) — 띄운 적이 없으면 null.</summary>
+    public int? ConsoleY { get; set; }
+
+    /// <summary>속성 창의 크기(DIP) — 0이면 처음 크기.</summary>
+    public double ConsoleWidth { get; set; }
+
+    /// <summary>속성 창의 크기(DIP) — 0이면 처음 크기.</summary>
+    public double ConsoleHeight { get; set; }
+
+    /// <summary>속성 창을 숨겨 두었는가(F4 · 창의 닫기).</summary>
+    public bool ConsoleClosed { get; set; }
 
     /// <summary>가운데 아래 타임라인을 접었는가.</summary>
     public bool TimelineCollapsed { get; set; }

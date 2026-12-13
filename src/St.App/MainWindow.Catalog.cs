@@ -186,7 +186,7 @@ public partial class MainWindow
             return false;
         }
 
-        // 빠른 추가와 같은 길 — 그 항목의 칸이 아래 칸에 선다. 좁은 창의 겹친 칸이었으면 닫는다.
+        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성 창에 선다(닫혀 있으면 연다). 좁은 창의 겹친 칸이었으면 닫는다.
         if (_drawerKind == DrawerKind.Catalog)
         {
             CloseDrawer();
@@ -199,7 +199,7 @@ public partial class MainWindow
 
     /// <summary>
     /// 고른 커맨드를 카탈로그의 그 커맨드로 바꾼다 — "바꾸기"를 누른 것과 같다. 슬롯 · 길이 · 이징을 옮겨 적고(<see cref="CommandSwap"/>),
-    /// 꼭 적는 칸이 다 차 있으면 바로 바꾼다(되돌리기 한 칸). 비어 있으면 아래 칸에 채울 칸이 서고 null이다 — 채워서 <see cref="CommitReplace"/>.
+    /// 꼭 적는 칸이 다 차 있으면 바로 바꾼다(되돌리기 한 칸). 비어 있으면 속성 창에 채울 칸이 서고 null이다 — 채워서 <see cref="CommitReplace"/>.
     /// 하나만 고르지 않았거나 · 읽기만인 줄이거나 · 칸에 보이지 않거나 · 같은 커맨드면 아무것도 하지 않고 null.
     /// </summary>
     internal EditOutcome? ReplaceFromCatalog(string name)
@@ -435,7 +435,7 @@ public partial class MainWindow
         List<CatalogEntry> commands = _catalogShown.Where(e => !e.IsCard).ToList();
         List<CatalogEntry> cards = _catalogShown.Where(e => e.IsCard).ToList();
 
-        _catalogList.Children.Add(FormGrid.Hint("누르면 고른 줄에 넣을 칸이 아래 칸에 선다 — 고른 커맨드의 앵커, 고른 앵커, 없으면 start에.", Palette.Faint));
+        _catalogList.Children.Add(FormGrid.Hint("누르면 고른 줄에 넣을 칸이 속성 창에 선다 — 고른 커맨드의 앵커, 고른 앵커, 없으면 start에.", Palette.Faint));
 
         OutlineCommand? replaceable = ReplaceableCommand;
         CardGroup? replaceableCard = ShownOutline is { Editable: true } ? PickedCardGroup : null;

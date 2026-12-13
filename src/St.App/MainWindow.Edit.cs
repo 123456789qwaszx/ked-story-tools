@@ -72,17 +72,8 @@ public partial class MainWindow
         {
             BuildStepInspector(step, outline.Editable);
         }
-        else
-        {
-            _inspector.Children.Add(FormGrid.Hint(
-                "커맨드(타임라인의 막대 · 점, 스텝의 줄)를 누르면 그 칸을, 앵커를 누르면 그 간격을 여기서 고친다. 더하기는 타임라인 머리의 「…에 연출 추가」. " +
-                "Ctrl · Shift로 여럿을 고른다. 있는 커맨드와 카드는 카탈로그(F2)에서 본다. 단축키는 F1."));
 
-            if (_clipboard.Count > 0 && outline.Editable)
-            {
-                _inspector.Children.Add(PasteButton());
-            }
-        }
+        // 아무것도 고르지 않았으면 비어 있다(§2.28 C3).
 
         if (!outline.Editable && (command is not null || step is not null))
         {

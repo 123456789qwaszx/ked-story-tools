@@ -102,7 +102,7 @@ public class StepListTests
             Settle(window);
             Assert.True(window.StepExpanded("start"));
             Assert.Equal(bar.Address, window.PickedCommand);
-            Assert.True(window.PaneOpen);
+            Assert.False(window.ConsoleEmpty);
             Assert.Equal(Script, File.ReadAllText(path));
             window.Close();
         });

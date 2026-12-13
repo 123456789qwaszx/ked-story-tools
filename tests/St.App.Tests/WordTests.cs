@@ -68,7 +68,7 @@ public class WordTests
             Assert.Equal("a", window.PickedAnchor);
             Assert.Equal("a", window.TimelineAnchorShown);
             Assert.Equal("손님이", window.TimelineAnchorChoice);
-            Assert.Equal("「손님이」 앞", window.PaneTitle);
+            Assert.Equal("「손님이」 앞", window.ConsoleTitle);
             RenderShots.Save(window, "r5-glyph-anchor");
 
             Click(window, window.WordAt(0));
@@ -101,9 +101,9 @@ public class WordTests
 
             Assert.True(window.OpenAdd());
             Assert.Equal("c", window.FreshBeat);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Null(window.PickedAnchor);
-            Assert.Equal("「물으면」 앞", window.PaneTitle);
+            Assert.Equal("「물으면」 앞", window.ConsoleTitle);
             Assert.Equal(original, File.ReadAllText(path));
             RenderShots.Save(window, "r5-glyph-new");
 
@@ -318,9 +318,14 @@ public class WordTests
             Assert.True(window.Undo());
             Assert.True(window.ClickWord(Word(window, "물으면")));
             Assert.True(window.OpenAdd());
+
+            // 속성 창을 숨겨도(F4) 채우던 것은 그대로 — 버리는 것은 Esc다(§2.28 C4 · C8).
             Assert.True(window.PressKey(Key.F4));
+            Assert.NotNull(window.FreshBeat);
+            Assert.True(window.PressKey(Key.Escape));
             Assert.Null(window.FreshBeat);
             Assert.True(window.OpenAdd());
+            Assert.True(window.ConsoleOpen);
             Assert.True(window.PressKey(Key.Escape));
             Assert.Equal(Script, File.ReadAllText(path));
             Assert.True(window.Redo());
@@ -389,7 +394,7 @@ public class WordTests
             window.MouseUp(at, MouseButton.Left);
             Settle(window);
             Assert.Equal(bars[index].Address, window.PickedCommand);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Control target = window.WordAt(Word(window, "손님이"));
             double top = target.TranslatePoint(default, window.LineScroll)!.Value.Y;
             RenderShots.Save(window, $"compact-{width}-{height}");

@@ -166,13 +166,15 @@ public class PlayheadTests
             Assert.Equal(0.6f, window.TimelinePlayhead!.Value, 3);
             Assert.Equal(window.ShownTimeline!.VisibleAt(0.6f), window.BodyReveal.Lit.Length);
 
-            // Esc — 아래 칸이 열려 있으면 그것이 먼저, 그다음 바늘.
+            // Esc — 채우던 더하기가 있으면 그것이 먼저, 그다음 바늘. 속성 창은 닫지 않는다.
             window.OpenAdd();
+            Assert.True(window.QuickAdd("face"));
             Settle(window);
-            Assert.True(window.PaneOpen);
+            Assert.NotEmpty(window.Pending);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Settle(window);
-            Assert.False(window.PaneOpen);
+            Assert.Empty(window.Pending);
+            Assert.True(window.ConsoleOpen);
             Assert.NotNull(window.TimelinePlayhead);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Settle(window);

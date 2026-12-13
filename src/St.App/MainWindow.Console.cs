@@ -10,22 +10,37 @@ using St.Authoring.Reading;
 namespace St.App;
 
 /// <summary>
-/// 아래 칸(docs/PLAN.md §2.20 — 세로형 연출 편집기 3단계). 고른 커맨드 · 앵커의 칸(<c>_inspector</c>)은 가운데의 타임라인 밑에 선다
-/// (오른쪽 칸에 두는 길은 §2.27에서 걷었다). 닫히면 자리를 차지하지 않고, 커맨드를 고르거나 「…에 연출 추가」 ·
-/// 새 박자 · 카탈로그의 항목을 누르면 열린다. ✕ · Esc로 닫고, 다른 줄로 가면 닫히며 채우던 것을 버린다.
-/// 「…에 연출 추가」는 이 대본에서 자주 쓴 커맨드와 찾기로 연다 — 고르면 그 커맨드 · 카드의 칸만 서고 「넣기」로 넣는다. 종류와 커맨드 · 카드를 먼저 고르지 않는다.
+/// 속성 창(docs/PLAN.md §2.28) — 고른 커맨드의 칸 · 고른 앵커의 간격과 더하기 · 「…에 연출 추가」 · 카탈로그에서 누른 것이 서는 별도의 창.
+/// 처음은 늘 맨 위(설정에서 끄면 이 툴 창보다만 위). 이 툴 창이 주인이라 함께 최소화된다. 아무것도 고르지 않았으면 비어 있다.
+/// 열고 닫는 것은 사람이다(F4 · 창의 닫기 — 닫기는 숨기기다). 고르기 · 줄 넘기기 · Esc는 창을 띄우거나 숨기지 않고, 고르기는 포커스도 빼앗지 않는다.
+/// 넣으려고 누른 것(「…에 연출 추가」 · 카탈로그의 항목 · 빠른 추가)만 닫힌 창을 연다 — 더하기는 이 창에만 있다.
+/// 창의 키는 본창의 단축키 표를 그대로 듣는다. 자리 · 크기 · 열려 있었는지는 창의 꼴에 남는다.
+/// 「…에 연출 추가」는 이 대본에서 자주 쓴 커맨드와 찾기로 연다 — 고르면 그 커맨드 · 카드의 칸만 서고 「넣기」로 넣는다.
 /// </summary>
 public partial class MainWindow
 {
-    // 아래 칸 — 머리(이름 · 닫기)와 굴리는 몸.
-    private readonly TextBlock _paneTitle = new() { FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly ScrollViewer _paneScroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-    private readonly Border _pane = new() { IsVisible = false, BorderBrush = Palette.Line, BorderThickness = new Thickness(0, 1, 0, 0), Background = Palette.Raised };
+    // 처음 크기 · 본창 오른쪽 위에서 떨어진 자리.
+    private const double ConsoleDefaultWidth = 420;
+    private const double ConsoleDefaultHeight = 560;
+    private const int ConsoleInset = 24;
+
+    private readonly ScrollViewer _consoleScroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+    private Window? _console;
+
+    // 사람이 연 채인가 — 창의 꼴에 남는다. 본창이 아직 뜨지 않았으면 뜰 때 연다.
+    private bool _consoleWanted = true;
+
+    // 기억한 자리 · 크기 — 창을 처음 띄울 때 쓴다. 없으면 처음 자리.
+    private PixelPoint? _consolePosition;
+    private Size _consoleSize = new(ConsoleDefaultWidth, ConsoleDefaultHeight);
+
+    // 본창이 닫히는 중 — 속성 창의 닫기를 숨기기로 바꾸지 않는다.
+    private bool _mainClosing;
 
     // 타임라인 머리의 「＋ 「손님이」 앞에 연출 추가」.
     private readonly Button _addLink = new() { Padding = new Thickness(6, 1), FontSize = 12, MinHeight = 0, Foreground = Palette.PickedEdge, Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
 
-    // 채우던 것 · 아래 칸이 딸린 줄 — 다른 줄로 가면 버리고 닫는다. 고친 뒤 다시 읽는 동안(_reloading)은 고른 줄이 잠깐 비어도 그대로 둔다.
+    // 채우던 것이 딸린 줄 — 다른 줄로 가면 버린다. 고친 뒤 다시 읽는 동안(_reloading)은 고른 줄이 잠깐 비어도 그대로 둔다.
     private string? _draftLine;
     private bool _reloading;
 
@@ -34,11 +49,17 @@ public partial class MainWindow
     private StackPanel? _addResults;
     private TextBox? _addSearchBox;
 
-    /// <summary>아래 칸이 열려 있는가.</summary>
-    internal bool PaneOpen => _pane.IsVisible;
+    /// <summary>속성 창이 떠 있는가.</summary>
+    internal bool ConsoleOpen => _console?.IsVisible == true;
 
-    /// <summary>아래 칸의 머리 글.</summary>
-    internal string PaneTitle => _paneTitle.Text ?? string.Empty;
+    /// <summary>속성 창(시험이 그림을 뽑고 키를 보낸다). 아직 띄운 적이 없으면 null.</summary>
+    internal Window? ConsoleWindow => _console;
+
+    /// <summary>속성 창의 제목 — 무엇의 칸인가. 아무것도 고르지 않았으면 「속성」.</summary>
+    internal string ConsoleTitle { get; private set; } = "속성";
+
+    /// <summary>속성 창이 비어 있는가 — 아무것도 고르지 않았을 때.</summary>
+    internal bool ConsoleEmpty => _inspector.Children.Count == 0;
 
     /// <summary>「…에 연출 추가」의 글. 줄이 없으면 빈 글.</summary>
     internal string AddLinkText => _addLink.IsVisible ? _addLink.Content as string ?? string.Empty : string.Empty;
@@ -46,67 +67,147 @@ public partial class MainWindow
     /// <summary>「…에 연출 추가」를 누를 수 있는가 — 읽기만인 줄이면 아니다.</summary>
     internal bool AddLinkEnabled => _addLink.IsVisible && _addLink.IsEnabled;
 
-    private Control BuildPane()
+    // 속성 창을 짓는다 — 한 번. 닫기는 숨기기다(본창이 닫히는 중이 아니면).
+    private Window BuildConsole()
     {
-        Button close = new() { Content = "✕", Padding = new Thickness(8, 1), FontSize = 11, MinHeight = 0 };
-        close.Click += (_, _) => ClosePane();
-        ToolTip.SetTip(close, "Esc — 아래 칸을 닫는다. 이미 쓴 고침은 그대로다(Ctrl+Z로 되돌린다)");
+        _consoleScroll.Content = _inspector;
 
-        DockPanel head = new() { LastChildFill = true, Margin = new Thickness(14, 6, 8, 2) };
-        DockPanel.SetDock(close, Dock.Right);
-        close.Margin = new Thickness(4, 0, 0, 0);
-        head.Children.Add(close);
-        head.Children.Add(_paneTitle);
-        DockPanel.SetDock(head, Dock.Top);
+        Window console = new()
+        {
+            Title = ConsoleTitle,
+            Width = _consoleSize.Width,
+            Height = _consoleSize.Height,
+            MinWidth = 300,
+            MinHeight = 200,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Topmost = _settings.ConsoleOnTop,
+            Background = Palette.Raised,
+            Content = _consoleScroll,
+        };
 
-        _pane.Child = new DockPanel { Children = { head, _paneScroll } };
-        _pane.SizeChanged += (_, _) => ApplyTimelineRow();
+        // 사람이 닫으면 숨긴다. 본창 · 앱이 닫히는 길이면 그대로 닫힌다 — 막으면 본창의 닫기까지 막힌다.
+        console.Closing += (_, e) =>
+        {
+            if (!_mainClosing && e.CloseReason is not (WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+            {
+                e.Cancel = true;
+                SetConsoleOpen(false);
+            }
+        };
 
-        _paneScroll.Content = _inspector;
-        return _pane;
+        // 창의 키는 본창의 표를 그대로 듣는다(§2.28 C6) — 먼저 듣는 키(Space · R)도 같은 길로.
+        console.KeyDown += (_, e) => HandleKey(e);
+        console.AddHandler(KeyDownEvent, OnEarlyKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        console.AddHandler(KeyUpEvent, OnEarlyKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        return console;
     }
 
-    /// <summary>아래 칸을 열거나 닫는다 — 고른 줄이 없으면 열리지 않는다. 닫아도 쓴 고침은 그대로다.</summary>
-    internal void SetPaneOpen(bool open)
+    /// <summary>
+    /// 속성 창을 띄우거나 숨긴다 — 사람이 정한 것이라 창의 꼴에 남는다. 숨겨도 고른 것 · 채우던 것은 그대로다.
+    /// 본창이 아직 뜨지 않았으면 뜰 때 띄운다.
+    /// </summary>
+    internal void SetConsoleOpen(bool open, bool activate = false)
     {
-        open &= ShownOutline is not null;
+        _consoleWanted = open;
 
-        if (_pane.IsVisible != open)
+        if (!IsVisible)
         {
-            _revealLine = true;
-            _pane.IsVisible = open;
-
-            // 닫으면 채우던 것은 버린다 — 다시 열면 처음부터.
-            if (!open)
-            {
-                DiscardDraft();
-                RefreshInspector();
-            }
+            return;
         }
 
-        RefreshPaneTitle();
-        ApplyTimelineRow();
+        if (!open)
+        {
+            if (_console is { IsVisible: true } shown)
+            {
+                RememberConsole(shown);
+                shown.Hide();
+            }
+
+            return;
+        }
+
+        _console ??= BuildConsole();
+
+        if (!_console.IsVisible)
+        {
+            PlaceConsole(_console);
+            _console.Show(this);
+        }
+
+        if (activate)
+        {
+            _console.Activate();
+        }
     }
 
-    // F4 — 아래 칸을 열고 닫는다.
-    private bool TogglePane()
+    // 처음 자리는 본창 오른쪽 위에 겹쳐. 기억한 자리가 지금의 화면 밖이면 처음 자리로.
+    private void PlaceConsole(Window console)
     {
-        SetPaneOpen(!PaneOpen);
+        console.Width = _consoleSize.Width;
+        console.Height = _consoleSize.Height;
+
+        PixelPoint? remembered = _consolePosition is { } at && Screens.ScreenFromPoint(at) is not null ? at : null;
+        double scale = RenderScaling > 0 ? RenderScaling : 1;
+        console.Position = remembered ?? new PixelPoint(
+            Position.X + (int)Math.Max(0, (Bounds.Width - _consoleSize.Width - ConsoleInset) * scale),
+            Position.Y + (int)(ConsoleInset * 4 * scale));
+    }
+
+    private void RememberConsole(Window console)
+    {
+        _consolePosition = console.Position;
+
+        if (console.Bounds.Width > 0 && console.Bounds.Height > 0)
+        {
+            _consoleSize = console.Bounds.Size;
+        }
+    }
+
+    /// <summary>속성 창을 늘 맨 위에 두는가(아니면 이 툴 창보다만 위) — 설정에 남는다. 설정 창의 칸을 누른 것과 같다.</summary>
+    internal void SetConsoleOnTop(bool onTop)
+    {
+        _settings.ConsoleOnTop = onTop;
+        _settings.Save(_settingsPath);
+
+        if (_console is not null)
+        {
+            _console.Topmost = onTop;
+        }
+    }
+
+    /// <summary>속성 창이 늘 맨 위인가.</summary>
+    internal bool ConsoleOnTop => _console?.Topmost ?? _settings.ConsoleOnTop;
+
+    // 넣으려고 누른 것(「…에 연출 추가」 · 카탈로그의 항목 · 빠른 추가) — 닫힌 창을 연다(§2.28 C4).
+    private void ShowConsoleForAdd(bool activate) => SetConsoleOpen(true, activate);
+
+    // F4 — 속성 창을 띄우고 숨긴다.
+    private bool ToggleConsole()
+    {
+        SetConsoleOpen(!ConsoleOpen);
         return true;
     }
 
-    // Esc — 아래 칸이 열려 있으면 닫고, 아니면 고른 것을 놓는다.
+    // Esc — 좁은 창의 겹친 칸 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 창은 닫지 않는다.
     private bool CloseOrRelease()
     {
-        // 좁은 창의 겹친 칸이 먼저.
         if (CloseDrawer())
         {
             return true;
         }
 
-        if (PaneOpen)
+        if (_replaceWith is not null)
         {
-            ClosePane();
+            CancelReplace();
+            return true;
+        }
+
+        if (HasDraft)
+        {
+            DiscardDraft();
+            RefreshInspector();
+            RefreshConsoleTitle();
             return true;
         }
 
@@ -121,9 +222,10 @@ public partial class MainWindow
         return ReleasePicks();
     }
 
-    private void ClosePane() => SetPaneOpen(false);
+    // 채우던 더하기 · 카드 바꾸기가 있는가 — 고른 것(새 낱말 · 커맨드 · 카드)이나 찾는 말. 앵커만 고른 것은 채우던 것이 아니다.
+    private bool HasDraft => _wordDraft is not null || _addChoice is not null || _replacingCard is not null || _addSearch.Length > 0;
 
-    // 채우던 더하기 · 바꾸기를 버린다 — 줄을 바꾸거나 아래 칸을 닫으면. 이미 쓴 고침은 건드리지 않는다.
+    // 채우던 더하기 · 바꾸기를 버린다 — 줄을 바꾸거나 Esc. 이미 쓴 고침은 건드리지 않는다.
     private void DiscardDraft()
     {
         _wordDraft = null;
@@ -137,17 +239,22 @@ public partial class MainWindow
         PendingGaps.Clear();
     }
 
-    private void RefreshPaneTitle()
+    private void RefreshConsoleTitle()
     {
         LineOutline? outline = ShownOutline;
         OutlineCommand? command = PickedCommand is { } address ? outline?.Steps.SelectMany(s => s.Commands).FirstOrDefault(c => c.Address == address) : null;
         OutlineStep? step = PickedAnchor is { } anchor ? outline?.Steps.FirstOrDefault(s => s.Anchor == anchor) : null;
 
-        _paneTitle.Text = _picked.Count > 1 ? $"커맨드 {_picked.Count}개"
+        ConsoleTitle = _picked.Count > 1 ? $"커맨드 {_picked.Count}개"
             : command is not null ? CommandTitle(command)
             : PickedWord is { } word ? $"「{word}」 앞"
             : step is not null ? WhereOf(step)
             : "속성";
+
+        if (_console is not null)
+        {
+            _console.Title = ConsoleTitle;
+        }
     }
 
     // 「「손님이」 앞」 · 「대사 시작」 — 앵커가 글의 어디인가. 박자는 그 낱말(§2.24)로 부른다.
@@ -189,7 +296,7 @@ public partial class MainWindow
               ?? outline.Steps.FirstOrDefault();
 
     /// <summary>
-    /// 「…에 연출 추가」를 누른 것과 같다 — 그 앵커(없으면 지금의 앵커)를 고르고 아래 칸에 더하기를 연다. 채우던 것은 버린다.
+    /// 「…에 연출 추가」를 누른 것과 같다 — 그 앵커(없으면 지금의 앵커)를 고르고 속성 창에 더하기를 연다. 채우던 것은 버린다.
     /// 읽기만인 줄이면 열지 않고 false — 까닭은 칸에 보인다.
     /// </summary>
     internal bool OpenAdd(string? anchor = null) => StartAdd(null, anchor);
@@ -242,7 +349,9 @@ public partial class MainWindow
             PickStep(target!);
         }
 
-        SetPaneOpen(true);
+        // 넣으려고 누른 것 — 닫힌 창을 연다. 「…에 연출 추가」는 쳐 넣으려고 누른 것이라 창을 앞으로 내고 찾기 칸에 들어간다(§2.28 C4 · C7).
+        RefreshConsoleTitle();
+        ShowConsoleForAdd(activate: entry is null);
         if (entry is null)
         {
             _addSearchBox?.Focus();

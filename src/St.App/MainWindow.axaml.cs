@@ -11,10 +11,10 @@ namespace St.App;
 
 /// <summary>
 /// 셸 — 위에 도구 모음과 자리 막대(챕터 · 장면 · 에피소드 고르기 · 줄 찾기 · 거르기 — §2.23), 가운데에 머리(종류 필터)와 고른 줄, 그 아래에 고정된 타임라인(§2.18),
-/// 타임라인 밑에 고른 커맨드 · 앵커의 칸(아래 칸 — §2.20), 오른쪽에 접히는 카탈로그 칸(§2.4 — K7), 아래에 상태(docs/PLAN.md §4.5 · §4.7).
+/// 오른쪽에 접히는 카탈로그 칸(§2.4 — K7), 아래에 상태(docs/PLAN.md §4.5 · §4.7). 고른 커맨드 · 앵커의 칸은 별도의 속성 창이다(§2.28).
 /// 고치는 일은 모두 <see cref="EditSession"/>을 지난다 — 조작(<c>LineEdit</c>) 하나가 되돌리기 한 칸이고, 바로 파일에 쓴다(U1).
 /// 맡은 일별 partial: <c>Files</c>(열기 · 되돌리기) · <c>Library</c>(자리 막대 — 고르기 · 찾기 · 넘기기) · <c>Line</c>(스텝 목록 · 고르기) ·
-/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(이야기 잇기) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Pane</c>(아래 칸 · 빠른 추가 — §2.20) · <c>Narrow</c>(좁은 창에서 카탈로그 숨기기).
+/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(이야기 잇기) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Console</c>(속성 창 · 빠른 추가 — §2.28) · <c>Narrow</c>(좁은 창에서 카탈로그 숨기기).
 /// 칸의 모양은 <c>Views/ArgField</c> · <c>Views/FormGrid</c>가 맡는다 — 고치는 칸과 채우는 칸이 같은 것을 쓴다.
 /// </summary>
 public partial class MainWindow : Window
@@ -108,7 +108,14 @@ public partial class MainWindow : Window
         }
 
         RestoreLayout();
-        Closing += (_, _) => SaveLayout();
+
+        // 속성 창은 본창이 뜬 뒤에 띄운다 — 주인이 있어야 그 위에 선다.
+        Opened += (_, _) => SetConsoleOpen(_consoleWanted);
+        Closing += (_, _) =>
+        {
+            _mainClosing = true;
+            SaveLayout();
+        };
 
         if (_settings.LoadProblem is { } problem)
         {
@@ -137,12 +144,25 @@ public partial class MainWindow : Window
         SetCatalogFold(commands: true, layout.CommandsFolded);
         SetCatalogFold(commands: false, layout.CardsFolded);
         ApplyCompact();
+
+        _consolePosition = layout.ConsoleX is { } x && layout.ConsoleY is { } y ? new PixelPoint(x, y) : null;
+        if (layout.ConsoleWidth >= 300 && layout.ConsoleHeight >= 200)
+        {
+            _consoleSize = new Size(layout.ConsoleWidth, layout.ConsoleHeight);
+        }
+
+        SetConsoleOpen(!layout.ConsoleClosed);
     }
 
     /// <summary>창의 꼴을 설정에 남긴다 — 창을 닫을 때.</summary>
     internal void SaveLayout()
     {
         Size size = ClientSize.Width > 0 ? ClientSize : new Size(Width, Height);
+
+        if (_console is { IsVisible: true } console)
+        {
+            RememberConsole(console);
+        }
 
         _settings.Window = new WindowLayout
         {
@@ -155,6 +175,11 @@ public partial class MainWindow : Window
             TimelineHeight = TimelineHeight,
             CommandsFolded = _foldCommands,
             CardsFolded = _foldCards,
+            ConsoleX = _consolePosition?.X,
+            ConsoleY = _consolePosition?.Y,
+            ConsoleWidth = _consoleSize.Width,
+            ConsoleHeight = _consoleSize.Height,
+            ConsoleClosed = !_consoleWanted,
         };
         _settings.Save(_settingsPath);
     }

@@ -120,7 +120,7 @@ public partial class MainWindow
     }
     private double _timelineHeight = DefaultTimelineHeight;
 
-    private const string TimelineHelp = "왼쪽 트랙 이름을 누르면 종류별로 묶거나 동작별로 펼친다 · 막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 아래 칸에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
+    private const string TimelineHelp = "왼쪽 트랙 이름을 누르면 종류별로 묶거나 동작별로 펼친다 · 막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 속성 창에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
 
     /// <summary>타임라인을 접어 두었는가 — 머리(이름 · 펼치기)만 남는다.</summary>
     internal bool TimelineCollapsed { get; private set; }
@@ -200,7 +200,7 @@ public partial class MainWindow
     {
         LineScroll.Content = _lineHost;
 
-        Grid grid = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,Auto") };
+        Grid grid = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
         grid.RowDefinitions[1].MinHeight = ScriptMin;
         Grid.SetRow(bar, 0);
         Grid.SetRow(LineScroll, 1);
@@ -208,15 +208,10 @@ public partial class MainWindow
 
         Control panel = BuildTimelinePanel();
         Grid.SetRow(panel, 3);
-
-        // 타임라인 밑의 아래 칸 — 속성(고른 커맨드 · 앵커의 칸)과 더하기(§2.20). 닫히면 자리를 차지하지 않는다.
-        Control pane = BuildPane();
-        Grid.SetRow(pane, 4);
         grid.Children.Add(bar);
         grid.Children.Add(LineScroll);
         grid.Children.Add(_timelineSplitter);
         grid.Children.Add(panel);
-        grid.Children.Add(pane);
 
         // 가름대를 놓으면 그 높이를 기억한다 — 위의 대사 칸은 남은 자리를 받는다.
         _timelineSplitter.DragCompleted += (_, _) =>
@@ -428,7 +423,7 @@ public partial class MainWindow
         }
 
         // 트랙은 켜진 종류 가운데 이 줄에 연출이 있는 것만(§2.22 R7) — 종류 필터가 트랙을 접고 펴고, 빈 트랙은 서지 않는다.
-        // 더할 때는 아래 칸에서 종류를 고르니 빈 트랙이 없어도 된다.
+        // 더할 때는 속성 창에서 종류를 고르니 빈 트랙이 없어도 된다.
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
         CommandKind[] tracks = DirectorKinds.Where(k => Kinds.Contains(k) && ShownTimeline.Bars.Any(b => b.Kind == k)).ToArray();
         _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels(), WordPin());
@@ -617,17 +612,6 @@ public partial class MainWindow
         RowDefinition row = grid.RowDefinitions[3];
         grid.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
 
-        // 최소 창에서도 대사와 트랙 두 줄을 함께 본다. 긴 속성 폼은 그 안에서 굴린다.
-        double height = grid.Bounds.Height;
-        double maxPane = height * 0.45;
-        if (!TimelineCollapsed && height > 0)
-        {
-            double reserved = ScriptMin + grid.RowDefinitions[0].ActualHeight + _timelineSplitter.Height
-                + Math.Min(_timelineHeight, 156);
-            maxPane = Math.Min(maxPane, height - reserved);
-        }
-
-        _pane.MaxHeight = Math.Max(118, maxPane);
         if (TimelineCollapsed)
         {
             row.MinHeight = 0;
@@ -636,8 +620,7 @@ public partial class MainWindow
         }
 
         double total = grid.Bounds.Height;
-        double pane = _pane.IsVisible ? _pane.Bounds.Height : 0;
-        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - ScriptMin - pane : double.PositiveInfinity;
+        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - ScriptMin : double.PositiveInfinity;
         row.MinHeight = TimelineMin;
         row.Height = new GridLength(Math.Max(TimelineMin, Math.Min(_timelineHeight, room)));
     }

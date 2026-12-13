@@ -7,9 +7,9 @@ using St.Authoring.Settings;
 namespace St.App.Tests;
 
 /// <summary>
-/// 추가와 속성을 아래에서 연다(docs/PLAN.md §2.20 — 세로형 연출 편집기 3단계) — 오른쪽 칸 없이 고르고 · 더하고 · 고치고 · 빼고, 닫는다.
+/// 속성 창(docs/PLAN.md §2.28 — 처음 더하기 · 고치기는 §2.20) — 별도의 창에서 고르고 · 더하고 · 고치고 · 빼고, 사람만 띄우고 숨긴다.
 /// </summary>
-public class PaneTests
+public class ConsoleTests
 {
     // 지어낸 대본 — t0에서 다인(dain)을 세운다. t1: start에 표정 04 · 카메라, 글자 앵커 a(「손님이」 앞)에 05. t2는 읽기만(at 없는 명령).
     private const string Script =
@@ -30,15 +30,15 @@ public class PaneTests
 
     private static (MainWindow Window, string Path, string Catalog, string Settings) Open(string? settings = null)
     {
-        string dir = Directory.CreateTempSubdirectory("st-pane-").FullName;
+        string dir = Directory.CreateTempSubdirectory("st-console-").FullName;
         string path = Path.Combine(dir, "a.yarn");
         File.WriteAllText(path, Script);
 
-        string catalog = Directory.CreateTempSubdirectory("st-pane-catalog-").FullName;
+        string catalog = Directory.CreateTempSubdirectory("st-console-catalog-").FullName;
         File.WriteAllText(Path.Combine(catalog, "kinds.json"), Kinds);
         File.WriteAllText(Path.Combine(catalog, "cards.json"), Cards);
 
-        settings ??= Path.Combine(Directory.CreateTempSubdirectory("st-pane-set-").FullName, "settings.json");
+        settings ??= Path.Combine(Directory.CreateTempSubdirectory("st-console-set-").FullName, "settings.json");
         MainWindow window = new(settings) { Width = 1400, Height = 820 };
         window.Show();
         window.OpenPath(dir);
@@ -56,27 +56,35 @@ public class PaneTests
     }
 
     [Fact]
-    public void 처음_속성은_아래_칸이고_닫혀_있다가_커맨드를_고르면_열리며_고쳐도_열린_채다()
+    public void 처음_속성_창은_떠_있고_비어_있다가_커맨드를_고르면_그_칸이_서며_고쳐도_그대로다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, _, _) = Open();
 
-            // 닫힌 아래 칸은 자리를 차지하지 않는다.
-            Assert.False(window.PaneOpen);
+            // 이 툴 창이 주인인 별도의 창 — 아무것도 고르지 않았으면 비어 있다.
+            Assert.True(window.ConsoleOpen);
+            Assert.Same(window, window.ConsoleWindow!.Owner);
+            Assert.True(window.ConsoleEmpty);
+            Assert.Equal("속성", window.ConsoleWindow.Title);
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
-            Assert.True(window.PaneOpen);
-            Assert.Equal("표정 변경 · dain", window.PaneTitle);
+            Assert.Equal("표정 변경 · dain", window.ConsoleTitle);
+            Assert.Equal("표정 변경 · dain", window.ConsoleWindow.Title);
             Assert.Contains("표정", window.InspectorFields);
 
-            // 칸을 고치면 바로 파일에 쓰고 — 다시 읽는 동안에도 아래 칸은 열린 채다.
+            // 고르기는 포커스를 빼앗지 않는다 — Space로 계속 넘긴다(§2.28 C7).
+            Assert.True(window.IsActive);
+            Assert.False(window.ConsoleWindow.IsActive);
+
+            // 칸을 고치면 바로 파일에 쓰고 — 다시 읽는 동안에도 고른 것과 창은 그대로다.
             Assert.True(window.EditField("표정", "06"));
             Assert.Contains("<<at a face s1 06>>", File.ReadAllText(path));
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
-            RenderShots.Save(window, "t3-pane-command");
+            RenderShots.Save(window, "c-main-command");
+            RenderShots.Save(window.ConsoleWindow, "c-console-command");
             window.Close();
         });
     }
@@ -91,16 +99,16 @@ public class PaneTests
 
             Assert.True(window.SelectStep("a"));
             Assert.Equal("＋ 「손님이」 앞에 연출 추가", window.AddLinkText);
-            Assert.False(window.PaneOpen);
+            Assert.Equal("「손님이」 앞", window.ConsoleTitle);
 
             Assert.True(window.OpenAdd());
             Settle(window);
-            Assert.True(window.PaneOpen);
-            Assert.Equal("「손님이」 앞", window.PaneTitle);
+            Assert.True(window.ConsoleOpen);
+            Assert.Equal("「손님이」 앞", window.ConsoleTitle);
 
             // 자주 쓴 것 — 이 파일에서 많이 쓴 face가 맨 앞이다.
             Assert.Equal("face", window.QuickEntries()[0].Id);
-            RenderShots.Save(window, "t3-pane-quick");
+            RenderShots.Save(window.ConsoleWindow!, "c-console-quick");
 
             // 고르면 그 커맨드의 칸만 — 종류를 고르지 않았다.
             Assert.True(window.QuickAdd("face"));
@@ -108,12 +116,12 @@ public class PaneTests
             Assert.Equal("a", pending.Anchor);
             Assert.True(window.TypePending(0, "슬롯", "s1"));
             Assert.True(window.TypePending(0, "표정", "07"));
-            RenderShots.Save(window, "t3-pane-pending");
+            RenderShots.Save(window.ConsoleWindow!, "c-console-pending");
 
             Assert.True(window.InsertPending()!.Changed);
             Assert.Contains("<<at a face s1 05>>\n<<at a face s1 07>>\n다인:", File.ReadAllText(path));
             Assert.Empty(window.Pending);
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Equal("a", window.PickedAnchor);
             window.Close();
         });
@@ -180,7 +188,7 @@ public class PaneTests
     }
 
     [Fact]
-    public void 여럿을_골라_아래_칸에서_보고_한꺼번에_뺀다()
+    public void 여럿을_골라_속성_창에서_보고_한꺼번에_뺀다()
     {
         HeadlessUi.Run(() =>
         {
@@ -189,8 +197,7 @@ public class PaneTests
 
             Assert.True(window.SelectCommand("t1/start/expression/0"));
             Assert.True(window.SelectCommand("t1/a/expression/0", KeyModifiers.Control));
-            Assert.True(window.PaneOpen);
-            Assert.Equal("커맨드 2개", window.PaneTitle);
+            Assert.Equal("커맨드 2개", window.ConsoleTitle);
 
             Assert.True(window.PressKey(Key.Delete));
             string text = File.ReadAllText(path);
@@ -221,7 +228,7 @@ public class PaneTests
     }
 
     [Fact]
-    public void Esc는_아래_칸을_닫고_채우던_것을_버리며_쓴_고침은_남아_되돌린다()
+    public void Esc는_채우던_것을_버리고_창은_그대로이며_쓴_고침은_남아_되돌린다()
     {
         HeadlessUi.Run(() =>
         {
@@ -235,7 +242,7 @@ public class PaneTests
             Assert.True(window.TypePending(0, "슬롯", "s1"));
 
             Assert.True(window.PressKey(Key.Escape));
-            Assert.False(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Empty(window.Pending);
             Assert.Contains("<<at a face s1 06>>", File.ReadAllText(path));
 
@@ -251,7 +258,7 @@ public class PaneTests
     }
 
     [Fact]
-    public void 다른_줄로_가면_채우던_것을_버리고_아래_칸을_닫는다()
+    public void 다른_줄로_가면_채우던_것만_버리고_창은_그대로다()
     {
         HeadlessUi.Run(() =>
         {
@@ -262,7 +269,8 @@ public class PaneTests
 
             Assert.True(window.PressKey(Key.R));
             Assert.Equal("line:t0", window.ShownOutline!.Line.LineId);
-            Assert.False(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
+            Assert.True(window.ConsoleEmpty);
             Assert.Empty(window.Pending);
 
             // 돌아와 더하기를 열어도 앞의 것이 남지 않는다 — 다음 줄에 넣히지 않는다.
@@ -275,7 +283,7 @@ public class PaneTests
     }
 
     [Fact]
-    public void 낱말을_골라_연출_추가를_누르면_그_자리의_더하기가_열리고_넣지_않고_닫으면_되돌린다()
+    public void 낱말을_골라_연출_추가를_누르면_그_자리의_더하기가_서고_넣지_않고_Esc면_되돌린다()
     {
         HeadlessUi.Run(() =>
         {
@@ -288,14 +296,15 @@ public class PaneTests
             Assert.Equal("＋ 「곧」 앞에 연출 추가", window.AddLinkText);
             Assert.True(window.OpenAdd());
 
-            Assert.True(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Equal(name, window.FreshBeat);
-            Assert.Equal("「곧」 앞", window.PaneTitle);
+            Assert.Equal("「곧」 앞", window.ConsoleTitle);
             Assert.Equal(original, File.ReadAllText(path));
 
-            // 더하지 않고 닫는다 — 새 박자는 되돌린다(§2.22 R5).
+            // 더하지 않고 Esc — 새 박자는 되돌린다(§2.22 R5). 창은 그대로다.
             Assert.True(window.PressKey(Key.Escape));
-            Assert.False(window.PaneOpen);
+            Assert.Null(window.FreshBeat);
+            Assert.True(window.ConsoleOpen);
             Assert.Null(window.PickedAnchor);
             Assert.Equal(original, File.ReadAllText(path));
             window.Close();
@@ -303,24 +312,130 @@ public class PaneTests
     }
 
     [Fact]
-    public void F4는_아래_칸을_열고_닫는다()
+    public void F4와_창의_닫기는_창을_숨기고_고르기로는_뜨지_않으며_넣으려고_누르면_다시_뜬다()
     {
         HeadlessUi.Run(() =>
         {
-            (MainWindow window, _, _, _) = Open();
+            (MainWindow window, _, _, string settings) = Open();
+            Window console = window.ConsoleWindow!;
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-            Assert.True(window.PaneOpen);
+
+            // F4 — 숨긴다. 고른 것은 그대로다.
             Assert.True(window.PressKey(Key.F4));
-            Assert.False(window.PaneOpen);
+            Assert.False(window.ConsoleOpen);
+            Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
+
+            // 고르기 · 줄 넘기기로는 뜨지 않는다(§2.28 C4).
+            Assert.True(window.SelectCommand("t1/start/expression/0"));
+            Assert.True(window.PressKey(Key.R));
+            Assert.False(window.ConsoleOpen);
+
+            // F4 — 다시 띄운다. 같은 창이다.
+            Assert.True(window.PressKey(Key.Space));
             Assert.True(window.PressKey(Key.F4));
-            Assert.True(window.PaneOpen);
-            Assert.Contains("표정", window.InspectorFields);
+            Assert.True(window.ConsoleOpen);
+            Assert.Same(console, window.ConsoleWindow);
+
+            // 창의 닫기도 숨기기다.
+            console.Close();
+            Assert.False(window.ConsoleOpen);
+            Assert.Same(console, window.ConsoleWindow);
+
+            // 「…에 연출 추가」는 넣으려고 누른 것 — 닫힌 창을 연다.
+            Assert.True(window.OpenAdd("a"));
+            Assert.True(window.ConsoleOpen);
             window.Close();
         });
     }
 
     [Fact]
-    public void 한_시점_카드는_낱말에_간격까지_한번에_붙고_아래_칸을_닫으면_초안만_버린다()
+    public void 속성_창의_자리와_크기와_숨겨_둔_것을_기억한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _, string settings) = Open();
+            Window console = window.ConsoleWindow!;
+            console.Width = 480;
+            console.Height = 600;
+            console.Position = new Avalonia.PixelPoint(37, 41);
+            Settle(window);
+            Assert.True(window.PressKey(Key.F4));
+            window.Close();
+
+            WindowLayout layout = ToolSettings.Load(settings).Window!;
+            Assert.True(layout.ConsoleClosed);
+            Assert.Equal(480, layout.ConsoleWidth, 0);
+            Assert.Equal(600, layout.ConsoleHeight, 0);
+            Assert.Equal(37, layout.ConsoleX);
+            Assert.Equal(41, layout.ConsoleY);
+
+            // 다시 켜면 숨긴 채다 — F4로 띄우면 기억한 크기로 선다.
+            (MainWindow again, _, _, _) = Open(settings);
+            Assert.False(again.ConsoleOpen);
+            Assert.True(again.PressKey(Key.F4));
+            Assert.True(again.ConsoleOpen);
+            Assert.Equal(480, again.ConsoleWindow!.Width, 0);
+            Assert.Equal(600, again.ConsoleWindow.Height, 0);
+            again.Close();
+        });
+    }
+
+    [Fact]
+    public void 속성_창은_늘_맨_위가_처음이고_설정에서_끄면_이_툴_창보다만_위다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _, string settings) = Open();
+            Assert.True(window.ConsoleOnTop);
+            Assert.True(window.ConsoleWindow!.Topmost);
+
+            window.SetConsoleOnTop(false);
+            Assert.False(window.ConsoleWindow.Topmost);
+            Assert.Same(window, window.ConsoleWindow.Owner);
+            window.Close();
+            Assert.False(ToolSettings.Load(settings).ConsoleOnTop);
+
+            (MainWindow again, _, _, _) = Open(settings);
+            Assert.False(again.ConsoleWindow!.Topmost);
+            again.Close();
+        });
+    }
+
+    [Fact]
+    public void 속성_창의_키는_본창과_같고_글_칸에_적는_동안은_글_칸이_받는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path, _, _) = Open();
+            Window console = window.ConsoleWindow!;
+            string original = File.ReadAllText(path);
+
+            // 속성 창의 칸을 고친 뒤 — 그 창에서 Ctrl+Z로 되돌리고 Space로 다음 줄로 간다.
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Assert.True(window.EditField("표정", "06"));
+            console.Activate();
+            console.Focus();
+            console.KeyPress(Key.Z, RawInputModifiers.Control, PhysicalKey.Z, "z");
+            Settle(window);
+            Assert.Equal(original, File.ReadAllText(path));
+
+            console.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Settle(window);
+            Assert.Equal("line:t2", window.ShownOutline!.Line.LineId);
+
+            // 찾기 칸에 적는 동안의 Space는 글 칸이 받는다 — 줄을 넘기지 않는다.
+            Assert.True(window.PressKey(Key.R));
+            Assert.True(window.OpenAdd("a"));
+            Settle(window);
+            console.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+            Settle(window);
+            Assert.Equal("line:t1", window.ShownOutline!.Line.LineId);
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void 한_시점_카드는_낱말에_간격까지_한번에_붙고_Esc면_초안만_버린다()
     {
         HeadlessUi.Run(() =>
         {
@@ -329,7 +444,7 @@ public class PaneTests
             Assert.True(window.ClickWord(window.ShownWords.First(w => w.Label == "물으면").Index));
             Assert.True(window.QuickAdd("E04"));
             Assert.True(window.PressKey(Key.Escape));
-            Assert.False(window.PaneOpen);
+            Assert.True(window.ConsoleOpen);
             Assert.Null(window.FreshBeat);
             Assert.Empty(window.Pending);
             Assert.Equal(Script, File.ReadAllText(path));

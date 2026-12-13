@@ -28,7 +28,7 @@ public partial class MainWindow
         new(Key.F2, KeyModifiers.None, "F2", "카탈로그 칸(있는 커맨드와 카드)을 접고 편다 — 좁은 창이면 겹친 칸으로 연다", true, w => w.ToggleCatalog()),
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
         new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 지금 에피소드의 첫 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
-        new(Key.F4, KeyModifiers.None, "F4", "속성(고른 커맨드 · 앵커의 칸 — 타임라인 밑의 아래 칸)을 열고 닫는다", true, w => w.TogglePane()),
+        new(Key.F4, KeyModifiers.None, "F4", "속성 창(고른 커맨드 · 앵커의 칸)을 띄우고 숨긴다", true, w => w.ToggleConsole()),
         new(Key.F, KeyModifiers.Control, "Ctrl+F", "줄 찾기 — 위쪽의 찾기 칸으로. 쳐 넣으면 밑에 찾은 줄이 뜬다(범위: 에피소드 · 장면 · 챕터 · 전체)", true, w => w.FocusSearch()),
         new(Key.Space, KeyModifiers.None, "Space", "다음 줄로 — 이야기 차례로(에피소드 · 장면 · 챕터를 넘어간다). 거르기를 켰으면 걸린 줄만", false, w => w.StepLine(+1), Early: true),
         new(Key.R, KeyModifiers.None, "R", "앞 줄로 — Space의 거꾸로", false, w => w.StepLine(-1), Early: true),
@@ -42,7 +42,7 @@ public partial class MainWindow
         new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
         new(Key.Right, KeyModifiers.Alt, "Alt+→", "고른 커맨드를 뒤 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(+1) is not null),
         new(Key.H, KeyModifiers.Control, "Ctrl+H", "고른 커맨드를 이 줄에서 접어 두거나 꺼낸다(카드를 골랐으면 카드째 — 되돌리기 한 칸)", false, w => w.FoldPicked() is not null),
-        new(Key.Escape, KeyModifiers.None, "Esc", "좁은 창의 겹친 칸을 닫는다 → 아래 칸을 닫는다(쓴 고침은 그대로) → 타임라인의 바늘을 걷는다 → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
+        new(Key.Escape, KeyModifiers.None, "Esc", "좁은 창의 겹친 칸을 닫는다 → 채우던 더하기를 버린다(쓴 고침은 그대로) → 타임라인의 바늘을 걷는다 → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
     ];
 
     // 표에는 없지만 손으로 하는 것 — F1의 창에 함께 보인다.
@@ -63,7 +63,12 @@ public partial class MainWindow
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        HandleKey(e);
+    }
 
+    // 표의 키를 한다 — 본창과 속성 창이 같은 길을 쓴다(§2.28 C6). 글 칸에 적는 동안은 글 칸에서 듣는 키만.
+    private void HandleKey(KeyEventArgs e)
+    {
         if (!e.Handled && Find(e.Key, e.KeyModifiers) is { Early: false } && PressKey(e.Key, e.KeyModifiers, inText: e.Source is TextBox))
         {
             e.Handled = true;
