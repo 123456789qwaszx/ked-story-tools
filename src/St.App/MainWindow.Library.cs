@@ -392,6 +392,20 @@ public partial class MainWindow
     /// </summary>
     private void ReloadKeepingSelection()
     {
+        _reloading = true;
+
+        try
+        {
+            ReloadKeepingSelectionCore();
+        }
+        finally
+        {
+            _reloading = false;
+        }
+    }
+
+    private void ReloadKeepingSelectionCore()
+    {
         string? chapter = Chapter?.Id;
         string? scene = Scene?.Id;
         string? episode = Episode?.Id;

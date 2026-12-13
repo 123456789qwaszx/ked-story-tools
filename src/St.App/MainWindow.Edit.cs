@@ -43,9 +43,9 @@ public partial class MainWindow
 
     private Control BuildInspectorPanel()
     {
+        // 속성이 오른쪽에 설 때만 _inspector를 쥔다 — 처음 자리는 아래 칸이다(§2.20).
         _inspectorPanel = new SidePanel(
-            _body.ColumnDefinitions[4], _body.ColumnDefinitions[3], InspectorMin, "커맨드", onRight: true, "F4",
-            new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _inspector });
+            _body.ColumnDefinitions[4], _body.ColumnDefinitions[3], InspectorMin, "커맨드", onRight: true, "F4", BuildRightInspectorBody());
         return _inspectorPanel.View;
     }
 
@@ -60,12 +60,6 @@ public partial class MainWindow
 
     /// <summary>커맨드 칸 머리의 접기(›) · 접힌 띠를 누른 것과 같다(시험 손잡이).</summary>
     internal void ClickInspectorFold(bool strip) => _inspectorPanel!.Click(strip);
-
-    private bool ToggleInspector()
-    {
-        SetInspectorOpen(!InspectorOpen);
-        return true;
-    }
 
     private void RefreshInspector()
     {
@@ -101,8 +95,8 @@ public partial class MainWindow
         else
         {
             _inspector.Children.Add(FormGrid.Hint(
-                "가운데에서 커맨드를 누르면 그 칸을, 앵커(스텝의 머리)를 누르면 그 간격을 여기서 고치고 거기에 더한다. " +
-                "Ctrl · Shift로 여럿을 고른다. 있는 커맨드와 카드는 오른쪽 끝의 카탈로그(F2)에서 본다. 단축키는 F1."));
+                "커맨드(타임라인의 막대 · 점, 스텝의 줄)를 누르면 그 칸을, 앵커를 누르면 그 간격을 여기서 고친다. 더하기는 타임라인 머리의 「…에 연출 추가」. " +
+                "Ctrl · Shift로 여럿을 고른다. 있는 커맨드와 카드는 카탈로그(F2)에서 본다. 단축키는 F1."));
 
             if (_clipboard.Count > 0 && outline.Editable)
             {

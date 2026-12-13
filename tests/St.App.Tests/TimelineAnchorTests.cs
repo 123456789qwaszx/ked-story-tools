@@ -185,6 +185,7 @@ public class TimelineAnchorTests
         {
             (MainWindow window, string path) = Open();
             Assert.True(window.SelectCommand("t1/start/camera/0"));
+            Settle(window);
             string original = File.ReadAllText(path);
             int revision = window.EditRevision;
 

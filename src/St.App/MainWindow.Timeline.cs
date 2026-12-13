@@ -160,7 +160,7 @@ public partial class MainWindow
     {
         LineScroll.Content = _lineHost;
 
-        Grid grid = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
+        Grid grid = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,Auto") };
         grid.RowDefinitions[1].MinHeight = ScriptMin;
         Grid.SetRow(bar, 0);
         Grid.SetRow(LineScroll, 1);
@@ -168,10 +168,15 @@ public partial class MainWindow
 
         Control panel = BuildTimelinePanel();
         Grid.SetRow(panel, 3);
+
+        // 타임라인 밑의 아래 칸 — 속성(고른 커맨드 · 앵커의 칸)과 더하기(§2.20). 닫히면 자리를 차지하지 않는다.
+        Control pane = BuildPane();
+        Grid.SetRow(pane, 4);
         grid.Children.Add(bar);
         grid.Children.Add(LineScroll);
         grid.Children.Add(_timelineSplitter);
         grid.Children.Add(panel);
+        grid.Children.Add(pane);
 
         // 가름대를 놓으면 그 높이를 기억한다 — 위의 대사 칸은 남은 자리를 받는다.
         _timelineSplitter.DragCompleted += (_, _) =>
@@ -179,7 +184,12 @@ public partial class MainWindow
             _timelineHeight = Math.Max(TimelineMin, Math.Round(grid.RowDefinitions[3].ActualHeight));
             ApplyTimelineRow();
         };
-        grid.SizeChanged += (_, _) => ApplyTimelineRow();
+        grid.SizeChanged += (_, _) =>
+        {
+            // 아래 칸은 가운데의 절반을 넘지 않는다 — 넘치면 칸 안에서 굴린다.
+            _pane.MaxHeight = Math.Max(160, grid.Bounds.Height * 0.45);
+            ApplyTimelineRow();
+        };
 
         _centerGrid = grid;
         ApplyTimelineRow();
@@ -245,9 +255,14 @@ public partial class MainWindow
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
         DockPanel.SetDock(_timelineFold, Dock.Left);
+        DockPanel.SetDock(_addLink, Dock.Left);
         DockPanel.SetDock(_speedRow, Dock.Right);
         _timelineCaption.Margin = new Thickness(8, 0, 0, 0);
+        _addLink.Margin = new Thickness(8, 0, 0, 0);
+        _addLink.IsVisible = false;
+        _addLink.Click += (_, _) => OpenAdd();
         head.Children.Add(_timelineFold);
+        head.Children.Add(_addLink);
         head.Children.Add(_speedRow);
         head.Children.Add(_timelineCaption);
         DockPanel.SetDock(head, Dock.Top);
@@ -458,7 +473,8 @@ public partial class MainWindow
         }
 
         double total = grid.Bounds.Height;
-        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - ScriptMin : double.PositiveInfinity;
+        double pane = _pane.IsVisible ? _pane.Bounds.Height : 0;
+        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - ScriptMin - pane : double.PositiveInfinity;
         row.MinHeight = TimelineMin;
         row.Height = new GridLength(Math.Max(TimelineMin, Math.Min(_timelineHeight, room)));
     }

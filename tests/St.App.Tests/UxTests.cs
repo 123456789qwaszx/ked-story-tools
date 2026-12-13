@@ -77,6 +77,11 @@ public class UxTests
             Assert.Equal(4, window.PickedCommands.Count);
             Assert.Equal("t1/start/acting/0", window.PickedCommand?.ToString());
 
+            // Esc — 먼저 아래 칸을 닫고(고른 것은 그대로), 다음에 고른 것을 놓는다(§2.20).
+            Assert.True(window.PaneOpen);
+            Assert.True(window.PressKey(Key.Escape));
+            Assert.False(window.PaneOpen);
+            Assert.Equal(4, window.PickedCommands.Count);
             Assert.True(window.PressKey(Key.Escape));
             Assert.Empty(window.PickedCommands);
             Assert.False(window.PressKey(Key.Escape));

@@ -189,22 +189,8 @@ public partial class MainWindow
             return false;
         }
 
-        string anchor = PickedCommand?.Anchor ?? PickedAnchor ?? LineBeatSchedule.StartBeat;
-
-        if (outline.Steps.All(s => s.Anchor != anchor))
-        {
-            anchor = outline.Steps[0].Anchor;
-        }
-
-        _replacingCard = null;
-        _addKind = entry.Kind;
-        _addFromCards = entry.IsCard;
-        _addChoice = entry.Id;
-        _addPart = 0;
-
-        // 앵커를 고르면 더하기 칸이 새로 지어진다 — 고른 것(_addChoice)으로.
-        _addFor = null;
-        PickStep(anchor);
+        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성의 자리(아래 칸 · 오른쪽 칸)에 선다.
+        StartAdd(entry);
         return true;
     }
 
@@ -410,7 +396,7 @@ public partial class MainWindow
         List<CatalogEntry> commands = _catalogShown.Where(e => !e.IsCard).ToList();
         List<CatalogEntry> cards = _catalogShown.Where(e => e.IsCard).ToList();
 
-        _catalogList.Children.Add(FormGrid.Hint("누르면 고른 줄에 넣을 칸이 오른쪽에 선다 — 고른 커맨드의 앵커, 고른 앵커, 없으면 start에.", Palette.Faint));
+        _catalogList.Children.Add(FormGrid.Hint("누르면 고른 줄에 넣을 칸이 속성의 자리(아래 칸)에 선다 — 고른 커맨드의 앵커, 고른 앵커, 없으면 start에.", Palette.Faint));
 
         OutlineCommand? replaceable = ReplaceableCommand;
         CardGroup? replaceableCard = ShownOutline is { Editable: true } ? PickedCardGroup : null;

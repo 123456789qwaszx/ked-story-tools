@@ -147,7 +147,7 @@ public partial class MainWindow
             Padding = new Thickness(0, 10, 0, 0),
             Child = new TextBlock
             {
-                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {step.Anchor}에" : $"{step.Anchor}에 더하기",
+                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {step.Anchor}에" : $"{WhereOf(step)}에 더하기{(step.Anchor is LineBeatSchedule.StartBeat or LineBeatSchedule.EndBeat ? string.Empty : $" ({step.Anchor})")}",
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 13,
             },
@@ -160,6 +160,54 @@ public partial class MainWindow
                 Palette.Dim));
         }
 
+        // 고른 것이 없으면 — 자주 쓴 것 · 찾기, 그리고 접힌 「종류에서 고르기」(이름을 모를 때 둘러본다). 고르면 그 칸만 선다(§2.20).
+        if (_addChoice is null && _replacingCard is null)
+        {
+            BuildQuickAdd(build);
+            _inspector.Children.Add(new Expander
+            {
+                Header = new TextBlock { Text = "종류에서 고르기", FontSize = 12, Foreground = Palette.Dim },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Content = BuildKindPickers(build),
+            });
+            return;
+        }
+
+        if (_addChoice is { } chosen && _replacingCard is null)
+        {
+            Button other = new() { Content = "다른 것", Padding = new Thickness(8, 1), FontSize = 11, MinHeight = 0 };
+            other.Click += (_, _) =>
+            {
+                if (build == _inspectorBuild)
+                {
+                    _addChoice = null;
+                    RebuildPendingForPicked();
+                }
+            };
+
+            _inspector.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    Palette.Dot(_addKind),
+                    new TextBlock { Text = _addFromCards ? $"카드 {chosen}" : chosen, FontFamily = Palette.Mono, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                    other,
+                },
+            });
+        }
+        else
+        {
+            _inspector.Children.Add(BuildKindPickers(build));
+        }
+
+        BuildPendingSection(build);
+    }
+
+    // 종류 · 커맨드와 카드 · 그것 — 둘러보며 고르는 칸(접힌 「종류에서 고르기」와 카드 바꾸기에서).
+    private FormGrid BuildKindPickers(int build)
+    {
         // 종류 — 연출가의 종류.
         ComboBox kinds = new()
         {
@@ -210,8 +258,12 @@ public partial class MainWindow
         pickers.Add("종류", kinds);
         pickers.Add("무엇을", source);
         pickers.Add(_addFromCards ? "카드" : "커맨드", choice);
-        _inspector.Children.Add(pickers);
+        return pickers;
+    }
 
+    // 고른 것의 칸 — 카드의 묶음 · 채울 칸 · 간격 · 넣기.
+    private void BuildPendingSection(int build)
+    {
         if (_addFromCards && PickedCard() is { } card)
         {
             BuildCardNotes(card, build);

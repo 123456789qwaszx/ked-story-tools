@@ -88,7 +88,7 @@ internal sealed class SidePanel
     public double Min { get; }
 
     /// <summary>칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
-    public double Width => IsOpen ? _column.Width.Value : _width;
+    public double Width => IsOpen && !IsHidden ? _column.Width.Value : _width;
 
     /// <summary>접힌 띠가 서 있는가.</summary>
     public bool StripShown => _strip.IsVisible;
@@ -107,11 +107,42 @@ internal sealed class SidePanel
         }
 
         IsOpen = open;
+
+        if (IsHidden)
+        {
+            _body.IsVisible = open;
+            _strip.IsVisible = !open;
+            return;
+        }
+
         _column.MinWidth = open ? Min : 0;
         _column.Width = new GridLength(open ? _width : StripWidth);
         _splitter.Width = new GridLength(open ? 4 : 0);
         _body.IsVisible = open;
         _strip.IsVisible = !open;
+    }
+
+    /// <summary>칸째 숨겼는가 — 띠도 남지 않는다(커맨드 칸의 속성이 아래 칸으로 갔을 때 — §2.20).</summary>
+    public bool IsHidden { get; private set; }
+
+    /// <summary>칸째 숨기거나 되살린다 — 숨기면 열의 폭이 0이고 띠도 없다. 되살리면 펴짐 · 접힘의 전 상태로 돌아간다.</summary>
+    public void SetHidden(bool hidden)
+    {
+        if (hidden == IsHidden)
+        {
+            return;
+        }
+
+        if (hidden && IsOpen)
+        {
+            _width = _column.Width.Value;
+        }
+
+        IsHidden = hidden;
+        View.IsVisible = !hidden;
+        _column.MinWidth = hidden || !IsOpen ? 0 : Min;
+        _column.Width = new GridLength(hidden ? 0 : IsOpen ? _width : StripWidth);
+        _splitter.Width = new GridLength(hidden || !IsOpen ? 0 : 4);
     }
 
     /// <summary>폭을 정한다 — 최소 폭보다 좁으면 받지 않는다. 접어 두었으면 펼 때 쓴다. 받았으면 true.</summary>
@@ -124,7 +155,7 @@ internal sealed class SidePanel
 
         _width = width;
 
-        if (IsOpen)
+        if (IsOpen && !IsHidden)
         {
             _column.Width = new GridLength(width);
         }

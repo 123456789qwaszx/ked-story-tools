@@ -108,6 +108,15 @@ public partial class MainWindow
             _picked.Clear();
             PickedAnchor = null;
             RefreshTimeline(null);
+            RefreshAddLink();
+
+            // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 채우던 것과 아래 칸을 그대로 둔다(곧 같은 줄이 다시 골라진다).
+            if (!_reloading)
+            {
+                _draftLine = null;
+                SetPaneOpen(false);
+            }
+
 
             _lineHost.Children.Add(new TextBlock
             {
@@ -134,6 +143,14 @@ public partial class MainWindow
             _picked.Clear();
             PickedAnchor = null;
             _comparing = false;
+        }
+
+        // 다른 줄로 왔다 — 앞 줄에서 채우던 것을 이 줄에 넣지 않게 버리고 아래 칸을 닫는다(§2.20). 고친 뒤 같은 줄을 다시 연 것은 다른 줄이 아니다.
+        if (key != _draftLine)
+        {
+            _draftLine = key;
+            DiscardDraft();
+            _pane.IsVisible = false;
         }
 
         _shownLine = key;
@@ -188,6 +205,9 @@ public partial class MainWindow
         // 고르기 · 필터 · 접힘을 다 정리한 뒤에 타임라인을 갈아 넣는다.
         RefreshTimeline(line);
         RefreshInspector();
+        RefreshAddLink();
+        RefreshPaneTitle();
+        ApplyTimelineRow();
     }
 
     private Control BuildLineHeader(LibraryLine line, LineOutline outline, bool edited)
@@ -461,6 +481,12 @@ public partial class MainWindow
         _editMessage = null;
         _replacingCard = null;
         ShowSelectedLine();
+
+        // 커맨드를 골랐다 — 아래 칸에 그 칸을 연다(속성이 오른쪽이면 그 칸은 접힌 채 둔다).
+        if (InspectorAtBottom && _picked.Count > 0)
+        {
+            SetPaneOpen(true);
+        }
     }
 
     private void PickStep(string anchor)

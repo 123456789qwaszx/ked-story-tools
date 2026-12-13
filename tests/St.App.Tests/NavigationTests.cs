@@ -355,6 +355,9 @@ public class NavigationTests
         {
             MainWindow window = Open();
             string settings = SettingsOf(window);
+
+            // 속성을 오른쪽 칸에 둔다(처음 자리는 아래 칸 — §2.20).
+            window.SetInspectorAtBottom(false);
             Assert.True(window.SelectLine("a1"));
             window.SetSideWidths(0, 360);
 
@@ -391,6 +394,7 @@ public class NavigationTests
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
+            window.SetInspectorAtBottom(false);
             window.Width = 1600;
             window.Height = 900;
             window.UpdateLayout();

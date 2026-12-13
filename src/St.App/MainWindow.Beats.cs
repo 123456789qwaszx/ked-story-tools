@@ -171,7 +171,7 @@ public partial class MainWindow
         string hint = ShownReview is not null
             ? "박자 놓기 — 새 글 위에 놓는다. 놓으면 이 줄은 확인된다"
             : _pickedBeat == NewBeatPick
-                ? $"새 박자 {ShownNewBeat} — 놓을 글자를 누른다. 그 글자가 드러나기 직전에 열린다. 놓으면 오른쪽에서 커맨드를 더한다"
+                ? $"새 박자 {ShownNewBeat} — 놓을 글자를 누른다. 그 글자가 드러나기 직전에 열린다. 놓으면 아래 칸에서 커맨드를 더한다"
                 : "박자 놓기 — 박자를 고르고 놓을 글자를 누른다. 그 글자가 드러나기 직전에 열린다";
 
         return BeatsBox(new StackPanel
@@ -277,18 +277,18 @@ public partial class MainWindow
 
         ReloadKeepingSelection();
 
-        // 새 박자는 놓은 뒤 그것을 고른다 — 다시 옮길 수 있고, 그 앵커의 더하기가 오른쪽에 선다.
+        // 새 박자는 놓은 뒤 그것을 고르고 더하기를 연다(§2.20) — 다시 옮길 수 있고, 더하기를 닫아도 빈 박자는 골라진 채라 걷을 수 있다.
         if (fresh && name is not null && ShownBeats?.Beats.FirstOrDefault(b => b.Name == name) is { } placed)
         {
             _pickedBeat = placed.Index;
-            PickStep(name);
+            OpenAdd(name);
         }
 
         string confirmed = review ? " — 이 줄을 새 글로 확인했다" : string.Empty;
         _status.Text = _session.ComposeProblem is { } held
             ? $"연출 층에 썼다 — {held}"
             : fresh
-                ? $"새 박자 {name}를 놓았다{confirmed} — 오른쪽에서 {name}에 커맨드를 더한다 · 되돌리기 Ctrl+Z"
+                ? $"새 박자 {name}를 놓았다{confirmed} — 아래 칸에서 {name}에 커맨드를 더한다 · 되돌리기 Ctrl+Z"
                 : $"박자 {name}를 놓았다{confirmed} · 되돌리기 Ctrl+Z";
         return true;
     }
