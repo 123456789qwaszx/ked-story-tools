@@ -9,44 +9,64 @@ namespace St.App;
 
 public partial class MainWindow
 {
-    private readonly TextBlock _pathText = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Dim, FontSize = 12 };
+    // 경로는 앞을 줄여 끝(이야기 · 폴더 이름)이 보이게 — 전체는 툴팁에(§2.21 W1).
+    private readonly TextBlock _pathText = new() { VerticalAlignment = VerticalAlignment.Center, Foreground = Palette.Dim, FontSize = 12, TextTrimming = Avalonia.Media.TextTrimming.PrefixCharacterEllipsis, Margin = new Avalonia.Thickness(10, 0, 0, 0) };
 
-    private readonly Button _undoButton = new() { Content = "↶ 되돌리기" };
-    private readonly Button _redoButton = new() { Content = "↷ 다시 하기" };
+    private readonly Button _undoButton = new() { Content = "↶" };
+    private readonly Button _redoButton = new() { Content = "↷" };
+
+    // 도구 모음의 메뉴(☰) — 자주 쓰지 않는 것은 여기로(§2.21 W1). 카탈로그 칸의 펴짐은 체크로 보인다.
+    private readonly MenuItem _catalogMenuItem = new() { Header = "카탈로그 칸 (F2)", ToggleType = MenuItemToggleType.CheckBox, IsChecked = true };
+    private readonly Button _menuButton = new() { Content = "☰" };
+
+    /// <summary>메뉴의 「카탈로그 칸」에 체크가 서 있는가.</summary>
+    internal bool CatalogMenuChecked => _catalogMenuItem.IsChecked;
+
+    /// <summary>도구 모음 메뉴의 항목 이름 — 차례대로(시험이 본다).</summary>
+    internal IReadOnlyList<string> MenuItems => (_menuButton.Flyout as MenuFlyout)?.Items.OfType<MenuItem>().Select(m => m.Header as string ?? string.Empty).ToList() ?? [];
 
     /// <summary>위의 경로 글 — 연 폴더, 프로젝트 안의 연출 층이면 그 뒤에 쓰는 곳(<c>→ game/story/&lt;이야기&gt;</c>).</summary>
     internal string PathLine => _pathText.Text ?? string.Empty;
 
+    /// <summary>
+    /// 도구 모음 — 늘 쓰는 셋(재생 · 되돌리기 · 다시 하기)만 단추로, 나머지는 메뉴(☰)에(§2.21 W1 — 작은 보조 툴). 경로는 남은 폭에 앞을 줄여 선다.
+    /// </summary>
     private Control BuildToolbar()
     {
-        Button open = new() { Content = "대본 폴더 열기…" };
+        MenuItem open = new() { Header = "대본 폴더 열기…" };
         open.Click += async (_, _) => await PickFolderAsync();
 
-        Button link = new() { Content = "이야기 잇기…" };
+        MenuItem link = new() { Header = "이야기 잇기…" };
         link.Click += (_, _) => ShowLink();
         ToolTip.SetTip(link, "이야기의 대사 층 · 연출 층과 유니티의 게임 폴더를 잇는다 — PC마다 한 번. 프로젝트 안의 이야기는 이을 것이 없다 — 연출 층(staging)을 처음 세울 때만 쓴다");
 
-        Button reload = new() { Content = "다시 읽기" };
+        MenuItem reload = new() { Header = "다시 읽기 (F5)" };
         reload.Click += (_, _) => RefreshFromDisk();
+        ToolTip.SetTip(reload, "디스크의 대본을 다시 읽는다. 바깥에서 바뀐 파일의 되돌리기는 비워진다");
 
-        Button catalog = new() { Content = "카드 폴더…" };
+        MenuItem catalog = new() { Header = "카드 폴더…" };
         catalog.Click += async (_, _) => await PickCatalogAsync();
         ToolTip.SetTip(catalog, "연출 카드의 카탈로그(cards.json · kinds.json이 든 폴더)를 고른다 — 이 대본에 기억해 둔다");
 
+        _catalogMenuItem.Click += (_, _) => ToggleCatalog();
+
+        MenuItem settings = new() { Header = "설정 · 단축키 (F1)" };
+        settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
+
+        _menuButton.Flyout = new MenuFlyout { Items = { open, link, reload, catalog, _catalogMenuItem, settings } };
+        ToolTip.SetTip(_menuButton, "대본 폴더 열기 · 이야기 잇기 · 다시 읽기 · 카드 폴더 · 카탈로그 칸 · 설정");
+
         _undoButton.Click += (_, _) => Undo();
         _redoButton.Click += (_, _) => Redo();
-        ToolTip.SetTip(_undoButton, "Ctrl+Z — 마지막 고침을 되돌려 파일에 쓴다");
-        ToolTip.SetTip(_redoButton, "Ctrl+Y · Ctrl+Shift+Z");
-        ToolTip.SetTip(reload, "F5 — 디스크의 대본을 다시 읽는다. 바깥에서 바뀐 파일의 되돌리기는 비워진다");
+        ToolTip.SetTip(_undoButton, "되돌리기 (Ctrl+Z) — 마지막 고침을 되돌려 파일에 쓴다");
+        ToolTip.SetTip(_redoButton, "다시 하기 (Ctrl+Y · Ctrl+Shift+Z)");
 
         // 창으로 돌아오면 디스크를 다시 본다 — 다른 도구가 대본을 다시 냈을 수 있다.
         Activated += (_, _) => RefreshFromDisk();
 
-        Button settings = new() { Content = "설정" };
-        settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
-        ToolTip.SetTip(settings, "단축키(F1) · 기타");
-
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { open, link, BuildPlayButton(), _undoButton, _redoButton, reload, catalog, _catalogToggle, settings, _pathText } };
+        StackPanel buttons = new() { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _menuButton, BuildPlayButton(), _undoButton, _redoButton } };
+        DockPanel.SetDock(buttons, Dock.Left);
+        return new DockPanel { LastChildFill = true, Children = { buttons, _pathText } };
     }
 
     private async Task PickFolderAsync()
@@ -141,6 +161,7 @@ public partial class MainWindow
 
         // 프로젝트가 정한 게임 폴더는 어디에도 적혀 있지 않다 — 어디에 쓰는지 경로 곁에 보인다.
         _pathText.Text = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
+        ToolTip.SetTip(_pathText, _pathText.Text);
         _settings.LastPath = _session.Root;
         _settings.Save(_settingsPath);
         LoadRememberedCatalog();

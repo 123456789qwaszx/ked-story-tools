@@ -29,7 +29,6 @@ public partial class MainWindow
     private readonly StackPanel _catalogList = new() { Spacing = 2 };
     private readonly TextBox _catalogQuery = new() { PlaceholderText = "커맨드 · 카드 찾기 — 이름 · 설명", FontSize = 12 };
     private readonly Dictionary<CommandKind, ToggleButton> _catalogKindButtons = [];
-    private readonly ToggleButton _catalogToggle = new() { Content = "카탈로그", IsChecked = true };
     private Control? _catalogColumn;
     private CommandKind _catalogKind = CommandKind.Acting;
     private double _catalogWidth = DefaultCatalogWidth;
@@ -129,8 +128,6 @@ public partial class MainWindow
         StackPanel head = new() { Spacing = 6, Margin = new Thickness(10, 8, 10, 6), Children = { title, kinds, _catalogQuery } };
         DockPanel.SetDock(head, Dock.Top);
 
-        _catalogToggle.IsCheckedChanged += (_, _) => SetCatalogOpen(_catalogToggle.IsChecked == true);
-        ToolTip.SetTip(_catalogToggle, "F2 — 있는 커맨드와 카드를 보는 칸을 접고 편다");
 
         DockPanel panel = new()
         {
@@ -339,7 +336,7 @@ public partial class MainWindow
     {
         if (open == _catalogOpen)
         {
-            _catalogToggle.IsChecked = open;
+            _catalogMenuItem.IsChecked = open;
             return;
         }
 
@@ -358,7 +355,7 @@ public partial class MainWindow
             _catalogColumn.IsVisible = open;
         }
 
-        _catalogToggle.IsChecked = open;
+        _catalogMenuItem.IsChecked = open;
     }
 
     private bool ToggleCatalog()
@@ -438,7 +435,7 @@ public partial class MainWindow
 
         if (_catalog is null)
         {
-            _catalogList.Children.Add(FormGrid.Hint("위의 \"카드 폴더…\"로 카탈로그를 고르면 이 종류의 카드가 여기 선다.", Palette.Faint));
+            _catalogList.Children.Add(FormGrid.Hint("☰의 \"카드 폴더…\"로 카탈로그를 고르면 이 종류의 카드가 여기 선다.", Palette.Faint));
         }
         else if (cards.Count == 0 && !finding)
         {

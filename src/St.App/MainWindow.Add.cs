@@ -226,7 +226,7 @@ public partial class MainWindow
         // 어휘에서 하나, 또는 카드 한 장.
         ComboBox source = new()
         {
-            ItemsSource = new[] { "커맨드", _catalog is null ? "카드 — 위의 \"카드 폴더…\"를 먼저 고른다" : "카드" },
+            ItemsSource = new[] { "커맨드", _catalog is null ? "카드 — ☰의 \"카드 폴더…\"를 먼저 고른다" : "카드" },
             SelectedIndex = _addFromCards ? 1 : 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
