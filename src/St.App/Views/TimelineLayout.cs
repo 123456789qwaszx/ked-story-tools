@@ -15,14 +15,8 @@ internal enum TimelineHitKind
     /// <summary>막대의 오른쪽 끝 — 끌면 길이.</summary>
     BarEnd,
 
-    /// <summary>앵커의 세로줄 — 끌면 앞 앵커의 간격.</summary>
-    Anchor,
-
     /// <summary>앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 끌어도 아무것도 바꾸지 않는다(§2.19).</summary>
     AnchorName,
-
-    /// <summary>줄의 끝(넘김을 받는 때) — 끌면 end의 간격.</summary>
-    Ready,
 }
 
 /// <param name="Index">막대나 앵커의 차례(<see cref="LineTimeline.Bars"/> · <see cref="LineTimeline.Anchors"/>). 잡은 것이 없으면 -1.</param>
@@ -36,8 +30,10 @@ internal readonly record struct TimelineHit(TimelineHitKind Kind, int Index)
 /// 그리기(<see cref="TimelineView"/>)와 떼어 둔 순수 계산이다 — 화면 없이 시험한다.
 ///
 ///   위에서부터: 눈금 · 앵커의 이름 딱지(겹치면 줄을 나눈다) · 대사 · 종류의 트랙(막대가 겹치면 그 트랙 안에서 줄을 나눈다)
-///   — docs/PLAN.md §2.19(세로형 연출 편집기 2단계). 이름 딱지는 누르는 곳, 세로줄은 끄는 곳이다.
-///   가로: 왼쪽에 트랙 이름의 칸, 그 오른쪽이 시간이다 — 줄의 길이가 폭에 맞게 들어온다.
+///   — docs/PLAN.md §2.19(세로형 연출 편집기 2단계). 이름 딱지는 누르는 곳이다. 세로줄 · 노란 끝줄은 보이기만 한다
+///   — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
+///   가로: 왼쪽에 트랙 이름의 칸(늘 제자리), 그 오른쪽이 시간이다. 배수 1이면 줄의 길이가 폭에 꼭 맞고,
+///   넓히면(<see cref="Zoom"/>) 그 배수만큼 촘촘해지며 <see cref="ViewStart"/>부터 보인다(§2.22 R2 — 영상 편집 툴처럼).
 /// </summary>
 internal sealed class TimelineLayout
 {
@@ -54,9 +50,8 @@ internal sealed class TimelineLayout
     /// <summary>길이를 모르는 커맨드(표정 · 이모지 · 모션 파일에 없는 모션)를 그리는 점의 폭.</summary>
     public const double PointWidth = 10;
 
-    // 끝을 잡는 폭 · 세로줄을 잡는 폭.
+    // 끝을 잡는 폭.
     private const double EdgeGrip = 6;
-    private const double LineGrip = 5;
 
     // 줄이 아주 짧아도 1초는 편다 — 막대가 화면 폭만큼 부풀지 않게.
     private const float MinimumSpan = 1f;
@@ -65,18 +60,33 @@ internal sealed class TimelineLayout
     private readonly Dictionary<CommandKind, (double Top, int Lanes)> _tracks = [];
     private readonly List<Rect> _chips = [];
 
-    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width)
+    /// <summary>가장 크게 넓힐 수 있는 배수.</summary>
+    public const double MaxZoom = 40;
+
+    /// <param name="zoom">넓힌 배수 — 1이면 줄 전체가 폭에 맞는다. 1 아래는 1로.</param>
+    /// <param name="viewStart">시간 칸의 왼쪽 끝에 오는 시각(초) — 보이는 자리 밖이면 맞춘다.</param>
+    public TimelineLayout(LineTimeline timeline, IReadOnlyList<CommandKind> tracks, double width, double zoom = 1, float viewStart = 0f)
     {
         Timeline = timeline;
         Tracks = tracks;
         Width = Math.Max(width, LabelWidth + RightMargin + 100);
-        PixelsPerSecond = (Width - LabelWidth - RightMargin) / Math.Max(timeline.End, MinimumSpan);
+        Span = Math.Max(timeline.End, MinimumSpan);
+        Zoom = Math.Clamp(double.IsFinite(zoom) ? zoom : 1, 1, MaxZoom);
+        PixelsPerSecond = FitPixelsPerSecond * Zoom;
+        ViewStart = Math.Clamp(viewStart, 0f, MaxViewStart);
 
         // 앵커의 이름 딱지 — 열리는 때에 가운데를 맞추고, 겹치면 들어갈 수 있는 첫 줄에.
         List<double> chipEnds = [];
 
         foreach (TimelineAnchor anchor in timeline.Anchors)
         {
+            // 넓혀서 보이는 자리 밖이면 딱지가 서지 않는다(빈 자리).
+            if (X(anchor.Open) < LabelWidth - 0.5 || X(anchor.Open) > Width)
+            {
+                _chips.Add(default);
+                continue;
+            }
+
             double chip = ChipWidth(anchor.Name);
             double left = Math.Clamp(X(anchor.Open) - chip / 2, LabelWidth, Math.Max(LabelWidth, Width - chip - 2));
             int row = chipEnds.FindIndex(end => end + ChipGap <= left);
@@ -110,7 +120,7 @@ internal sealed class TimelineLayout
                          .Where(i => timeline.Bars[i].Kind == kind)
                          .OrderBy(i => timeline.Bars[i].Start).ThenBy(i => i))
             {
-                (double left, double right) = Span(timeline.Bars[index]);
+                (double left, double right) = BarSpan(timeline.Bars[index]);
                 int lane = ends.FindIndex(end => end <= left + 0.5);
 
                 if (lane < 0)
@@ -144,7 +154,7 @@ internal sealed class TimelineLayout
     /// <summary>첫 트랙의 위쪽.</summary>
     public double TracksTop { get; }
 
-    /// <summary>앵커(<see cref="LineTimeline.Anchors"/>의 차례)의 이름 딱지 자리.</summary>
+    /// <summary>앵커(<see cref="LineTimeline.Anchors"/>의 차례)의 이름 딱지 자리. 보이는 자리 밖이면 빈 자리(폭 0).</summary>
     public Rect AnchorChip(int index) => _chips[index];
 
     public LineTimeline Timeline { get; }
@@ -158,14 +168,48 @@ internal sealed class TimelineLayout
 
     public double PixelsPerSecond { get; }
 
+    /// <summary>넓힌 배수(1 ~ <see cref="MaxZoom"/>).</summary>
+    public double Zoom { get; }
+
+    /// <summary>시간 칸의 왼쪽 끝에 오는 시각(초).</summary>
+    public float ViewStart { get; }
+
+    /// <summary>시간축 전체의 길이(초) — 줄의 끝, 아주 짧으면 1초.</summary>
+    public float Span { get; }
+
+    /// <summary>시간 칸에 한 번에 보이는 길이(초).</summary>
+    public float VisibleSeconds => (float)(TimeWidth / PixelsPerSecond);
+
+    /// <summary>가장 오른쪽까지 굴렸을 때의 <see cref="ViewStart"/>.</summary>
+    public float MaxViewStart => Math.Max(0f, Span - (float)(TimeWidth / PixelsPerSecond));
+
+    // 시간 칸의 폭 — 이름 칸과 오른쪽 여백을 뺀다.
+    private double TimeWidth => Width - LabelWidth - RightMargin;
+
+    private double FitPixelsPerSecond => TimeWidth / Span;
+
     /// <summary>대사 줄의 위쪽.</summary>
     public double TextTop { get; }
 
     /// <summary>시각(초) → 가로 좌표.</summary>
-    public double X(float seconds) => LabelWidth + seconds * PixelsPerSecond;
+    public double X(float seconds) => LabelWidth + (seconds - ViewStart) * PixelsPerSecond;
 
-    /// <summary>가로 좌표 → 시각(초). 시간 칸의 왼쪽 밖은 0이다.</summary>
-    public float Seconds(double x) => (float)Math.Max(0, (x - LabelWidth) / PixelsPerSecond);
+    /// <summary>가로 좌표 → 시각(초). 0보다 앞은 0이다.</summary>
+    public float Seconds(double x) => (float)Math.Max(0, ViewStart + (x - LabelWidth) / PixelsPerSecond);
+
+    /// <summary>
+    /// <paramref name="zoom"/>배로 넓힐 때 <paramref name="x"/>(가로 좌표) 아래의 시각이 그 자리에 남게 하는 왼쪽 끝 — 영상 편집 툴의 Ctrl+휠.
+    /// 이름 칸 위나 줄 밖이면 가까운 끝을 기준으로 한다. 배수와 왼쪽 끝은 맞춘 값이다.
+    /// </summary>
+    public (double Zoom, float ViewStart) ZoomAt(double zoom, double x)
+    {
+        double clamped = Math.Clamp(double.IsFinite(zoom) ? zoom : 1, 1, MaxZoom);
+        double at = Math.Clamp(x, LabelWidth, LabelWidth + TimeWidth);
+        float seconds = (float)(ViewStart + (at - LabelWidth) / PixelsPerSecond);
+        float start = (float)(seconds - (at - LabelWidth) / (FitPixelsPerSecond * clamped));
+        float max = Math.Max(0f, Span - (float)(TimeWidth / (FitPixelsPerSecond * clamped)));
+        return (clamped, Math.Clamp(start, 0f, max));
+    }
 
     /// <summary>그 종류의 트랙이 차지하는 세로 자리.</summary>
     public (double Top, double Height) Track(CommandKind kind)
@@ -181,16 +225,21 @@ internal sealed class TimelineLayout
             return default;
         }
 
-        (double left, double right) = Span(bar);
+        (double left, double right) = BarSpan(bar);
         return new Rect(left, track.Top + _lanes[index] * LaneHeight + 2, right - left, LaneHeight - 4);
     }
 
     /// <summary>
-    /// 누른 곳에 무엇이 있는가 — 트랙에서는 막대가 먼저, 그다음 앵커의 이름 딱지(누르면 고른다 — 노란 끝줄과 겹쳐도 딱지가 먼저),
-    /// 그다음 노란 끝줄과 앵커의 세로줄(끈다).
+    /// 누른 곳에 무엇이 있는가 — 트랙에서는 막대가 먼저, 그다음 앵커의 이름 딱지(누르면 고른다).
+    /// 세로줄 · 노란 끝줄은 잡히지 않는다(§2.22 R1). 왼쪽 이름 칸은 시간이 아니다 — 거기 밑에 숨은 막대도 잡히지 않는다.
     /// </summary>
     public TimelineHit HitTest(Point point)
     {
+        if (point.X < LabelWidth)
+        {
+            return TimelineHit.None;
+        }
+
         if (point.Y >= TracksTop)
         {
             // 뒤에 그린 것(위에 놓인 것)부터 본다.
@@ -212,30 +261,16 @@ internal sealed class TimelineLayout
         // 뒤의 것(위에 놓인 것)부터.
         for (int i = _chips.Count - 1; i >= 0; i--)
         {
-            if (_chips[i].Contains(point))
+            if (_chips[i].Width > 0 && _chips[i].Contains(point))
             {
                 return new TimelineHit(TimelineHitKind.AnchorName, i);
-            }
-        }
-
-        if (Math.Abs(point.X - X(Timeline.Ready)) <= LineGrip)
-        {
-            return new TimelineHit(TimelineHitKind.Ready, Timeline.Anchors.Count - 1);
-        }
-
-        // 첫 앵커는 끌 것이 없다(앞 앵커가 없다). 겹치면 뒤의 것을 잡는다.
-        for (int i = Timeline.Anchors.Count - 1; i >= 1; i--)
-        {
-            if (Math.Abs(point.X - X(Timeline.Anchors[i].Open)) <= LineGrip)
-            {
-                return new TimelineHit(TimelineHitKind.Anchor, i);
             }
         }
 
         return TimelineHit.None;
     }
 
-    private (double Left, double Right) Span(TimelineBar bar)
+    private (double Left, double Right) BarSpan(TimelineBar bar)
     {
         double left = X(bar.Start);
         return (left, left + Math.Max(PointWidth, (bar.Duration ?? 0f) * PixelsPerSecond));

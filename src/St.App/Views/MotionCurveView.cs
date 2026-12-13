@@ -81,6 +81,9 @@ internal sealed class MotionCurveView : Control
             float span = Math.Max(max - min, 1e-4f);
             double Y(float value) => lane.Bottom - Pad - (value - min) / span * (lane.Height - 2 * Pad);
 
+            // 넓혀서 굴리면 커브가 이름 칸 밑으로 넘친다 — 시간 칸에만 그린다.
+            using DrawingContext.PushedState clip = context.PushClip(new Rect(TimelineLayout.LabelWidth, top, Math.Max(0, Bounds.Width - TimelineLayout.LabelWidth), RowHeight));
+
             context.DrawLine(new Pen(Rule, 1, DashStyle.Dash), new Point(left, Y(neutral)), new Point(right, Y(neutral)));
             context.DrawLine(new Pen(Rule, 1), new Point(left, lane.Top), new Point(left, lane.Bottom));
             context.DrawLine(new Pen(Rule, 1), new Point(right, lane.Top), new Point(right, lane.Bottom));

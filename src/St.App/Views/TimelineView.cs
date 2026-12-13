@@ -14,8 +14,10 @@ namespace St.App.Views;
 /// 그리기와 입력뿐이다: 자리 셈은 <see cref="TimelineLayout"/>, 끌어 고친 것을 조작으로 바꾸는 일은 <see cref="TimelineEdits"/>가 한다.
 ///
 ///   막대를 옆으로 끌면 지연 — 그 막대만 옮긴다. Shift를 누르고 끌면 같은 앵커의 뒤 커맨드가 함께 움직인다.
-///   막대의 오른쪽 끝을 끌면 길이, 앵커의 세로줄을 끌면 앞 앵커의 간격, 맨 끝의 줄을 끌면 넘김 전의 머묾.
+///   막대의 오른쪽 끝을 끌면 길이. 앵커의 세로줄과 노란 끝줄(넘김을 받는 때)은 보이기만 한다 — 간격은 대사를 멈추는 것이라
+///   타임라인에서 끌지 않는다(docs/PLAN.md §2.22 R1 — 속성 칸과 st로 고친다).
 ///   끄는 동안에는 그림만 따라오고, 놓을 때 한 번 고친다 — 끄는 내내 파일에 쓰지 않는다.
+///   넓힌 배수와 보이는 왼쪽 끝(<see cref="Zoom"/> · <see cref="ViewStart"/>)은 창이 정한다 — 이름 칸은 늘 제자리다.
 /// </summary>
 internal sealed class TimelineView : Control
 {
@@ -41,6 +43,9 @@ internal sealed class TimelineView : Control
     // 점 옆 글이 길면 이만큼에서 자른다 — 고른 점은 다 보인다. 전체는 마우스를 올리면 툴팁으로.
     private const double PointLabelMax = 120;
     private KeyModifiers _pressedWith;
+
+    private double _zoom = 1;
+    private float _viewStart;
 
     private TimelineHit _drag = TimelineHit.None;
     private double _dragFrom;
@@ -76,9 +81,23 @@ internal sealed class TimelineView : Control
         InvalidateVisual();
     }
 
+    /// <summary>넓힌 배수(1 = 줄 전체가 폭에 맞는다).</summary>
+    public double Zoom => _zoom;
+
+    /// <summary>시간 칸의 왼쪽 끝에 오는 시각(초) — 맞추기 전의 값. 실제로 보이는 끝은 <see cref="Layout"/>의 것.</summary>
+    public float ViewStart => _viewStart;
+
+    /// <summary>넓힌 배수와 왼쪽 끝을 정한다 — 그림만 바뀐다.</summary>
+    public void SetView(double zoom, float viewStart)
+    {
+        _zoom = Math.Clamp(double.IsFinite(zoom) ? zoom : 1, 1, TimelineLayout.MaxZoom);
+        _viewStart = Math.Max(0f, viewStart);
+        InvalidateVisual();
+    }
+
     /// <summary>지금의 자리 셈. 보일 줄이 없으면 null.</summary>
     internal TimelineLayout? Layout
-        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width);
+        => _timeline is null ? null : new TimelineLayout(_timeline, _tracks, Bounds.Width > 0 ? Bounds.Width : double.IsNaN(Width) ? DefaultWidth : Width, _zoom, _viewStart);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -87,7 +106,7 @@ internal sealed class TimelineView : Control
             return default;
         }
 
-        // 가로로 구르는 자리 안에서는 폭이 끝없다 — 넓힌 폭(Width)이 있으면 그것, 없으면 기본 폭.
+        // 폭이 끝없는 자리라면 정한 폭(Width), 없으면 기본 폭. 넓히기는 폭을 늘리지 않는다 — 배수로 셈한다.
         double width = double.IsFinite(availableSize.Width) ? availableSize.Width : double.IsNaN(Width) ? DefaultWidth : Width;
         return new Size(width, new TimelineLayout(_timeline, _tracks, width).Height);
     }
@@ -132,12 +151,12 @@ internal sealed class TimelineView : Control
         Cursor = hit.Kind switch
         {
             TimelineHitKind.Bar or TimelineHitKind.AnchorName => new Cursor(StandardCursorType.Hand),
-            TimelineHitKind.BarEnd or TimelineHitKind.Anchor or TimelineHitKind.Ready => new Cursor(StandardCursorType.SizeWestEast),
+            TimelineHitKind.BarEnd => new Cursor(StandardCursorType.SizeWestEast),
             _ => Cursor.Default,
         };
 
-        // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다.
-        string? tip = TipOf(hit);
+        // 마우스를 올린 것의 전체 — 점 옆 글이 잘렸어도 여기서 다 본다. 눈금 위면 그 자리의 프레임과 초.
+        string? tip = TipOf(hit) ?? RulerTipAt(point);
 
         if (!Equals(ToolTip.GetTip(this), tip))
         {
@@ -163,18 +182,28 @@ internal sealed class TimelineView : Control
                 return $"{bar.Name}{value} — {bar.Anchor}에서 {TimeText.Format(bar.Start)}에 시작{length}{(bar.Estimated ? " · 어림" : string.Empty)}";
             }
 
-            case TimelineHitKind.AnchorName or TimelineHitKind.Anchor:
+            case TimelineHitKind.AnchorName:
             {
                 TimelineAnchor anchor = timeline.Anchors[hit.Index];
                 return $"앵커 {anchor.Name} — {TimeText.Format(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)} · 이름을 누르면 고른다";
             }
 
-            case TimelineHitKind.Ready:
-                return $"넘김을 받는 때 {TimeText.Format(timeline.Ready)} — 끌면 넘김 전의 머묾";
-
             default:
                 return null;
         }
+    }
+
+    /// <summary>눈금 위의 그 자리 — 「12프레임 · 0.4초」. 눈금 밖이면 null.</summary>
+    internal string? RulerTipAt(Point point)
+    {
+        if (Layout is not { } layout || point.Y >= TimelineLayout.RulerHeight || point.X < TimelineLayout.LabelWidth)
+        {
+            return null;
+        }
+
+        float seconds = TimelineEdits.Snap(layout.Seconds(point.X));
+        int frame = (int)Math.Round(seconds * DurationToken.FramesPerSecond);
+        return $"{frame}프레임 · {seconds.ToString("0.##", CultureInfo.InvariantCulture)}초 — 눈금은 프레임(초당 {DurationToken.FramesPerSecond:0})";
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -246,12 +275,6 @@ internal sealed class TimelineView : Control
                 return TimelineEdits.ResizeBar(timeline.Line, bar.Address, (bar.Duration ?? 0f) + delta) is { } resize ? [resize] : [];
             }
 
-            case TimelineHitKind.Anchor:
-                return TimelineEdits.MoveAnchor(timeline, hit.Index, timeline.Anchors[hit.Index].Open + delta) is { } gap ? [gap] : [];
-
-            case TimelineHitKind.Ready:
-                return TimelineEdits.MoveReady(timeline, timeline.Ready + delta) is { } hold ? [hold] : [];
-
             default:
                 return [];
         }
@@ -271,70 +294,96 @@ internal sealed class TimelineView : Control
         LineTimeline timeline = layout.Timeline;
         context.DrawRectangle(Back, null, new Rect(0, 0, Bounds.Width, layout.Height), 4, 4);
 
-        DrawRuler(context, layout);
-
-        // 트랙 — 이름과 바탕.
+        // 왼쪽 이름 칸 — 넓혀서 굴려도 제자리다.
         foreach (CommandKind kind in layout.Tracks)
         {
             (double top, double height) = layout.Track(kind);
-            context.DrawRectangle(Lane, null, new Rect(TimelineLayout.LabelWidth, top, Bounds.Width - TimelineLayout.LabelWidth, height));
             context.DrawEllipse(Palette.Of(kind), null, new Point(10, top + height / 2), 3.5, 3.5);
             Text(context, CommandKinds.Label(kind), new Point(20, top + height / 2 - 8), 11, Ink);
         }
 
-        DrawDialogue(context, layout);
+        Text(context, "앵커", new Point(20, TimelineLayout.RulerHeight + 2), 11, Ink);
 
-        // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다. 지금의 앵커는 밝게.
-        float dragDelta = (float)((_dragTo - _dragFrom) / layout.PixelsPerSecond);
-
-        for (int i = 0; i < timeline.Anchors.Count; i++)
+        // 시간 칸 — 보이는 자리 밖으로 넘친 것은 이름 칸에 그리지 않는다.
+        using (context.PushClip(new Rect(TimelineLayout.LabelWidth, 0, Math.Max(0, Bounds.Width - TimelineLayout.LabelWidth), layout.Height)))
         {
-            TimelineAnchor anchor = timeline.Anchors[i];
-            double x = layout.X(anchor.Open + (_drag is { Kind: TimelineHitKind.Anchor } && _drag.Index == i ? dragDelta : 0f));
-            bool current = anchor.Name == _anchor;
-            Pen pen = new(current ? Palette.PickedEdge : Rule, current ? 1.5 : 1, anchor.Estimated ? DashStyle.Dash : null);
-            context.DrawLine(pen, new Point(x, 0), new Point(x, layout.Height));
-        }
+            DrawRuler(context, layout);
 
-        DrawAnchorChips(context, layout);
+            foreach (CommandKind kind in layout.Tracks)
+            {
+                (double top, double height) = layout.Track(kind);
+                context.DrawRectangle(Lane, null, new Rect(TimelineLayout.LabelWidth, top, Bounds.Width - TimelineLayout.LabelWidth, height));
+            }
 
-        // 줄의 끝 — 넘김을 받는 때.
-        double ready = layout.X(timeline.Ready + (_drag.Kind == TimelineHitKind.Ready ? dragDelta : 0f));
-        context.DrawLine(new Pen(Palette.Warning, 1.5), new Point(ready, 0), new Point(ready, layout.Height));
+            DrawDialogue(context, layout);
 
-        for (int i = 0; i < timeline.Bars.Count; i++)
-        {
-            DrawBar(context, layout, i, dragDelta);
+            // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다. 지금의 앵커는 밝게. 보이기만 한다(§2.22 R1).
+            foreach (TimelineAnchor anchor in timeline.Anchors)
+            {
+                double x = layout.X(anchor.Open);
+                bool current = anchor.Name == _anchor;
+                Pen pen = new(current ? Palette.PickedEdge : Rule, current ? 1.5 : 1, anchor.Estimated ? DashStyle.Dash : null);
+                context.DrawLine(pen, new Point(x, 0), new Point(x, layout.Height));
+            }
+
+            DrawAnchorChips(context, layout);
+
+            // 줄의 끝 — 넘김을 받는 때.
+            double ready = layout.X(timeline.Ready);
+            context.DrawLine(new Pen(Palette.Warning, 1.5), new Point(ready, 0), new Point(ready, layout.Height));
+
+            float dragDelta = (float)((_dragTo - _dragFrom) / layout.PixelsPerSecond);
+
+            for (int i = 0; i < timeline.Bars.Count; i++)
+            {
+                DrawBar(context, layout, i, dragDelta);
+            }
         }
     }
 
     private void DrawRuler(DrawingContext context, TimelineLayout layout)
     {
-        // 눈금의 간격 — 글자가 겹치지 않을 만큼 넓은 것 가운데 가장 촘촘한 것(프레임).
-        int[] steps = [1, 2, 5, 10, 15, 30, 60, 150, 300];
+        // 숫자의 간격 — 글자가 겹치지 않을 만큼 넓은 것 가운데 가장 촘촘한 것(프레임). 넓힐수록 촘촘해져 끝내 한 프레임마다 선다.
         double framePixels = layout.PixelsPerSecond / DurationToken.FramesPerSecond;
-        int step = steps.FirstOrDefault(s => s * framePixels >= 44, steps[^1]);
+        int step = RulerStep(framePixels);
+        int first = (int)Math.Floor(layout.ViewStart * DurationToken.FramesPerSecond);
         int last = (int)Math.Ceiling(layout.Seconds(Bounds.Width) * DurationToken.FramesPerSecond);
 
-        for (int frame = 0; frame <= last; frame += step)
+        // 숫자 사이의 잔 눈금 — 프레임마다(촘촘하면 숫자 간격의 다섯째마다).
+        int minor = framePixels >= 4 ? 1 : step % 5 == 0 && step / 5 * framePixels >= 4 ? step / 5 : step;
+
+        for (int frame = first - first % minor; frame <= last; frame += minor)
         {
             double x = layout.X(frame / DurationToken.FramesPerSecond);
-            context.DrawLine(new Pen(Rule, 1), new Point(x, TimelineLayout.RulerHeight - 5), new Point(x, TimelineLayout.RulerHeight));
-            Text(context, frame.ToString(CultureInfo.InvariantCulture), new Point(x + 2, TimelineLayout.RulerHeight - 12), 9, Palette.Faint, MonoFace);
-        }
+            bool major = frame % step == 0;
+            context.DrawLine(new Pen(Rule, 1), new Point(x, TimelineLayout.RulerHeight - (major ? 5 : 2)), new Point(x, TimelineLayout.RulerHeight));
 
-        Text(context, "프레임", new Point(8, TimelineLayout.RulerHeight - 14), 10, Palette.Faint);
+            if (major)
+            {
+                Text(context, frame.ToString(CultureInfo.InvariantCulture), new Point(x + 2, TimelineLayout.RulerHeight - 12), 9, Palette.Faint, MonoFace);
+            }
+        }
     }
 
-    // 앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다.
+    /// <summary>눈금 숫자의 간격(프레임) — 숫자가 44 DIP 이상 떨어지는 것 가운데 가장 촘촘한 것.</summary>
+    internal static int RulerStep(double framePixels)
+    {
+        int[] steps = [1, 2, 5, 10, 15, 30, 60, 150, 300];
+        return steps.FirstOrDefault(s => s * framePixels >= 44, steps[^1]);
+    }
+
+    // 앵커의 이름 딱지 — 누르면 그 앵커를 고른다. 지금의 앵커는 칠한다. 보이는 자리 밖의 딱지는 서지 않는다.
     private void DrawAnchorChips(DrawingContext context, TimelineLayout layout)
     {
-        Text(context, "앵커", new Point(20, TimelineLayout.RulerHeight + 2), 11, Ink);
-
         for (int i = 0; i < layout.Timeline.Anchors.Count; i++)
         {
             TimelineAnchor anchor = layout.Timeline.Anchors[i];
             Rect chip = layout.AnchorChip(i);
+
+            if (chip.Width <= 0)
+            {
+                continue;
+            }
             bool current = anchor.Name == _anchor;
 
             context.DrawRectangle(current ? Palette.PickedEdge : Palette.Raised, new Pen(current ? Palette.PickedEdge : Rule, 1), chip, 4, 4);

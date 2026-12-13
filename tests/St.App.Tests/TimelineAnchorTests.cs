@@ -81,7 +81,7 @@ public class TimelineAnchorTests
     }
 
     [Fact]
-    public void 이름_딱지는_누르는_곳이고_세로줄은_끄는_곳이다()
+    public void 이름_딱지는_누르는_곳이고_세로줄은_잡히지_않는다()
     {
         LineTimeline timeline = Timeline();
         TimelineLayout layout = new(timeline, Tracks, 1000);
@@ -93,15 +93,15 @@ public class TimelineAnchorTests
         Assert.Equal(new TimelineHit(TimelineHitKind.AnchorName, start), layout.HitTest(layout.AnchorChip(start).Center));
         Assert.Equal(new TimelineHit(TimelineHitKind.AnchorName, a), layout.HitTest(layout.AnchorChip(a).Center));
 
-        // 세로줄 — 눈금과 대사 줄에서. 첫 앵커는 앞 간격이 없어 끌 것이 없다.
-        Assert.Equal(new TimelineHit(TimelineHitKind.Anchor, a), layout.HitTest(new Point(layout.X(timeline.Anchors[a].Open), layout.TextTop + 4)));
+        // 세로줄 · 노란 끝줄은 잡히지 않는다 — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[a].Open), layout.TextTop + 4)));
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[start].Open), layout.TextTop + 4)));
 
-        // end의 딱지와 노란 끝줄이 겹치면 — 딱지는 end를 고르고, 딱지 밖의 끝줄은 넘김 전의 머묾을 끈다.
+        // end의 딱지는 노란 끝줄과 겹쳐도 end를 고른다. 딱지 밖의 끝줄은 아무것도 아니다.
         Rect endChip = layout.AnchorChip(end);
         double ready = layout.X(timeline.Ready);
         Assert.Equal(TimelineHitKind.AnchorName, layout.HitTest(new Point(Math.Clamp(ready, endChip.Left + 1, endChip.Right - 1), endChip.Center.Y)).Kind);
-        Assert.Equal(TimelineHitKind.Ready, layout.HitTest(new Point(ready, layout.TextTop + 4)).Kind);
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(ready, layout.TextTop + 4)));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public class TimelineAnchorTests
             Assert.Equal("a", window.TimelineAnchorChoice);
             Assert.Equal("a", window.TimelineAnchorShown);
 
-            // 딱지를 끌어도 아무것도 바뀌지 않는다 — 간격은 세로줄을 끈다.
+            // 딱지를 끌어도 아무것도 바뀌지 않는다.
             chip = window.AnchorChipOf("a")!.Value;
             Press(window, OnCanvas(window, chip.Center), dx: 60);
 

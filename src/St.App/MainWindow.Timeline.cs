@@ -13,22 +13,56 @@ namespace St.App;
 /// <summary>
 /// 타임라인(K4-4) — 고른 줄을 가로로 편다. 계산해서 보여 주는 면이다(docs/PLAN.md §4.6 · §6):
 /// 기준 속도의 보통 재생에서만 참이고, 글이 있는 구간은 타자기 속도로 셈한 어림이다.
-/// 끌어 고친 것은 지연 · 길이 · 간격의 조작이 되어 놓을 때 한 번 파일에 쓰인다.
+/// 끌어 고친 것은 지연 · 길이의 조작이 되어 놓을 때 한 번 파일에 쓰인다. 간격은 끌지 않는다(§2.22 R1).
+/// 넓히고 좁히기는 영상 편집 툴처럼(§2.22 R2) — 보이는 −/＋ · 맞춤, Ctrl+휠은 마우스 자리를 기준으로, Shift+휠과 아래 막대로 가로로 굴린다.
 /// </summary>
 public partial class MainWindow
 {
+    // Ctrl+휠 한 칸 · −/＋ 한 번에 넓히는 배수.
     private const double ZoomStep = 1.25;
-    private const double MaxZoom = 12;
+    private const double ButtonZoomStep = 1.5;
 
     private readonly TimelineView _timeline = new();
+
+    // 세로로만 굴린다 — 가로는 넓힌 배수와 아래의 막대(_timelinePan)로 본다. 그래야 이름 칸 · 앵커 고르기가 제자리에 남는다.
     private readonly ScrollViewer _timelineScroll = new()
     {
-        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
     };
 
+    private readonly Avalonia.Controls.Primitives.ScrollBar _timelinePan = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Visibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
+        Margin = new Thickness(TimelineLayout.LabelWidth, 2, TimelineLayout.RightMargin, 0),
+        AllowAutoHide = false,
+    };
+    private bool _syncingPan;
+
+    // 눈금 왼쪽의 넓히기 단추 — 이름 칸 위라 굴려도 제자리다.
+    private readonly Button _zoomOut = new() { Content = "−" };
+    private readonly Button _zoomIn = new() { Content = "＋" };
+    private readonly Button _zoomFit = new() { Content = "맞춤" };
+
+    // 넓힌 채로 줄을 바꾸면 처음(0초)부터 보인다 — 어느 줄을 보고 있었는지.
+    private string? _viewLine;
+
     /// <summary>타임라인을 가로로 넓힌 배수 — 1이면 가운데의 폭에 꼭 맞는다.</summary>
-    internal double TimelineZoom { get; private set; } = 1;
+    internal double TimelineZoom => _timeline.Zoom;
+
+    /// <summary>타임라인의 시간 칸 왼쪽 끝에 보이는 시각(초).</summary>
+    internal float TimelineViewStart => _timeline.Layout?.ViewStart ?? 0f;
+
+    /// <summary>가로로 굴리는 막대가 보이는가 — 넓혔을 때만.</summary>
+    internal bool TimelinePanShown => _timelinePan.IsVisible;
+
+    /// <summary>넓히기 단추 — 시험이 누른다.</summary>
+    internal Button ZoomInButton => _zoomIn;
+
+    internal Button ZoomOutButton => _zoomOut;
+
+    internal Button ZoomFitButton => _zoomFit;
     private readonly MotionCurveView _curves = new();
     private readonly Dictionary<string, MotionLibrary> _motions = new(StringComparer.Ordinal);
 
@@ -83,7 +117,7 @@ public partial class MainWindow
     }
     private double _timelineHeight = DefaultTimelineHeight;
 
-    private const string TimelineHelp = "막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 앵커의 세로줄을 끌면 앞 앵커의 간격 · 노란 줄을 끌면 넘김 전의 머묾 · Ctrl을 누르고 굴리면 넓힌다 · 그냥 굴리면 위아래로";
+    private const string TimelineHelp = "막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 아래 칸에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
 
     /// <summary>타임라인을 접어 두었는가 — 머리(이름 · 펼치기)만 남는다.</summary>
     internal bool TimelineCollapsed { get; private set; }
@@ -218,16 +252,57 @@ public partial class MainWindow
         };
         ToolTip.SetTip(_anchorPicker, "앵커 — 고르면 그 앵커가 골라진다(거기에 더한다). 커맨드를 고르면 그 커맨드의 앵커가 선다. 빈 앵커도 여기서 고른다");
 
-        _timelineScroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
-        _timelineScroll.Content = new StackPanel { Spacing = 2, Children = { new Panel { Children = { _timeline, _anchorPicker } }, _curves } };
-        _timelineScroll.SizeChanged += (_, _) => FitTimeline();
+        StackPanel zoomBar = new()
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(3, 6, 0, 0),
+        };
 
-        // Ctrl을 누르고 굴리면 넓히고 좁힌다 — 구르는 자리가 먼저 받기 전에 잡는다. 그냥 굴리면 위아래로 간다.
+        foreach (Button button in new[] { _zoomOut, _zoomIn, _zoomFit })
+        {
+            button.FontSize = 11;
+            button.MinHeight = 0;
+            button.MinWidth = 0;
+            button.Height = 20;
+            button.Padding = new Thickness(5, 0);
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+            zoomBar.Children.Add(button);
+        }
+
+        _zoomOut.Click += (_, _) => ZoomTimelineCenter(TimelineZoom / ButtonZoomStep);
+        _zoomIn.Click += (_, _) => ZoomTimelineCenter(TimelineZoom * ButtonZoomStep);
+        _zoomFit.Click += (_, _) => SetTimelineView(1, 0f);
+        ToolTip.SetTip(_zoomOut, "좁힌다 — Ctrl을 누르고 아래로 굴려도 된다");
+        ToolTip.SetTip(_zoomIn, "넓힌다(가운데를 기준으로) — Ctrl을 누르고 굴리면 마우스 자리를 기준으로. 넓힐수록 프레임 눈금이 촘촘해진다");
+        ToolTip.SetTip(_zoomFit, "줄 전체를 폭에 맞춘다");
+
+        _timelinePan.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty && !_syncingPan)
+            {
+                PanTimelineTo((float)_timelinePan.Value);
+            }
+        };
+
+        _timelineScroll.Content = new StackPanel { Spacing = 2, Children = { new Panel { Children = { _timeline, _anchorPicker, zoomBar } }, _curves } };
+        _timelineScroll.SizeChanged += (_, _) => SyncTimelinePan();
+
+        // Ctrl을 누르고 굴리면 마우스 자리를 기준으로 넓히고 좁힌다, Shift를 누르거나 옆으로 굴리면 가로로 —
+        // 구르는 자리가 먼저 받기 전에 잡는다. 그냥 굴리면 위아래로 간다.
         _timelineScroll.AddHandler(PointerWheelChangedEvent, (_, e) =>
         {
             if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                SetTimelineZoom(TimelineZoom * Math.Pow(ZoomStep, e.Delta.Y));
+                ZoomTimelineAt(TimelineZoom * Math.Pow(ZoomStep, e.Delta.Y), e.GetPosition(_timeline).X);
+                e.Handled = true;
+            }
+            else if (TimelineZoom > 1 && (e.KeyModifiers.HasFlag(KeyModifiers.Shift) || Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y)))
+            {
+                double delta = Math.Abs(e.Delta.X) > Math.Abs(e.Delta.Y) ? e.Delta.X : e.Delta.Y;
+                PanTimelineTo(TimelineViewStart - (float)(delta * (_timeline.Layout?.VisibleSeconds ?? 0f) * 0.1));
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -267,6 +342,7 @@ public partial class MainWindow
         head.Children.Add(_timelineCaption);
         DockPanel.SetDock(head, Dock.Top);
         DockPanel.SetDock(_motionCaption, Dock.Bottom);
+        DockPanel.SetDock(_timelinePan, Dock.Bottom);
 
         RefreshTimelineHead();
 
@@ -276,7 +352,7 @@ public partial class MainWindow
             BorderBrush = Palette.Line,
             BorderThickness = new Thickness(0, 1, 0, 0),
             Background = Palette.Panel,
-            Child = new DockPanel { Children = { head, _motionCaption, _timelineScroll } },
+            Child = new DockPanel { Children = { head, _motionCaption, _timelinePan, _timelineScroll } },
         };
     }
 
@@ -315,6 +391,15 @@ public partial class MainWindow
             _motions[path] = clips = MotionLibrary.Load(path);
         }
 
+        // 넓힌 배수는 줄을 바꿔도 남고, 보는 자리는 새 줄의 처음부터.
+        string viewLine = $"{path}#{line.Read.LineId}";
+
+        if (viewLine != _viewLine)
+        {
+            _viewLine = viewLine;
+            _timeline.SetView(TimelineZoom, 0f);
+        }
+
         // 트랙은 켜진 종류만 — 종류 필터가 트랙을 접고 편다.
         CommandKind[] tracks = DirectorKinds.Where(Kinds.Contains).ToArray();
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
@@ -328,7 +413,7 @@ public partial class MainWindow
 
         // 읽기만 하는 커브 — 곡선은 모션 툴에서 고친다(K9).
         _curves.Show(ShownMotion, bar?.Start ?? 0f, () => _timeline.Layout);
-        FitTimeline();
+        SyncTimelinePan();
 
         // 읽기만인 줄은 보이기만 한다 — 끌어도 거절될 뿐이라 아예 받지 않는다.
         _timeline.IsHitTestVisible = ShownOutline?.Editable == true;
@@ -494,26 +579,79 @@ public partial class MainWindow
     /// <summary>모션 파일을 다시 읽게 한다 — 바깥에서 바뀌었을 수 있다.</summary>
     private void ForgetMotions() => _motions.Clear();
 
-    /// <summary>타임라인을 가로로 넓힌다(1 = 가운데의 폭에 꼭 맞게). 넓히면 가로로 굴려 본다.</summary>
-    internal void SetTimelineZoom(double zoom)
-    {
-        double clamped = Math.Clamp(zoom, 1, MaxZoom);
+    /// <summary>타임라인을 가로로 넓힌다(1 = 가운데의 폭에 꼭 맞게) — 시간 칸의 가운데를 기준으로. 넓히면 아래 막대 · Shift+굴리기로 가로로 본다.</summary>
+    internal void SetTimelineZoom(double zoom) => ZoomTimelineCenter(zoom);
 
-        if (Math.Abs(clamped - TimelineZoom) > 0.001)
+    /// <summary>넓히고 좁힌다 — 타임라인 그림의 가로 좌표 <paramref name="x"/> 아래의 시각이 그 자리에 남는다(Ctrl+휠).</summary>
+    internal void ZoomTimelineAt(double zoom, double x)
+    {
+        if (_timeline.Layout is not { } layout)
         {
-            TimelineZoom = clamped;
-            FitTimeline();
+            SetTimelineView(zoom, 0f);
+            return;
         }
+
+        (double clamped, float start) = layout.ZoomAt(zoom, x);
+        SetTimelineView(clamped, start);
     }
 
-    private void FitTimeline()
+    private void ZoomTimelineCenter(double zoom)
     {
-        // 세로로 굴리는 막대가 서면 그만큼 좁다 — 보이는 폭(Viewport)을 먼저 본다.
-        double viewport = _timelineScroll.Viewport.Width > 0 ? _timelineScroll.Viewport.Width : _timelineScroll.Bounds.Width;
+        double width = _timeline.Layout?.Width ?? 0;
+        ZoomTimelineAt(zoom, TimelineLayout.LabelWidth + (width - TimelineLayout.LabelWidth - TimelineLayout.RightMargin) / 2);
+    }
 
-        // 자리를 잡기 전에는(폭 0) 뷰의 기본 폭에 맡긴다.
-        _timeline.Width = viewport > 0 ? Math.Floor(viewport * TimelineZoom) : double.NaN;
-        _curves.Width = _timeline.Width;
+    /// <summary>가로로 굴린다 — 시간 칸의 왼쪽 끝을 그 시각에(보이는 자리 안으로 맞춘다).</summary>
+    internal void PanTimelineTo(float viewStart)
+    {
+        float max = _timeline.Layout?.MaxViewStart ?? 0f;
+        SetTimelineView(TimelineZoom, Math.Clamp(viewStart, 0f, max));
+    }
+
+    private void SetTimelineView(double zoom, float viewStart)
+    {
+        _timeline.SetView(zoom, viewStart);
+        _curves.InvalidateVisual();
+        SyncTimelinePan();
+    }
+
+    // 아래 막대를 지금의 넓힘에 맞춘다 — 넓히지 않았으면 숨는다. 폭이 바뀌면 왼쪽 끝을 다시 맞춘다.
+    private void SyncTimelinePan()
+    {
+        TimelineLayout? layout = _timeline.Layout;
+
+        if (layout is not null && Math.Abs(layout.ViewStart - _timeline.ViewStart) > 0.0001f)
+        {
+            _timeline.SetView(layout.Zoom, layout.ViewStart);
+            _curves.InvalidateVisual();
+        }
+
+        _syncingPan = true;
+
+        try
+        {
+            // 막대는 제 보임을 범위로 다시 정한다 — IsVisible이 아니라 Visibility로 숨긴다.
+            bool zoomed = layout is not null && layout.Zoom > 1.001 && layout.MaxViewStart > 0f;
+            _timelinePan.Visibility = zoomed ? Avalonia.Controls.Primitives.ScrollBarVisibility.Visible : Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden;
+
+            if (layout is not null)
+            {
+                _timelinePan.Minimum = 0;
+                _timelinePan.Maximum = layout.MaxViewStart;
+                _timelinePan.ViewportSize = layout.VisibleSeconds;
+                _timelinePan.SmallChange = layout.VisibleSeconds * 0.1;
+                _timelinePan.LargeChange = layout.VisibleSeconds * 0.9;
+                _timelinePan.Value = layout.ViewStart;
+            }
+        }
+        finally
+        {
+            _syncingPan = false;
+        }
+
+        _zoomOut.IsEnabled = TimelineZoom > 1.001;
+        _zoomIn.IsEnabled = TimelineZoom < TimelineLayout.MaxZoom - 0.001;
+        _zoomFit.IsEnabled = TimelineZoom > 1.001;
     }
 
     /// <summary>타자기의 속도를 바꾸고 이 대본에 기억해 둔다 — 글에 걸린 앵커의 어림이 따라 바뀐다.</summary>
@@ -550,26 +688,5 @@ public partial class MainWindow
         TimelineHit hit = new(end ? TimelineHitKind.BarEnd : TimelineHitKind.Bar, index);
         IReadOnlyList<LineEdit> edits = _timeline.Drag(hit, 0, seconds * layout.PixelsPerSecond, together);
         return edits.Count == 0 ? null : ApplyEdits(edits, keepStep: false, pick: parsed);
-    }
-
-    /// <summary>앵커의 세로줄을 끈 것과 같다. <paramref name="anchor"/>가 null이면 줄의 끝(넘김을 받는 때)이다.</summary>
-    internal EditOutcome? DragAnchor(string? anchor, float seconds)
-    {
-        if (ShownTimeline is not { } timeline || _timeline.Layout is not { } layout)
-        {
-            return null;
-        }
-
-        TimelineHit hit = anchor is null
-            ? new TimelineHit(TimelineHitKind.Ready, timeline.Anchors.Count - 1)
-            : new TimelineHit(TimelineHitKind.Anchor, timeline.Anchors.ToList().FindIndex(a => a.Name == anchor));
-
-        if (hit.Index < 0)
-        {
-            return null;
-        }
-
-        IReadOnlyList<LineEdit> edits = _timeline.Drag(hit, 0, seconds * layout.PixelsPerSecond, together: false);
-        return edits.Count == 0 ? null : ApplyEdits(edits, keepStep: false, pick: PickedCommand);
     }
 }

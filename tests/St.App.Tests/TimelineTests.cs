@@ -85,7 +85,7 @@ public class TimelineTests
     }
 
     [Fact]
-    public void 막대의_몸과_끝과_세로줄을_가려_잡는다()
+    public void 막대의_몸과_끝을_가려_잡고_세로줄은_잡지_않는다()
     {
         LineTimeline timeline = Timeline();
         TimelineLayout layout = new(timeline, Tracks, 1000);
@@ -95,10 +95,10 @@ public class TimelineTests
         Assert.Equal(new TimelineHit(TimelineHitKind.Bar, fadeOut), layout.HitTest(new Point(rect.Left + 3, rect.Center.Y)));
         Assert.Equal(new TimelineHit(TimelineHitKind.BarEnd, fadeOut), layout.HitTest(new Point(rect.Right - 2, rect.Center.Y)));
 
-        // 눈금에서는 세로줄만 잡힌다 — start(둘째 앵커). 첫 앵커는 끌 것이 없다.
-        Assert.Equal(new TimelineHit(TimelineHitKind.Anchor, 1), layout.HitTest(new Point(layout.X(timeline.Anchors[1].Open), 5)));
+        // 세로줄 · 노란 끝줄은 보이기만 한다 — 간격은 타임라인에서 끌지 않는다(§2.22 R1).
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[1].Open), 5)));
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Anchors[0].Open), 5)));
-        Assert.Equal(TimelineHitKind.Ready, layout.HitTest(new Point(layout.X(timeline.Ready), 5)).Kind);
+        Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(timeline.Ready), 5)));
         Assert.Equal(TimelineHit.None, layout.HitTest(new Point(layout.X(0.5f), 5)));
     }
 
@@ -171,7 +171,7 @@ public class TimelineTests
     }
 
     [Fact]
-    public void 막대의_끝을_끌면_길이가_적히고_앵커를_끌면_간격이_적힌다()
+    public void 막대의_끝을_끌면_길이가_적힌다()
     {
         HeadlessUi.Run(() =>
         {
@@ -179,17 +179,6 @@ public class TimelineTests
 
             window.DragBar("t1/in/placement/0", 0.5f, end: true);
             Assert.Contains("<<at in fade_out s1 30fr>>", File.ReadAllText(path));
-
-            // start를 1초 뒤로 — in의 간격이 2초가 된다.
-            window.DragAnchor("start", 1f);
-            Assert.Contains("<<gap in 60fr>>", File.ReadAllText(path));
-            Assert.Equal(2f, window.ShownTimeline!.Anchors[1].Open, 3);
-
-            // 줄의 끝을 1초 뒤로 — 넘김 전에 머문다.
-            float ready = window.ShownTimeline.Ready;
-            window.DragAnchor(null, 1f);
-            Assert.Contains("<<gap end 30fr>>", File.ReadAllText(path));
-            Assert.Equal(ready + 1f, window.ShownTimeline!.Ready, 2);
             window.Close();
         });
     }
@@ -203,7 +192,6 @@ public class TimelineTests
 
             Assert.Null(window.DragBar("t1/in/placement/0", 0f));
             Assert.Null(window.DragBar("t1/in/expression/0", 0.5f, end: true));
-            Assert.Null(window.DragAnchor("in", 1f));
             Assert.Equal(Script, File.ReadAllText(path));
             window.Close();
         });

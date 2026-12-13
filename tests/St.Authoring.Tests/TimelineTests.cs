@@ -249,51 +249,6 @@ public class TimelineTests
     }
 
     [Fact]
-    public void 앵커를_끌면_앞_앵커의_간격이_적히고_기다림보다_짧으면_걷힌다()
-    {
-        LineTimeline timeline = Timeline(Scripts.Sample);
-
-        // start를 2초로 — in의 간격이 2초가 된다.
-        string later = Apply(Scripts.Sample, [TimelineEdits.MoveAnchor(timeline, 1, 2f)]);
-        Assert.Contains("<<gap in 60fr>>", later);
-        Assert.Equal(2f, Timeline(later).Anchors[1].Open, 3);
-
-        // in의 커맨드가 모두 시작되는 때(0.5초)보다 당기면 간격은 뜻이 없다 — 걷는다.
-        string earlier = Apply(Scripts.Sample, [TimelineEdits.MoveAnchor(timeline, 1, 0.3f)]);
-        Assert.DoesNotContain("<<gap in", earlier);
-        Assert.Equal(0.5f, Timeline(earlier).Anchors[1].Open, 3);
-
-        // 첫 앵커는 끌 것이 없고, 같은 자리는 할 일이 없다.
-        Assert.Null(TimelineEdits.MoveAnchor(timeline, 0, 1f));
-        Assert.Null(TimelineEdits.MoveAnchor(timeline, 1, 1f));
-    }
-
-    [Fact]
-    public void 글에_걸린_앵커는_뒤로만_밀린다()
-    {
-        LineTimeline timeline = Timeline(Scripts.Sample);
-        float natural = timeline.Anchors[2].Open;
-
-        string later = Apply(Scripts.Sample, [TimelineEdits.MoveAnchor(timeline, 2, natural + 1f)]);
-        Assert.True(Timeline(later).Anchors[2].Open > natural + 0.9f);
-
-        // 당기면 start의 간격이 없으므로 할 일이 없다 — 타자기가 그 글자에 닿아야 열린다.
-        Assert.Null(TimelineEdits.MoveAnchor(timeline, 2, 1.01f));
-    }
-
-    [Fact]
-    public void 줄의_끝을_끌면_end의_간격이_적힌다()
-    {
-        LineTimeline timeline = Timeline(Scripts.Sample);
-        float end = timeline.Anchors[^1].Open;
-
-        string held = Apply(Scripts.Sample, [TimelineEdits.MoveReady(timeline, end + 1f)]);
-
-        Assert.Contains("<<gap end 30fr>>", held);
-        Assert.Equal(end + 1f, Timeline(held).Ready, 2);
-    }
-
-    [Fact]
     public void 시각은_프레임에_맞추고_타자기의_속도는_대본마다_적는다()
     {
         Assert.Equal(0.5f, TimelineEdits.Snap(0.51f), 4);

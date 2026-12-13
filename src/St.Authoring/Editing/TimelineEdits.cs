@@ -5,7 +5,8 @@ namespace St.Authoring.Editing;
 
 /// <summary>
 /// 타임라인에서 끌어 고친 것을 조작으로 바꾼다(docs/PLAN.md §4.6 · P3) — 프레임은 저장되지 않고
-/// 지연(<c>pause</c>) · 길이 인자 · 간격(<c>&lt;&lt;gap&gt;&gt;</c>)으로 적힌다. 시각은 프레임(30fps)에 맞춘다.
+/// 지연(<c>pause</c>) · 길이 인자로 적힌다. 시각은 프레임(30fps)에 맞춘다.
+/// 간격(<c>&lt;&lt;gap&gt;&gt;</c>)은 타임라인에서 끌지 않는다(§2.22 R1) — 속성 칸과 <c>st</c>가 <see cref="SetGap"/>으로 고친다.
 /// </summary>
 public static class TimelineEdits
 {
@@ -84,50 +85,6 @@ public static class TimelineEdits
         }
 
         return new SetValue(address, command.Spec.Args[command.Spec.DurationArgIndex].Name, TimeText.Token(target));
-    }
-
-    /// <summary>
-    /// 앵커의 세로줄을 — 그 앵커가 <paramref name="open"/>(초)에 열리게 앞 앵커의 간격을 맞춘다.
-    /// 간격은 최소 시간이다: 글이 쳐지는 구간에서는 뒤로 미는 것만 되고, 당기면 간격이 걷힐 뿐 글의 속도보다 빨리 열리지 않는다.
-    /// 첫 앵커이거나 바뀌는 것이 없으면 null.
-    /// </summary>
-    public static LineEdit? MoveAnchor(LineTimeline timeline, int anchor, float open)
-    {
-        ArgumentNullException.ThrowIfNull(timeline);
-
-        if (anchor <= 0 || anchor >= timeline.Anchors.Count || timeline.Line.LineId is null)
-        {
-            return null;
-        }
-
-        return GapOf(timeline, timeline.Anchors[anchor - 1], open);
-    }
-
-    /// <summary>줄의 끝(넘김을 받는 때)을 — 마지막 앵커(end)의 간격을 맞춘다.</summary>
-    public static LineEdit? MoveReady(LineTimeline timeline, float ready)
-    {
-        ArgumentNullException.ThrowIfNull(timeline);
-
-        return timeline.Anchors.Count == 0 || timeline.Line.LineId is null ? null : GapOf(timeline, timeline.Anchors[^1], ready);
-    }
-
-    // 그 앵커가 열린 때부터 until까지를 간격으로 — 기다림의 합보다 길지 않으면 적을 까닭이 없어 걷는다.
-    private static LineEdit? GapOf(LineTimeline timeline, TimelineAnchor anchor, float until)
-    {
-        float gap = Snap(until - anchor.Open);
-        float? wanted = gap > anchor.Settle + 0.0005f ? gap : null;
-
-        if (wanted is null && anchor.Gap is null)
-        {
-            return null;
-        }
-
-        if (wanted is { } value && anchor.Gap is { } now && MathF.Abs(value - now) < 0.0005f)
-        {
-            return null;
-        }
-
-        return new SetGap(timeline.Line.LineId, anchor.Name, wanted is { } seconds ? TimeText.Token(seconds) : null);
     }
 
     private static bool TryFind(LineRead line, CommandAddress address, out LineReadStep step, out LineReadCommand command)
