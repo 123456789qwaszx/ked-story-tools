@@ -15,7 +15,8 @@ public partial class MainWindow
 {
     /// <summary>단축키 하나.</summary>
     /// <param name="InText">글 칸에 적는 동안에도 듣는가.</param>
-    internal sealed record Shortcut(Key Key, KeyModifiers Modifiers, string Keys, string Does, bool InText, Func<MainWindow, bool> Run);
+    /// <param name="Early">버튼 · 목록보다 먼저 듣는가 — Space처럼 포커스를 쥔 버튼이 먹는 키(§2.17 L1).</param>
+    internal sealed record Shortcut(Key Key, KeyModifiers Modifiers, string Keys, string Does, bool InText, Func<MainWindow, bool> Run, bool Early = false);
 
     /// <summary>단축키의 표 — F1의 창에 이 차례로 선다.</summary>
     internal static readonly IReadOnlyList<Shortcut> Shortcuts =
@@ -28,10 +29,12 @@ public partial class MainWindow
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
         new(Key.F6, KeyModifiers.None, "F6", "재생 — 고른 줄(없으면 목록의 맨 위 줄)을 플레이어에서 튼다. 꺼져 있으면 켠다(프로젝트 안에서)", true, w => w.Play() is not null),
         new(Key.F, KeyModifiers.Control, "Ctrl+F", "이 장면에서 줄 찾기", true, w => w._search.Focus()),
-        new(Key.Up, KeyModifiers.Alt, "Alt+↑", "앞 줄로", true, w => w.MoveLine(-1)),
-        new(Key.Down, KeyModifiers.Alt, "Alt+↓", "다음 줄로", true, w => w.MoveLine(+1)),
-        new(Key.Up, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↑", "켜 둔 종류의 연출이 있는 앞 줄로", true, w => w.MoveLine(-1, withKind: true)),
-        new(Key.Down, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↓", "켜 둔 종류의 연출이 있는 다음 줄로", true, w => w.MoveLine(+1, withKind: true)),
+        new(Key.Space, KeyModifiers.None, "Space", "다음 줄로 — 이야기 차례로(에피소드 · 장면 · 챕터를 넘어간다). 목록을 좁혀 두었으면 목록의 다음 줄로", false, w => w.StepLine(+1), Early: true),
+        new(Key.R, KeyModifiers.None, "R", "앞 줄로 — Space의 거꾸로", false, w => w.StepLine(-1), Early: true),
+        new(Key.Down, KeyModifiers.Alt, "Alt+↓", "다음 줄로(Space와 같다)", true, w => w.StepLine(+1)),
+        new(Key.Up, KeyModifiers.Alt, "Alt+↑", "앞 줄로(R과 같다)", true, w => w.StepLine(-1)),
+        new(Key.Up, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↑", "켜 둔 종류의 연출이 있는 앞 줄로(목록 안에서)", true, w => w.MoveToKindLine(-1)),
+        new(Key.Down, KeyModifiers.Alt | KeyModifiers.Shift, "Alt+Shift+↓", "켜 둔 종류의 연출이 있는 다음 줄로(목록 안에서)", true, w => w.MoveToKindLine(+1)),
         new(Key.Delete, KeyModifiers.None, "Delete", "고른 커맨드를 뺀다(여럿이면 한꺼번에 — 되돌리기 한 칸)", false, w => w.RemovePicked() is not null),
         new(Key.C, KeyModifiers.Control, "Ctrl+C", "고른 커맨드를 복사한다", false, w => w.CopyPicked() > 0),
         new(Key.V, KeyModifiers.Control, "Ctrl+V", "복사한 커맨드를 이 줄에 붙인다 — 같은 이름의 앵커에, 없으면 고른 앵커(없으면 start)에", false, w => w.PastePicked() is not null),
@@ -59,14 +62,30 @@ public partial class MainWindow
     {
         base.OnKeyDown(e);
 
-        if (!e.Handled && PressKey(e.Key, e.KeyModifiers, inText: e.Source is TextBox))
+        if (!e.Handled && Find(e.Key, e.KeyModifiers) is { Early: false } && PressKey(e.Key, e.KeyModifiers, inText: e.Source is TextBox))
         {
             e.Handled = true;
         }
     }
 
-    /// <summary>키를 누른 것과 같다 — 표에서 찾아 한다. 한 일이 있으면 true.</summary>
-    internal bool PressKey(Key key, KeyModifiers modifiers = KeyModifiers.None, bool inText = false)
+    // 먼저 듣는 키(Space · R) — 창에서 내려가는 길(터널)에서 받아, 포커스를 쥔 버튼 · 목록에 닿기 전에 한다.
+    // 놓을 때(KeyUp)도 막는다 — 버튼은 Space를 놓을 때 눌린다.
+    private void OnEarlyKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.Source is TextBox || Find(e.Key, e.KeyModifiers) is not { Early: true })
+        {
+            return;
+        }
+
+        if (e.RoutedEvent == KeyDownEvent)
+        {
+            PressKey(e.Key, e.KeyModifiers);
+        }
+
+        e.Handled = true;
+    }
+
+    private static Shortcut? Find(Key key, KeyModifiers modifiers)
     {
         // 맥의 Cmd도 Ctrl로 듣는다.
         if (modifiers.HasFlag(KeyModifiers.Meta))
@@ -74,7 +93,13 @@ public partial class MainWindow
             modifiers = (modifiers & ~KeyModifiers.Meta) | KeyModifiers.Control;
         }
 
-        Shortcut? shortcut = Shortcuts.FirstOrDefault(s => s.Key == key && s.Modifiers == modifiers);
+        return Shortcuts.FirstOrDefault(s => s.Key == key && s.Modifiers == modifiers);
+    }
+
+    /// <summary>키를 누른 것과 같다 — 표에서 찾아 한다. 한 일이 있으면 true.</summary>
+    internal bool PressKey(Key key, KeyModifiers modifiers = KeyModifiers.None, bool inText = false)
+    {
+        Shortcut? shortcut = Find(key, modifiers);
         return shortcut is not null && (shortcut.InText || !inText) && shortcut.Run(this);
     }
 

@@ -71,6 +71,9 @@ public sealed record StoryScene(string Id, string Name, IReadOnlyList<StoryEpiso
 /// <summary>챕터 하나 — 진행 파일(<c>*.progression.json</c>) 하나다.</summary>
 public sealed record StoryChapter(string Id, string Name, IReadOnlyList<StoryScene> Scenes);
 
+/// <summary>이야기 차례의 자리 하나 — 줄과 그 줄이 든 챕터 · 장면 · 에피소드. <see cref="Index"/>는 에피소드 안에서 몇째 줄인가(0부터).</summary>
+public sealed record StoryPlace(StoryChapter Chapter, StoryScene Scene, StoryEpisode Episode, LibraryLine Line, int Index);
+
 /// <summary>
 /// 열어 둔 대본 — <b>챕터 → 장면 → 에피소드 → 줄</b>(docs/PLAN.md D8 · §4.7).
 ///
@@ -116,6 +119,15 @@ public sealed partial class ScriptLibrary
 
     /// <summary>읽지 못한 파일 · 겹친 노드 이름.</summary>
     public IReadOnlyList<string> Problems { get; }
+
+    /// <summary>
+    /// 이야기 차례의 모든 줄 — 챕터 → 장면 → 에피소드 → 줄(docs/PLAN.md §2.17 L1). 진행 파일과 대본 파일에 적힌 차례이고, 분기는 타지 않는다.
+    /// 화면의 Space · R이 이 차례로 넘긴다.
+    /// </summary>
+    public IReadOnlyList<StoryPlace> StoryLines => _storyLines ??=
+        [.. Chapters.SelectMany(c => c.Scenes.SelectMany(s => s.Episodes.SelectMany(e => e.Lines.Select((l, i) => new StoryPlace(c, s, e, l, i)))))];
+
+    private IReadOnlyList<StoryPlace>? _storyLines;
 
     /// <summary>대사 줄의 수 — 모든 파일.</summary>
     public int LineCount => Files.Sum(f => f.Read.Lines.Count);

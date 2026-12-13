@@ -56,16 +56,50 @@ public partial class MainWindow
     /// <summary>맞대어 보는 중이면 그 달라진 것. 아니면 빈 목록.</summary>
     internal IReadOnlyList<LineChange> ShownChanges { get; private set; } = [];
 
+    // 가운데 머리 — 지금의 자리(§2.17 L1-a). 줄을 굴려도 늘 보인다.
+    private readonly TextBlock _placeText = new() { FontSize = 12, Foreground = Palette.Dim, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly DockPanel _lineBar = new() { LastChildFill = true };
+
+    /// <summary>가운데 머리에 선 지금의 자리 — 고른 줄이 없으면 빈 글.</summary>
+    internal string PlaceText => _placeText.Text ?? string.Empty;
+
     private Control BuildLinePanel()
-        => new Border
+    {
+        _lineBar.Children.Add(_placeText);
+
+        Border bar = new()
+        {
+            Padding = new Thickness(18, 8),
+            BorderBrush = Palette.Line,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = _lineBar,
+        };
+        DockPanel.SetDock(bar, Dock.Top);
+
+        return new Border
         {
             Background = Palette.Panel,
-            Child = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _lineHost },
+            Child = new DockPanel
+            {
+                Children =
+                {
+                    bar,
+                    new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _lineHost },
+                },
+            },
         };
+    }
+
+    // 「챕터 › 장면 › 에피소드 · n/m줄」 — 목록 칸을 접어도 어디쯤인지 안다.
+    private void RefreshPlace()
+        => _placeText.Text = CurrentPlace is { } place
+            ? $"{place.Chapter.Name}  ›  {place.Scene.Name}  ›  {place.Episode.Title}  ·  {place.Index + 1}/{place.Episode.Lines.Count}줄"
+            : string.Empty;
 
     /// <summary>고른 줄을 종류 필터로 걸러 가운데에 편다.</summary>
     private void ShowSelectedLine()
     {
+        RefreshPlace();
         _lineHost.Children.Clear();
         ShownOutline = null;
         ShownChanges = [];

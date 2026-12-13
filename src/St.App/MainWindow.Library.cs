@@ -469,6 +469,12 @@ public partial class MainWindow
 
     internal void SetOnlyWithKind(bool on) => _onlyWithKind.IsChecked = on;
 
+    /// <summary>종류 단추 — 시험이 포커스를 주고 키를 누른다.</summary>
+    internal ToggleButton KindButton(CommandKind kind) => _kindButtons[kind];
+
+    /// <summary>찾기 칸 — 시험이 포커스를 주고 키를 누른다.</summary>
+    internal TextBox SearchBox => _search;
+
     /// <summary>LineId로 목록의 줄을 고른다. 목록에 없으면 false.</summary>
     internal bool SelectLine(string lineId)
     {
@@ -494,11 +500,110 @@ public partial class MainWindow
     /// <summary>접어 둔 에피소드인가.</summary>
     internal bool IsCollapsed(string episodeId) => _collapsed.Contains(episodeId);
 
+    /// <summary>목록을 좁혀 두었는가 — 찾는 말 · 고른 종류가 있는 줄만 · 점검 · 할 일(§2.17 L1).</summary>
+    internal bool ListNarrowed
+        => !string.IsNullOrWhiteSpace(_search.Text) || _onlyWithKind.IsChecked == true || CheckFilterOn || (_session?.Layers is not null && Todos.Count > 0);
+
     /// <summary>
-    /// 목록에서 고른 줄의 앞(-1)이나 뒤(+1) 줄로 옮긴다. <paramref name="withKind"/>이면 켜 둔 종류의 커맨드가 있는 줄까지 건너뛴다.
-    /// 더 갈 데가 없으면 false.
+    /// 다음(+1) · 앞(-1) 줄로 — Space · R · Alt+↓/↑(§2.17 L1). 목록을 좁혀 두었으면 목록에 선 줄 사이를, 아니면 이야기 차례로 가며
+    /// 범위의 끝에서 다음 장면 · 챕터로 넘어간다(고르는 칸을 그쪽으로 옮긴다). 접어 둔 에피소드는 편다.
+    /// 고른 줄이 없으면 목록의 첫 줄(앞이면 끝 줄). 더 갈 데가 없으면 false.
     /// </summary>
-    internal bool MoveLine(int direction, bool withKind = false)
+    internal bool StepLine(int direction)
+    {
+        if (Library is null)
+        {
+            return false;
+        }
+
+        LibraryLine? now = _lines.SelectedItem as LibraryLine;
+        IReadOnlyList<LibraryLine> listed = ListedLines;
+
+        if (now is null)
+        {
+            LibraryLine? first = direction > 0 ? listed.FirstOrDefault() : listed.LastOrDefault();
+            return first is not null && Reveal(first);
+        }
+
+        if (ListNarrowed)
+        {
+            int at = listed.ToList().IndexOf(now) + direction;
+            return at >= 0 && at < listed.Count && Reveal(listed[at]);
+        }
+
+        IReadOnlyList<StoryPlace> places = Library.StoryLines;
+        int index = PlaceIndex(now);
+        int next = index + direction;
+        return index >= 0 && next >= 0 && next < places.Count && GoTo(places[next]);
+    }
+
+    /// <summary>지금 고른 줄의 이야기 속 자리. 고른 줄이 없으면 null.</summary>
+    internal StoryPlace? CurrentPlace
+        => Library is not null && _lines.SelectedItem is LibraryLine now && PlaceIndex(now) is >= 0 and var index ? Library.StoryLines[index] : null;
+
+    // 같은 줄이 둘 이상의 자리에 들면(같은 노드를 두 에피소드가 부른다) 지금의 장면의 것을 고른다.
+    private int PlaceIndex(LibraryLine line)
+    {
+        IReadOnlyList<StoryPlace> places = Library!.StoryLines;
+        int any = -1;
+
+        for (int i = 0; i < places.Count; i++)
+        {
+            if (places[i].Line == line)
+            {
+                if (places[i].Scene.Id == Scene?.Id && places[i].Chapter.Id == Chapter?.Id)
+                {
+                    return i;
+                }
+
+                any = any < 0 ? i : any;
+            }
+        }
+
+        return any;
+    }
+
+    // 이야기 속 자리로 간다 — 다른 장면이면 고르는 칸을 옮기고, 에피소드 하나만 보고 있었으면 그 에피소드로 옮긴다.
+    private bool GoTo(StoryPlace place)
+    {
+        if (Chapter?.Id != place.Chapter.Id)
+        {
+            SelectChapter(place.Chapter.Id);
+        }
+
+        if (Scene?.Id != place.Scene.Id)
+        {
+            SelectScene(place.Scene.Id);
+        }
+
+        if (Episode is not null && Episode.Id != place.Episode.Id)
+        {
+            SelectEpisode(place.Episode.Id);
+        }
+
+        return Reveal(place.Line);
+    }
+
+    // 목록의 줄을 고르고 보이게 한다 — 접어 둔 에피소드에 들었으면 편다.
+    private bool Reveal(LibraryLine line)
+    {
+        if (ListedEpisodes.FirstOrDefault(e => e.Lines.Contains(line)) is { } episode && _collapsed.Remove(episode.Id))
+        {
+            RefreshLibrary();
+        }
+
+        if (!VisibleLines.Contains(line))
+        {
+            return false;
+        }
+
+        _lines.SelectedItem = line;
+        _lines.ScrollIntoView(line);
+        return true;
+    }
+
+    /// <summary>목록에서 고른 줄의 앞(-1)이나 뒤(+1)의, 켜 둔 종류의 커맨드가 있는 줄로 옮긴다(Alt+Shift+↑/↓). 더 갈 데가 없으면 false.</summary>
+    internal bool MoveToKindLine(int direction)
     {
         IReadOnlyList<LibraryLine> lines = VisibleLines;
         IReadOnlySet<CommandKind> kinds = Kinds;
@@ -506,7 +611,7 @@ public partial class MainWindow
 
         for (int i = index + direction; i >= 0 && i < lines.Count; i += direction)
         {
-            if (!withKind || kinds.Any(k => lines[i].Count(k) > 0))
+            if (kinds.Any(k => lines[i].Count(k) > 0))
             {
                 _lines.SelectedItem = lines[i];
                 _lines.ScrollIntoView(lines[i]);

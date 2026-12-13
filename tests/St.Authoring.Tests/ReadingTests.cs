@@ -110,6 +110,21 @@ public class ReadingTests
     }
 
     [Fact]
+    public void 이야기_차례는_챕터_장면_에피소드_줄의_차례다()
+    {
+        ScriptLibrary library = ScriptLibrary.Open(StoryFolder());
+        IReadOnlyList<StoryPlace> places = library.StoryLines;
+
+        // 진행 파일의 장면 · 에피소드 차례 그대로, 대본에 없는 에피소드는 줄이 없어 빠지고, 진행 파일에 없는 대본이 맨 뒤다.
+        Assert.Equal(new[] { "m1", "m2", "m3", "w1", "t1", "t2", "t3", "t4", null }, places.Select(p => p.Line.Id));
+        Assert.Equal(new[] { 0, 1, 0, 0 }, places.Take(4).Select(p => p.Index));
+        Assert.Equal("갈래", places[2].Episode.Title);
+        Assert.Equal("welcome", places[3].Scene.Id);
+        Assert.Equal(ScriptLibrary.LooseChapterId, places[4].Chapter.Id);
+        Assert.Equal(library.LineCount, places.Count);
+    }
+
+    [Fact]
     public void 장면_안에서_대사_글과_화자와_LineId로_찾는다()
     {
         StoryScene market = ScriptLibrary.Open(StoryFolder()).Chapters[0].Scenes[0];

@@ -86,6 +86,9 @@ public partial class MainWindow : Window
 
         Root.Child = shell;
 
+        AddHandler(KeyDownEvent, OnEarlyKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, OnEarlyKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+
         if (startPath is { Length: > 0 })
         {
             OpenStartPath(startPath);
