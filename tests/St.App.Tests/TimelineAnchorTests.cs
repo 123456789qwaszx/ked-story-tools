@@ -161,7 +161,7 @@ public class TimelineAnchorTests
             Assert.Null(window.TimelineAnchorChoice);
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-            Assert.Equal("a", window.TimelineAnchorChoice);
+            Assert.Equal("손님이", window.TimelineAnchorChoice);
             Assert.Equal("a", window.TimelineAnchorShown);
             Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
 
@@ -171,7 +171,7 @@ public class TimelineAnchorTests
             Press(window, OnCanvas(window, bar.Center));
 
             Assert.Equal("t1/start/expression/0", window.PickedCommand!.Value.ToString());
-            Assert.Equal("start", window.TimelineAnchorChoice);
+            Assert.Equal("시작", window.TimelineAnchorChoice);
             Assert.Equal("start", window.TimelineAnchorShown);
             RenderShots.Save(window, "t2-picked-command");
             window.Close();
@@ -194,7 +194,7 @@ public class TimelineAnchorTests
 
             Assert.Null(window.PickedCommand);
             Assert.Equal("a", window.PickedAnchor);
-            Assert.Equal("a", window.TimelineAnchorChoice);
+            Assert.Equal("손님이", window.TimelineAnchorChoice);
             Assert.Equal("a", window.TimelineAnchorShown);
 
             // 딱지를 끌어도 아무것도 바뀌지 않는다.
@@ -209,28 +209,28 @@ public class TimelineAnchorTests
     }
 
     [Fact]
-    public void 빈_앵커는_시간축에_서지_않고_고르기_칸에서_비어_있음으로_고른다()
+    public void 빈_앵커는_시간축에_서지_않고_고르기_칸에서_흐린_낱말로_고른다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path) = Open();
             string original = File.ReadAllText(path);
 
-            Assert.Equal(new[] { "start", "a", "b", "end" }, window.TimelineAnchorChoices.Select(c => c.Name));
+            Assert.Equal(new[] { "start", "a", "b", "end" }, window.TimelineAnchorChoices.Select(c => c.Name).OfType<string>());
             MainWindow.AnchorChoice empty = window.TimelineAnchorChoices.Single(c => c.Name == "b");
             Assert.True(empty.Empty);
-            Assert.Equal("b · 「곧」 앞 · 비어 있음", empty.Label);
-            Assert.Equal("a · 「손님이」 앞", window.TimelineAnchorChoices.Single(c => c.Name == "a").Label);
+            Assert.Equal("곧", empty.Label);
+            Assert.Equal("손님이", window.TimelineAnchorChoices.Single(c => c.Name == "a").Label);
 
             // b는 커맨드도 간격도 없어 시간축에 딱지가 없다 — 지어낸 시각을 그리지 않는다.
             Assert.Null(window.AnchorChipOf("b"));
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-            Assert.True(window.ChooseTimelineAnchor("b"));
+            Assert.True(window.ChooseTimelineAnchor("곧"));
 
             Assert.Null(window.PickedCommand);
             Assert.Equal("b", window.PickedAnchor);
-            Assert.Equal("b", window.TimelineAnchorChoice);
+            Assert.Equal("곧", window.TimelineAnchorChoice);
             Assert.Equal(original, File.ReadAllText(path));
             window.Close();
         });
@@ -252,7 +252,7 @@ public class TimelineAnchorTests
             Assert.True(after > before, $"{before} → {after}");
             Assert.Equal("a", window.ShownTimeline.Bars.Single(b => b.Name == "face" && b.Start > 0.01f).Anchor);
             Assert.Equal("t1/a/expression/0", window.PickedCommand!.Value.ToString());
-            Assert.Equal("a", window.TimelineAnchorChoice);
+            Assert.Equal("손님이", window.TimelineAnchorChoice);
             window.Close();
         });
     }

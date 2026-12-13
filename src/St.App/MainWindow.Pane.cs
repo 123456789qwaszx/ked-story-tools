@@ -239,41 +239,38 @@ public partial class MainWindow
 
         _paneTitle.Text = _picked.Count > 1 ? $"커맨드 {_picked.Count}개"
             : command is not null ? $"{command.Name} · {CommandKinds.Label(command.Kind)}"
-            : step is not null ? $"{WhereOf(step)}{(step.Anchor is LineBeatSchedule.StartBeat or LineBeatSchedule.EndBeat ? string.Empty : $" ({step.Anchor})")}"
+            : step is not null ? WhereOf(step)
             : "속성";
     }
 
-    // 「「손님이」 앞」 · 「대사 시작」 — 앵커가 글의 어디인가. 앵커 고르기의 설명과 같은 셈(박자 표시가 선 글자).
-    private string WhereOf(OutlineStep step)
+    // 「「손님이」 앞」 · 「대사 시작」 — 앵커가 글의 어디인가. 박자는 그 낱말(§2.24)로 부른다.
+    private string WhereOf(OutlineStep step) => step.Kind switch
     {
-        string after = ShownBeats?.Beats.FirstOrDefault(b => b.Name == step.Anchor) is { } beat && beat.Position < ShownBeats.Body.Length
-            ? ShownBeats.Body[beat.Position..]
-            : step.Text;
+        LineAnchorKind.Pre => "대사창이 열리기 전",
+        LineAnchorKind.Start => "대사 시작",
+        LineAnchorKind.Text when AnchorWord(step.Anchor) is { } word && word != "글 끝" => $"「{word}」 앞",
+        LineAnchorKind.Text => "글 끝",
+        _ => "대사 끝",
+    };
 
-        return step.Kind switch
-        {
-            LineAnchorKind.Pre => "대사창이 열리기 전",
-            LineAnchorKind.Start => "대사 시작",
-            LineAnchorKind.Text when after.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var first, ..] => $"「{first}」 앞",
-            LineAnchorKind.Text => "글 끝",
-            _ => "대사 끝",
-        };
-    }
+    // 「…에 연출 추가」가 드러낼 자리 — 고른 낱말이 있으면 그 낱말, 아니면 더할 앵커. 없으면 null.
+    private string? AddLinkTarget()
+        => PickedWord is { } word ? $"「{word}」 앞" : AddTarget() is { } step ? WhereOf(step) : null;
 
     // 타임라인 머리의 추가 링크 — 지금의 앵커(없으면 start)를 글로 드러낸다. 읽기만인 줄이면 누르지 못하고 까닭이 툴팁에.
     private void RefreshAddLink()
     {
-        if (ShownOutline is not { } outline || AddTarget() is not { } step)
+        if (ShownOutline is not { } outline || AddLinkTarget() is not { } where)
         {
             _addLink.IsVisible = false;
             return;
         }
 
         _addLink.IsVisible = true;
-        _addLink.Content = $"＋ {WhereOf(step)}에 연출 추가";
+        _addLink.Content = $"＋ {where}에 연출 추가";
         _addLink.IsEnabled = outline.Editable;
         ToolTip.SetTip(_addLink, outline.Editable
-            ? $"{step.Anchor}에 커맨드 · 카드를 더한다 — 자주 쓴 것과 찾기에서 고르면 그 칸만 선다"
+            ? $"{where}에 커맨드 · 카드를 더한다 — 자주 쓴 것과 찾기에서 고르면 그 칸만 선다"
             : $"읽기만 — {DirectorText.Clean(outline.ReadOnlyReason)}");
     }
 
@@ -290,6 +287,12 @@ public partial class MainWindow
     /// </summary>
     internal bool OpenAdd(string? anchor = null)
     {
+        // 고른 낱말(아직 연출이 없다) — 그 첫머리에 박자를 놓고 연다(§2.24).
+        if (anchor is null && _pickedWord is { } word && PickedAnchor is null && _picked.Count == 0)
+        {
+            return PlaceWordBeat(word);
+        }
+
         if (ShownOutline is not { } outline || (anchor is null ? AddTarget()?.Anchor : anchor) is not { } target || outline.Steps.All(s => s.Anchor != target))
         {
             return false;

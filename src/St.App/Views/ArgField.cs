@@ -119,8 +119,13 @@ internal static partial class ArgField
                 return true;
 
             case ComboBox combo when combo.IsEnabled:
-                combo.SelectedItem = text.Length == 0 ? Unwritten : text;
-                return Equals(combo.SelectedItem, text.Length == 0 ? Unwritten : text);
+            {
+                // 글의 줄이면 그 글, 아니면(앵커 · 자리의 낱말) 보이는 이름이 같은 줄.
+                object wanted = text.Length == 0 ? Unwritten : text;
+                object? item = combo.Items.Cast<object?>().FirstOrDefault(i => Equals(i, wanted)) ?? combo.Items.Cast<object?>().FirstOrDefault(i => i?.ToString() == text);
+                combo.SelectedItem = item;
+                return item is not null && Equals(combo.SelectedItem, item);
+            }
 
             case CheckBox check when check.IsEnabled:
                 check.IsChecked = text == "켬";

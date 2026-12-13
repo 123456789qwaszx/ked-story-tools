@@ -73,8 +73,8 @@ public class StepListTests
             Assert.True(window.ChooseTimelineAnchor("in"));
             Assert.Equal("in", window.PickedAnchor);
 
-            // 빈 박자 b — 대사의 흐린 딱지. 문제(읽지 못하는 커맨드)는 접어도 가운데에 선다.
-            Assert.NotNull(window.BeatBadgeOf("b"));
+            // 빈 박자 b — 대사의 흐린 밑줄(「곧」). 문제(읽지 못하는 커맨드)는 접어도 가운데에 선다.
+            Assert.Equal("곧", window.AnchorWord("b"));
             Assert.Contains("b", window.ShownEmptyBeats);
             Assert.NotEmpty(window.ShownProblems);
 

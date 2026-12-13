@@ -175,12 +175,12 @@ public class LayersTests
             BeatLine beats = Assert.IsType<BeatLine>(window.ShownBeats);
             Assert.Equal("정말 잘 부탁드려요.", beats.Body);
             Assert.Equal("정말 잘 부탁드려요.", window.ShownBody);
-            Assert.NotNull(window.BeatBadgeOf("a"));
+            Assert.Equal("글 끝", window.AnchorWord("a"));
             RenderShots.Save(window, "k8-i5-beats");
 
             Assert.False(window.MoveBeat("a", 0));
-            Assert.True(window.MoveBeat("a", 3));
-            Assert.Contains("박자 a를 놓았다", window.StatusLine);
+            Assert.True(window.MoveBeatToWord("a", 1));
+            Assert.Contains("「잘」 앞으로 옮겼다", window.StatusLine);
             Assert.Contains("확인했다", window.StatusLine);
             Assert.Contains("가람: 정말 [beat=a/]잘 부탁드려요. #line:ln_a2\n", File.ReadAllText(story.StagingFile));
             Assert.Equal(File.ReadAllText(story.StagingFile), File.ReadAllText(story.GameFile));
@@ -189,8 +189,9 @@ public class LayersTests
             RenderShots.Save(window, "k8-i5-placed");
 
             // 확인된 줄에서도 다시 옮긴다 — 글은 그대로다.
-            Assert.True(window.MoveBeat("a", 5));
+            Assert.True(window.MoveBeatToWord("a", 2));
             Assert.Contains("가람: 정말 잘 [beat=a/]부탁드려요. #line:ln_a2\n", File.ReadAllText(story.StagingFile));
+            Assert.False(window.MoveBeatToWord("a", 0));
 
             Assert.True(window.Undo());
             Assert.True(window.Undo());
@@ -205,23 +206,26 @@ public class LayersTests
     }
 
     [Fact]
-    public void 글자를_누르면_그_앞에_새_박자가_서고_넣지_않고_닫으면_되돌리며_빈_박자는_걷는다()
+    public void 낱말을_골라_연출_추가를_누르면_그_앞에_박자가_서고_넣지_않고_닫으면_되돌리며_빈_박자는_걷는다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open(out Story story);
             Assert.True(window.SelectLine("ln_a1"));
 
-            // 박자가 글 첫머리의 in뿐인 줄. 첫 글자는 대사 시작을 고른다 — 새 박자가 서지 않는다.
+            // 박자가 글 첫머리의 in뿐인 줄. 첫 낱말은 대사 시작을 고른다 — 새 박자가 서지 않는다.
             RenderShots.Save(window, "k8-i8-row");
             string before = File.ReadAllText(story.StagingFile);
-            Assert.True(window.ClickGlyph(0));
+            Assert.True(window.ClickWord(0));
             Assert.Equal("start", window.PickedAnchor);
             Assert.Equal(before, File.ReadAllText(story.StagingFile));
 
-            // 다섯째 글자("여") 앞에 새 박자.
-            Assert.True(window.ClickGlyph(5));
-            Assert.Contains("새 박자 a를 놓았다", window.StatusLine);
+            // 둘째 낱말 「여기서」 — 고르기만 하면 쓰지 않는다. 「…에 연출 추가」를 누르면 그 앞에 박자가 선다.
+            Assert.True(window.ClickWord(1));
+            Assert.Equal("여기서", window.PickedWord);
+            Assert.Equal(before, File.ReadAllText(story.StagingFile));
+            Assert.True(window.OpenAdd());
+            Assert.Contains("「여기서」 앞에 연출 자리를 놓았다", window.StatusLine);
 
             string added = "가람: [beat=in/]오늘부터 [beat=a/]여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n";
             Assert.Contains(added, File.ReadAllText(story.StagingFile));
@@ -234,7 +238,7 @@ public class LayersTests
             Assert.Equal(new[] { "a" }, window.ShownEmptyBeats);
             Assert.Equal("b", window.ShownNewBeat);
 
-            // 빈 박자의 알림은 "문제"로 서지 않는다 — 박자의 딱지가 흐리게 알린다.
+            // 빈 박자의 알림은 "문제"로 서지 않는다 — 낱말의 흐린 밑줄이 알린다.
             Assert.Empty(window.ShownProblems);
             RenderShots.Save(window, "k8-i8-placed");
 
@@ -245,9 +249,10 @@ public class LayersTests
             Assert.DoesNotContain("[beat=a/]여기서", File.ReadAllText(story.GameFile));
 
             // 다시 놓고, 이번에는 걷기로 — 되돌리기 한 칸씩.
-            Assert.True(window.ClickGlyph(5));
+            Assert.True(window.ClickWord(1));
+            Assert.True(window.OpenAdd());
             Assert.True(window.RemoveEmptyBeat("a"));
-            Assert.Contains("빈 박자 a를 걷었다", window.StatusLine);
+            Assert.Contains("「여기서」 앞의 빈 연출 자리를 걷었다", window.StatusLine);
             Assert.Contains("가람: [beat=in/]오늘부터 여기서 일하게 됐어요. #auto=2.0s #line:ln_a1\n", File.ReadAllText(story.StagingFile));
 
             // 되돌리기 한 칸씩.

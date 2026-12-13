@@ -99,7 +99,7 @@ public class PaneTests
             Assert.True(window.OpenAdd());
             Settle(window);
             Assert.True(window.PaneOpen);
-            Assert.Equal("「손님이」 앞 (a)", window.PaneTitle);
+            Assert.Equal("「손님이」 앞", window.PaneTitle);
 
             // 자주 쓴 것 — 이 파일에서 많이 쓴 face가 맨 앞이다.
             Assert.Equal("face", window.QuickEntries()[0].Id);
@@ -278,20 +278,22 @@ public class PaneTests
     }
 
     [Fact]
-    public void 글자를_누르면_그_자리의_더하기가_열리고_넣지_않고_닫으면_새_박자를_되돌린다()
+    public void 낱말을_골라_연출_추가를_누르면_그_자리의_더하기가_열리고_넣지_않고_닫으면_되돌린다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, _, _) = Open();
             string original = File.ReadAllText(path);
-            int position = window.ShownBeats!.Body.IndexOf("곧", StringComparison.Ordinal);
+            int word = window.ShownWords.First(w => w.Label == "곧").Index;
 
             string name = window.ShownNewBeat!;
-            Assert.True(window.ClickGlyph(position));
+            Assert.True(window.ClickWord(word));
+            Assert.Equal("＋ 「곧」 앞에 연출 추가", window.AddLinkText);
+            Assert.True(window.OpenAdd());
 
             Assert.True(window.PaneOpen);
             Assert.Equal(name, window.PickedAnchor);
-            Assert.Equal($"「곧」 앞 ({name})", window.PaneTitle);
+            Assert.Equal("「곧」 앞", window.PaneTitle);
             Assert.Contains($"[beat={name}/]곧", File.ReadAllText(path));
 
             // 더하지 않고 닫는다 — 새 박자는 되돌린다(§2.22 R5).

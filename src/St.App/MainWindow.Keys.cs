@@ -57,8 +57,7 @@ public partial class MainWindow
         ("Ctrl+굴리기", "타임라인을 넓히고 좁힌다 — 마우스 자리를 기준으로(눈금 왼쪽의 − ＋ 맞춤도 같다)"),
         ("Shift+굴리기", "넓힌 타임라인을 가로로"),
         ("타임라인의 눈금 끌기", "바늘이 따르고 대사가 그 때까지만 밝다(미리 보기 — 파일은 그대로). 타임라인 머리의 ▶는 바늘을 줄의 끝까지 흘린다"),
-        ("대사의 글자 누르기", "박자가 선 글자는 그 앵커 · 첫 글자는 대사 시작 · 그 밖은 거기에 새 박자를 놓고 더하기(넣지 않고 닫으면 되돌린다)"),
-        ("박자 딱지 끌기", "박자를 다른 글자 앞으로 옮긴다"),
+        ("대사의 낱말 누르기", "연출이 걸린 낱말은 그 앵커 · 첫 낱말은 대사 시작 · 그 밖은 그 낱말을 고른다(「…에 연출 추가」로 넣는다 — 넣지 않고 닫으면 되돌린다)"),
         ("에피소드의 머리 누르기", "그 에피소드를 접고 편다"),
     ];
 
@@ -109,7 +108,7 @@ public partial class MainWindow
 
     private bool ReleasePicks()
     {
-        if (_picked.Count == 0 && PickedAnchor is null)
+        if (_picked.Count == 0 && PickedAnchor is null && _pickedWord is null)
         {
             return false;
         }

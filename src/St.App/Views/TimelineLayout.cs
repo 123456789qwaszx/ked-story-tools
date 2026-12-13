@@ -149,12 +149,13 @@ internal sealed class TimelineLayout
     public static double ChipWidth(string name)
         => 10 + name.Sum(c => c < 128 ? 6.6 : 11.5);
 
-    /// <summary>핀에 쓰는 이름 — start는 「시작」, end는 「끝」, 그 밖은 앵커의 이름(박자 a · b, 앞 앵커 in).</summary>
+    /// <summary>핀에 쓰는 이름(§2.24) — start는 「시작」, end는 「끝」, 앞 앵커는 「열리기 전」, 박자는 그 낱말(「손님이」 — 앵커가 여는 글 조각의 첫 낱말).</summary>
     public static string PinLabel(TimelineAnchor anchor) => anchor.Kind switch
     {
         LineAnchorKind.Start => "시작",
         LineAnchorKind.End => "끝",
-        _ => anchor.Name,
+        LineAnchorKind.Pre => "열리기 전",
+        _ => St.Authoring.Composing.BeatWords.FirstLabel(anchor.Text) ?? anchor.Name,
     };
 
     /// <summary>핀이 차지하는 줄의 수.</summary>

@@ -147,7 +147,7 @@ public partial class MainWindow
             Padding = new Thickness(0, 10, 0, 0),
             Child = new TextBlock
             {
-                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {step.Anchor}에" : $"{WhereOf(step)}에 더하기{(step.Anchor is LineBeatSchedule.StartBeat or LineBeatSchedule.EndBeat ? string.Empty : $" ({step.Anchor})")}",
+                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {WhereOf(step)}에" : $"{WhereOf(step)}에 더하기",
                 FontWeight = FontWeight.SemiBold,
                 FontSize = 13,
             },
@@ -279,7 +279,7 @@ public partial class MainWindow
 
         foreach ((string anchor, string duration) in PendingGaps)
         {
-            _inspector.Children.Add(FormGrid.Hint($"간격 — {anchor}에 {TimeText.Format(DurationToken.TryParseSeconds(duration, out float seconds) ? seconds : 0f)}", Palette.Dim));
+            _inspector.Children.Add(FormGrid.Hint($"간격 — 「{AnchorWord(anchor)}」에 {TimeText.Format(DurationToken.TryParseSeconds(duration, out float seconds) ? seconds : 0f)}", Palette.Dim));
         }
 
         if (Pending.Count > 0 || PendingGaps.Count > 0)

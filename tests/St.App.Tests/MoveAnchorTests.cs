@@ -33,7 +33,8 @@ public class MoveAnchorTests
             (MainWindow window, string path) = Open();
 
             Assert.True(window.SelectCommand("t1/start/expression/0"));
-            Assert.True(window.EditField("앵커", "in"));
+            // 앵커는 낱말로 부른다(§2.24) — in은 「둘」 앞의 박자다.
+            Assert.True(window.EditField("앵커", "둘"));
 
             Assert.Contains("<<at in motion s1 g01_hop>>\n<<at in face s1 05>>\n", File.ReadAllText(path));
             Assert.Equal("in", window.PickedAnchor);

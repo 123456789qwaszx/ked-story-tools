@@ -110,8 +110,11 @@ public partial class MainWindow
     };
     private bool _syncingAnchorPicker;
 
-    /// <summary>앵커 고르기의 한 줄 — 이름과 설명(「a · 「다섯」 앞」 · 「b · 「일곱」 앞 · 비어 있음」).</summary>
-    internal sealed record AnchorChoice(string Name, string Label, bool Empty)
+    /// <summary>
+    /// 앵커 고르기의 한 줄(§2.24) — 낱말로 부른다: 「시작」 · 「손님이」 · 「끝」. <paramref name="Name"/>은 그 앵커(없는 낱말이면 null),
+    /// <paramref name="Word"/>는 아직 연출이 없는 낱말의 차례(앵커면 null). <paramref name="Empty"/>면 연출이 없다(흐리게).
+    /// </summary>
+    internal sealed record AnchorChoice(string? Name, string Label, bool Empty, int? Word = null)
     {
         public override string ToString() => Label;
     }
@@ -137,16 +140,16 @@ public partial class MainWindow
     /// <summary>고친 횟수(되돌리기도 센다) — 시험이 파일에 몇 번 썼는지 본다.</summary>
     internal int EditRevision => _session?.Revision ?? 0;
 
-    /// <summary>앵커 고르기에 선 것 — 이름. 없으면 null.</summary>
-    internal string? TimelineAnchorChoice => (_anchorPicker.SelectedItem as AnchorChoice)?.Name;
+    /// <summary>앵커 고르기에 선 것 — 이름(「시작」 · 「손님이」). 없으면 null.</summary>
+    internal string? TimelineAnchorChoice => (_anchorPicker.SelectedItem as AnchorChoice)?.Label;
 
     /// <summary>앵커 고르기의 줄들.</summary>
     internal IReadOnlyList<AnchorChoice> TimelineAnchorChoices => (_anchorPicker.ItemsSource as IReadOnlyList<AnchorChoice>) ?? [];
 
-    /// <summary>앵커 고르기에서 그 앵커를 고른 것과 같다. 없으면 false.</summary>
+    /// <summary>앵커 고르기에서 그 줄(이름 「손님이」, 또는 앵커 「a」)을 고른 것과 같다. 없으면 false.</summary>
     internal bool ChooseTimelineAnchor(string name)
     {
-        AnchorChoice? choice = TimelineAnchorChoices.FirstOrDefault(c => c.Name == name);
+        AnchorChoice? choice = TimelineAnchorChoices.FirstOrDefault(c => c.Label == name) ?? TimelineAnchorChoices.FirstOrDefault(c => c.Name == name);
         _anchorPicker.SelectedItem = choice;
         return choice is not null;
     }
@@ -242,19 +245,28 @@ public partial class MainWindow
         BuildPlayhead();
         _timeline.SizeChanged += (_, _) => PlaceAnchorPicker();
 
-        // 앵커 고르기 — 닫힌 칸에는 이름만, 펼치면 설명까지.
+        // 앵커 고르기 — 대사의 낱말(§2.24). 연출이 없는 낱말은 흐리다.
         _anchorPicker.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
             (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, Foreground = choice?.Empty == true ? Palette.Faint : null });
         _anchorPicker.SelectionBoxItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<AnchorChoice>(
-            (choice, _) => new TextBlock { Text = choice?.Name, FontSize = 11, FontFamily = Palette.Mono });
+            (choice, _) => new TextBlock { Text = choice?.Label, FontSize = 11, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis });
         _anchorPicker.SelectionChanged += (_, _) =>
         {
-            if (!_syncingAnchorPicker && _anchorPicker.SelectedItem is AnchorChoice choice)
+            if (_syncingAnchorPicker || _anchorPicker.SelectedItem is not AnchorChoice choice)
             {
-                PickStep(choice.Name);
+                return;
+            }
+
+            if (choice.Name is { } name)
+            {
+                PickStep(name);
+            }
+            else if (choice.Word is { } word)
+            {
+                PickWord(word);
             }
         };
-        ToolTip.SetTip(_anchorPicker, "앵커 — 고르면 그 앵커가 골라진다(거기에 더한다). 커맨드를 고르면 그 커맨드의 앵커가 선다. 빈 앵커도 여기서 고른다");
+        ToolTip.SetTip(_anchorPicker, "앵커 — 대사의 낱말. 고르면 거기에 연출을 더한다(「…에 연출 추가」). 커맨드를 고르면 그 커맨드의 앵커가 선다. 흐린 것은 아직 연출이 없다");
 
         StackPanel zoomBar = new()
         {
@@ -341,6 +353,7 @@ public partial class MainWindow
         _addLink.Margin = new Thickness(8, 0, 0, 0);
         _addLink.IsVisible = false;
         _addLink.Click += (_, _) => OpenAdd();
+        _bodyAddLink.Click += (_, _) => OpenAdd();
         head.Children.Add(_timelineFold);
         head.Children.Add(_timingPlay);
         head.Children.Add(_addLink);
@@ -449,16 +462,17 @@ public partial class MainWindow
             ? step.Anchor
             : PickedAnchor;
 
-    // 앵커 고르기를 지금의 줄 · 앵커에 맞춘다 — 그 사이에 고른 것이 바뀌었다고 여기지 않는다.
+    // 앵커 고르기를 지금의 줄 · 앵커 · 고른 낱말에 맞춘다 — 그 사이에 고른 것이 바뀌었다고 여기지 않는다.
     private void SyncAnchorPicker()
     {
         _syncingAnchorPicker = true;
 
         try
         {
-            List<AnchorChoice> choices = ShownOutline is { } outline ? [.. outline.Steps.Select(ChoiceOf)] : [];
+            List<AnchorChoice> choices = AnchorChoices();
             _anchorPicker.ItemsSource = choices;
-            _anchorPicker.SelectedItem = choices.FirstOrDefault(c => c.Name == CurrentAnchor);
+            _anchorPicker.SelectedItem = choices.FirstOrDefault(c => c.Name is not null && c.Name == CurrentAnchor)
+                                         ?? choices.FirstOrDefault(c => c.Word is not null && c.Word == _pickedWord);
             _anchorPicker.IsVisible = choices.Count > 0;
         }
         finally
@@ -469,26 +483,48 @@ public partial class MainWindow
         PlaceAnchorPicker();
     }
 
-    // 「a · 「다섯」 앞」 — 시간축에 서지 않는 앵커(커맨드도 간격도 없다)는 「비어 있음」.
-    private AnchorChoice ChoiceOf(OutlineStep step)
+    /// <summary>
+    /// 앵커 고르기의 줄 — 대사의 낱말로(§2.24): 「열리기 전」(앞 앵커가 있으면) · 「시작」 · 둘째 낱말부터 낱말마다 · 「글 끝」(밀린 박자가 있으면) · 「끝」.
+    /// 연출이 걸린 낱말은 그 앵커, 없는 낱말은 그 차례를 든다.
+    /// </summary>
+    private List<AnchorChoice> AnchorChoices()
     {
-        bool empty = ShownTimeline?.Anchors.Any(a => a.Name == step.Anchor) != true;
-
-        // 글자 앵커의 자리 — 박자 표시가 선 글자부터(빈 박자는 줄 읽기에 조각이 없어 박자 표시로 센다).
-        string after = ShownBeats?.Beats.FirstOrDefault(b => b.Name == step.Anchor) is { } beat && beat.Position < ShownBeats.Body.Length
-            ? ShownBeats.Body[beat.Position..]
-            : step.Text;
-
-        string where = step.Kind switch
+        if (ShownOutline is not { } outline)
         {
-            LineAnchorKind.Pre => "대사창이 열리기 전",
-            LineAnchorKind.Start => "대사창이 열리며",
-            LineAnchorKind.Text when after.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries) is [var first, ..] => $"「{first}」 앞",
-            LineAnchorKind.Text => "글 끝",
-            _ => "글이 다 보인 뒤",
-        };
+            return [];
+        }
 
-        return new AnchorChoice(step.Anchor, $"{step.Anchor} · {where}{(empty ? " · 비어 있음" : string.Empty)}", empty);
+        bool Empty(string anchor) => ShownTimeline?.Anchors.Any(a => a.Name == anchor) != true;
+        List<AnchorChoice> choices = [];
+
+        foreach (OutlineStep step in outline.Steps.Where(s => s.Kind == LineAnchorKind.Pre))
+        {
+            choices.Add(new AnchorChoice(step.Anchor, AnchorWord(step.Anchor), Empty(step.Anchor)));
+        }
+
+        if (outline.Steps.Any(s => s.Anchor == LineBeatSchedule.StartBeat))
+        {
+            choices.Add(new AnchorChoice(LineBeatSchedule.StartBeat, "시작", Empty(LineBeatSchedule.StartBeat)));
+        }
+
+        foreach (St.Authoring.Composing.WordSpot word in ShownWords.Skip(1))
+        {
+            choices.Add(BeatOfWord(word.Index) is { } beat
+                ? new AnchorChoice(beat.Name, word.Label, Empty(beat.Name))
+                : new AnchorChoice(null, word.Label, true, word.Index));
+        }
+
+        foreach (OutlineStep step in outline.Steps.Where(s => s.Kind == LineAnchorKind.Text && AnchorWord(s.Anchor) == "글 끝"))
+        {
+            choices.Add(new AnchorChoice(step.Anchor, "글 끝", Empty(step.Anchor)));
+        }
+
+        if (outline.Steps.Any(s => s.Anchor == LineBeatSchedule.EndBeat))
+        {
+            choices.Add(new AnchorChoice(LineBeatSchedule.EndBeat, "끝", Empty(LineBeatSchedule.EndBeat)));
+        }
+
+        return choices;
     }
 
     // 고르기 칸은 레일의 왼쪽(이름 칸)에 선다.

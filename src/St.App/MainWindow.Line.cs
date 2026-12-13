@@ -31,8 +31,18 @@ public partial class MainWindow
     /// <summary>고른 커맨드 전부 — 누른 차례.</summary>
     internal IReadOnlyList<CommandAddress> PickedCommands => _picked;
 
-    /// <summary>가운데에서 고른 스텝(앵커) — 오른쪽에서 그 간격을 고치고 거기에 더한다. 커맨드를 고르면 null이다.</summary>
-    internal string? PickedAnchor { get; private set; }
+    /// <summary>가운데에서 고른 스텝(앵커) — 오른쪽에서 그 간격을 고치고 거기에 더한다. 커맨드를 고르면 null이다. 바꾸면 고른 낱말(§2.24)은 풀린다.</summary>
+    internal string? PickedAnchor
+    {
+        get => _pickedAnchor;
+        private set
+        {
+            _pickedAnchor = value;
+            _pickedWord = null;
+        }
+    }
+
+    private string? _pickedAnchor;
 
     /// <summary>가운데 아래에 "문제"로 선 줄 읽기의 알림 — 빈 박자의 알림은 대사의 흐린 딱지가 보이므로 빠진다(I8 · §2.22 R5).</summary>
     internal IReadOnlyList<string> ShownProblems { get; private set; } = [];
@@ -243,7 +253,7 @@ public partial class MainWindow
             HorizontalAlignment = HorizontalAlignment.Left,
         };
         StepListLabel = (string)toggle.Content;
-        ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 글자 · 타임라인 · 아래 칸으로도 된다. 펴고 접은 것은 다음에도 그대로");
+        ToolTip.SetTip(toggle, "앵커별로 커맨드를 늘어놓은 목록 — 접힌 커맨드 · 세우기 · 카드로 보기 · 앞 앵커와 간격만 있는 앵커도 여기서 본다. 고치는 것은 대사의 낱말 · 타임라인 · 아래 칸으로도 된다. 펴고 접은 것은 다음에도 그대로");
         toggle.Click += (_, _) => SetStepListOpen(!StepListOpen);
         return toggle;
     }
@@ -346,7 +356,7 @@ public partial class MainWindow
         // 앵커 · 갈래 · 간격은 그대로, 대사 조각은 남은 폭에 줄여 선다 — 좁은 창에서 넘치지 않게(§2.21 W3). 전체는 툴팁.
         DockPanel head = new() { LastChildFill = true };
         StackPanel lead = new() { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 0, 8, 0) };
-        lead.Children.Add(Palette.Chip(step.Anchor, font: Palette.Mono));
+        lead.Children.Add(Palette.Chip(AnchorWord(step.Anchor)));
         lead.Children.Add(new TextBlock { Text = AnchorLabel(step.Kind), FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
         DockPanel.SetDock(lead, Dock.Left);
         head.Children.Add(lead);

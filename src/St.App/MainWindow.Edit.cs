@@ -211,13 +211,19 @@ public partial class MainWindow
             Spacing = 8,
             Children =
             {
-                Palette.Chip(step.Anchor, font: Palette.Mono),
+                Palette.Chip(AnchorWord(step.Anchor)),
                 new TextBlock { Text = AnchorLabel(step.Kind), FontSize = 12, Foreground = Palette.Dim, VerticalAlignment = VerticalAlignment.Center },
             },
         });
 
         string lineId = ShownOutline!.Line.LineId;
         FormGrid fields = new() { Margin = new Thickness(0, 6, 0, 0) };
+
+        // 박자 앵커는 낱말을 옮길 수 있다(글 첫머리의 앞 앵커 · 시작 · 끝은 자리가 정해져 있다).
+        if (step.Kind == LineAnchorKind.Text && ShownBeats?.Beats.Any(b => b.Movable && b.Name == step.Anchor) == true)
+        {
+            fields.Add("자리", WordField(step.Anchor, editable));
+        }
 
         fields.Add("간격", TimeField(
             step.Gap is { } gap ? TimeText.Token(gap) : string.Empty, editable,
@@ -343,29 +349,64 @@ public partial class MainWindow
         return outcome;
     }
 
-    /// <summary>앵커를 고르는 칸 — 고르면 고른 커맨드를 그리로 옮긴다. 고른 것들의 앵커가 여럿이면 비어 있다.</summary>
+    /// <summary>
+    /// 앵커를 고르는 칸 — 낱말로 부른다(「시작」 · 「손님이」 · 「끝」 — §2.24). 고르면 고른 커맨드를 그리로 옮긴다. 이 줄에 있는 앵커만이다 —
+    /// 새 낱말로 옮기려면 그 앵커의 「자리」를 옮기거나 그 낱말에 새로 더한다. 고른 것들의 앵커가 여럿이면 비어 있다.
+    /// </summary>
     private ComboBox AnchorField(string? current, bool editable)
     {
         int build = _inspectorBuild;
-        List<string> anchors = ShownOutline?.Steps.Select(s => s.Anchor).ToList() ?? [];
+        List<AnchorChoice> anchors = [.. ShownOutline?.Steps.Select(s => new AnchorChoice(s.Anchor, AnchorWord(s.Anchor), false)) ?? []];
 
         ComboBox combo = new()
         {
             ItemsSource = anchors,
-            SelectedItem = current,
+            SelectedItem = anchors.FirstOrDefault(a => a.Name == current),
             IsEnabled = editable,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            FontFamily = Palette.Mono,
         };
 
         combo.SelectionChanged += (_, _) =>
         {
-            if (build == _inspectorBuild && combo.SelectedItem is string picked && picked != current)
+            if (build == _inspectorBuild && combo.SelectedItem is AnchorChoice { Name: { } picked } && picked != current)
             {
                 MovePicked(picked);
             }
         };
 
+        return combo;
+    }
+
+    /// <summary>
+    /// 박자 앵커의 「자리」 — 낱말을 고르면 그 낱말의 첫머리로 옮긴다(§2.24 — 대사의 딱지 끌기를 대신한다). 다시 볼 줄의 확인도 이 길이다.
+    /// 이미 다른 앵커가 선 낱말과 첫 낱말(대사 시작의 자리)은 고를 수 없다.
+    /// </summary>
+    private ComboBox WordField(string anchor, bool editable)
+    {
+        int build = _inspectorBuild;
+        int? now = ShownBeats?.Beats.FirstOrDefault(b => b.Name == anchor) is { } beat ? St.Authoring.Composing.BeatWords.WordAt(ShownWords, beat.Position)?.Index : null;
+        List<AnchorChoice> words = [.. ShownWords.Skip(1)
+            .Where(w => w.Index == now || BeatOfWord(w.Index) is null)
+            .Select(w => new AnchorChoice(null, w.Label, false, w.Index))];
+
+        ComboBox combo = new()
+        {
+            ItemsSource = words,
+            SelectedItem = words.FirstOrDefault(w => w.Word == now),
+            PlaceholderText = now is null ? "글 끝 — 낱말을 고른다" : null,
+            IsEnabled = editable,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (build == _inspectorBuild && combo.SelectedItem is AnchorChoice { Word: { } word } && word != now)
+            {
+                MoveBeatToWord(anchor, word);
+            }
+        };
+
+        ToolTip.SetTip(combo, "이 앵커가 열리는 낱말 — 고르면 그 낱말 앞으로 옮긴다(연출은 그대로 따라간다)");
         return combo;
     }
 
@@ -405,7 +446,7 @@ public partial class MainWindow
         {
             PickedAnchor = anchor;
             ShowSelectedLine();
-            _status.Text = $"{count}개를 {anchor}로 옮겼다 — 그 앵커의 맨 뒤 · 되돌리기 Ctrl+Z";
+            _status.Text = $"{count}개를 「{AnchorWord(anchor)}」로 옮겼다 — 그 앵커의 맨 뒤 · 되돌리기 Ctrl+Z";
         }
 
         return outcome;
