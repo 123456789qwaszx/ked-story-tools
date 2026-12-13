@@ -65,9 +65,9 @@ public class SizeTests
             NarrowTests.Settle(window);
 
             // 가운데가 창 안에 서고 최소 폭을 지킨다.
-            (double center, double inspector, double catalog) = window.ActualWidths;
+            (double center, double catalog) = window.ActualWidths;
             Assert.True(center >= 320, $"가운데 {center}");
-            Assert.True(center + inspector + catalog <= width + 0.5 + 12, $"{center} + {inspector} + {catalog} > {width}");
+            Assert.True(center + catalog <= width + 0.5 + 12, $"{center} + {catalog} > {width}");
 
             // 고르기 — Space로 첫 줄.
             Assert.True(window.PressKey(Key.Space));
@@ -76,7 +76,7 @@ public class SizeTests
             // 더하기 — 「대사 시작에 연출 추가」 → 빠른 추가 → 넣기.
             Assert.True(window.AddLinkEnabled);
             Assert.True(window.OpenAdd());
-            Assert.True(window.PaneOpen || !window.InspectorAtBottom);
+            Assert.True(window.PaneOpen);
             Assert.True(window.QuickAdd("face"));
             Assert.True(window.TypePending(0, "슬롯", "s1"));
             Assert.True(window.TypePending(0, "표정", "05"));

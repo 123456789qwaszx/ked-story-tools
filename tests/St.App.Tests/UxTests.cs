@@ -213,18 +213,18 @@ public class UxTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, string settings) = Open();
-            window.SetInspectorWidth(420);
+            window.SetCatalogWidth(420);
             window.Close();
 
             Assert.NotNull(ToolSettings.Load(settings).Window);
 
             MainWindow again = new(settings);
             again.Show();
-            Assert.Equal(420, again.InspectorWidth);
+            Assert.Equal(420, again.CatalogWidth);
 
             // 너무 좁은 값은 받지 않는다.
-            again.SetInspectorWidth(10);
-            Assert.Equal(420, again.InspectorWidth);
+            again.SetCatalogWidth(10);
+            Assert.Equal(420, again.CatalogWidth);
             again.Close();
         });
     }

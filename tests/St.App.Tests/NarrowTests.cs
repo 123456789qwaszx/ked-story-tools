@@ -67,36 +67,27 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 폭이_모자라면_카탈로그_오른쪽_속성의_차례로_임시로_줄이고_넓히면_돌아온다()
+    public void 폭이_모자라면_카탈로그를_임시로_숨기고_넓히면_돌아온다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, string settings) = Open(1660, 860);
-            window.SetInspectorAtBottom(false);
-            window.SetInspectorWidth(340);
             window.SetCatalogWidth(280);
             Settle(window);
-            Assert.Equal((false, false), window.Compacted);
+            Assert.False(window.Compacted);
 
-            // 900 — 카탈로그만 숨는다(펴 두기로 한 것은 그대로).
-            Resize(window, 900, 860);
-            Assert.Equal((true, false), window.Compacted);
+            // 560 — 카탈로그가 숨는다(펴 두기로 한 것은 그대로). 가운데는 최소 폭을 지킨다.
+            Resize(window, 560, 750);
+            Assert.True(window.Compacted);
             Assert.Equal(0, window.ActualWidths.Catalog);
             Assert.True(window.CatalogOpen);
-
-            // 600 — 오른쪽에 두었던 속성이 아래로 온다. 가운데는 최소 폭을 지킨다.
-            Resize(window, 600, 750);
-            Assert.Equal((true, true), window.Compacted);
-            Assert.True(window.InspectorAtBottom);
-            Assert.True(window.InspectorPrefersRight);
             Assert.True(window.ActualWidths.Center >= 320);
             RenderShots.Save(window, "w2-narrow-494");
 
             // 넓히면 사람이 정한 대로 돌아온다.
             Resize(window, 1660, 860);
-            Assert.Equal((false, false), window.Compacted);
+            Assert.False(window.Compacted);
             Assert.Equal(280, window.ActualWidths.Catalog, 0);
-            Assert.False(window.InspectorAtBottom);
 
             // 좁은 채로 닫아도 넓은 창의 설정을 덮지 않는다.
             Resize(window, 494, 750);
@@ -104,8 +95,6 @@ public class NarrowTests
             WindowLayout layout = ToolSettings.Load(settings).Window!;
             Assert.False(layout.CatalogClosed);
             Assert.Equal(280, layout.Catalog);
-            Assert.True(layout.InspectorRight);
-            Assert.Equal(340, layout.Right);
         });
     }
 
@@ -115,7 +104,7 @@ public class NarrowTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _) = Open(494, 750);
-            Assert.Equal((true, false), window.Compacted);
+            Assert.True(window.Compacted);
             double center = window.ActualWidths.Center;
 
             Assert.True(window.PressKey(Key.F2));
@@ -159,7 +148,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 옆_칸을_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
+    public void 카탈로그를_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
     {
         HeadlessUi.Run(() =>
         {
@@ -167,17 +156,15 @@ public class NarrowTests
             File.WriteAllText(settings, """{ "window": { "width": 494, "height": 750, "left": 380, "right": 340, "catalog": 280, "inspectorRight": true } }""");
 
             (MainWindow window, _, _) = Open(494, 750, settings);
-            Assert.Equal((true, true), window.Compacted);
+            Assert.True(window.Compacted);
             Assert.True(window.ActualWidths.Center >= 320);
-            Assert.True(window.InspectorAtBottom);
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Assert.True(window.PaneOpen);
             window.Close();
 
-            // 옛 설정의 왼쪽 칸(left)은 읽고 버린다.
+            // 옛 설정의 왼쪽 칸(left) · 오른쪽 속성 칸(right · inspectorRight)은 읽고 버린다.
             WindowLayout layout = ToolSettings.Load(settings).Window!;
-            Assert.True(layout.InspectorRight);
-            Assert.Equal(340, layout.Right);
+            Assert.Equal(280, layout.Catalog);
             Assert.False(layout.CatalogClosed);
         });
     }
@@ -188,8 +175,8 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(420, 700);
             Assert.Equal(420, window.Bounds.Width, 0);
-            (double center, double inspector, double catalog) = window.ActualWidths;
-            Assert.True(center + inspector + catalog <= 420 + 0.5, $"{center} + {inspector} + {catalog}");
+            (double center, double catalog) = window.ActualWidths;
+            Assert.True(center + catalog <= 420 + 0.5, $"{center} + {catalog}");
             Assert.True(center >= 320);
 
             // 아래 칸이 열려도 대사 칸 · 타임라인 · 아래 칸이 저마다 굴린다.

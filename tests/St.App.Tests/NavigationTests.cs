@@ -289,67 +289,28 @@ public class NavigationTests
     }
 
     [Fact]
-    public void 커맨드_칸도_F4와_머리의_접기로_접히고_오른쪽에_띠가_남으며_기억한다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            MainWindow window = Open();
-            string settings = SettingsOf(window);
-
-            // 속성을 오른쪽 칸에 둔다(처음 자리는 아래 칸 — §2.20).
-            window.SetInspectorAtBottom(false);
-            Assert.True(window.SelectLine("a1"));
-            window.SetInspectorWidth(360);
-
-            Assert.True(window.PressKey(Key.F4));
-            Assert.False(window.InspectorOpen);
-            window.UpdateLayout();
-            Assert.True(window.InspectorStripShown);
-            Assert.Equal(St.App.Views.SidePanel.StripWidth, window.ActualWidths.Inspector);
-            Assert.Equal(360, window.InspectorWidth);
-            RenderShots.Save(window, "l3-both-folded");
-            window.Close();
-
-            St.Authoring.Settings.WindowLayout layout = St.Authoring.Settings.ToolSettings.Load(settings).Window!;
-            Assert.True(layout.InspectorClosed);
-            Assert.Equal(360, layout.Right);
-
-            MainWindow again = new(settings);
-            again.Show();
-            Assert.False(again.InspectorOpen);
-            again.ClickInspectorFold(strip: true);
-            Assert.True(again.InspectorOpen);
-            Assert.Equal(360, again.InspectorWidth);
-            again.ClickInspectorFold(strip: false);
-            Assert.False(again.InspectorOpen);
-            again.Close();
-        });
-    }
-
-    [Fact]
     public void 칸마다_최소_폭이_있어_가름대를_끌어도_그보다_좁아지지_않는다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
-            window.SetInspectorAtBottom(false);
             window.Width = 1600;
             window.Height = 900;
             window.UpdateLayout();
 
-            Assert.Equal((320d, 240d, 200d), window.MinWidths);
+            Assert.Equal((320d, 200d), window.MinWidths);
 
             // 최소보다 좁은 폭은 받지 않는다.
-            window.SetInspectorWidth(300);
-            window.SetInspectorWidth(200);
-            Assert.Equal(300, window.InspectorWidth);
+            window.SetCatalogWidth(300);
+            window.SetCatalogWidth(150);
+            Assert.Equal(300, window.CatalogWidth);
 
-            // 커맨드 칸 곁의 가름대(커맨드 칸의 왼쪽)를 오른쪽 끝까지 — 커맨드 칸이 최소 폭에서 멈춘다.
-            Drag(window, window.Splitter(0), +600);
-            Assert.Equal(240, window.ActualWidths.Inspector, 0);
+            // 카탈로그 칸의 가름대를 오른쪽 끝까지 — 카탈로그 칸이 최소 폭에서 멈춘다.
+            Drag(window, window.Splitter, +600);
+            Assert.Equal(200, window.ActualWidths.Catalog, 0);
 
             // 왼쪽 끝까지 — 가운데가 최소 폭에서 멈춘다.
-            Drag(window, window.Splitter(0), -1600);
+            Drag(window, window.Splitter, -1600);
             Assert.True(window.ActualWidths.Center >= 320 - 0.5);
             window.Close();
         });

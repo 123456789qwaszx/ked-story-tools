@@ -26,7 +26,7 @@ internal static class PictureLayout
     // 선명하게 보이도록 칸의 두 배로 푼다.
     private const double Sharpness = 2;
 
-    /// <summary>그림 칸의 크기(px) — 꼴마다. 오른쪽 칸의 기본 너비(이름 열을 빼고 240px쯤)에 넓은 그림은 한 줄에 셋, 초상 · 이모지 · 표정은 넷이 든다.</summary>
+    /// <summary>그림 칸의 크기(px) — 꼴마다. 좁은 속성 칸(이름 열을 빼고 240px쯤)에 넓은 그림은 한 줄에 셋, 초상 · 이모지 · 표정은 넷이 든다.</summary>
     public static (double Width, double Height) Box(BookShape shape) => shape switch
     {
         BookShape.Wide => (68, 38),

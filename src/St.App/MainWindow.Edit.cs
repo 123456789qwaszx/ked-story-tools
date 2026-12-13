@@ -19,7 +19,7 @@ public partial class MainWindow
 {
     private readonly StackPanel _inspector = new() { Margin = new Thickness(14), Spacing = 8 };
 
-    // 칸을 고치면 오른쪽을 통째로 다시 짓는다 — 앞서 지은 칸이 포커스를 잃으며 보내는 고침은 버린다.
+    // 칸을 고치면 속성의 칸을 통째로 다시 짓는다 — 앞서 지은 칸이 포커스를 잃으며 보내는 고침은 버린다.
     private int _inspectorBuild;
 
     private string? _editMessage;
@@ -36,38 +36,6 @@ public partial class MainWindow
 
     /// <summary>복사해 둔 커맨드의 수.</summary>
     internal int ClipboardCount => _clipboard.Count;
-
-    // 커맨드 칸 — 접히는 옆 칸(§2.17 L3 — 소유자 12-13). 접으면 오른쪽에 좁은 띠(‹ 커맨드)가 남는다.
-    private const double InspectorMin = 240;
-    private SidePanel? _inspectorPanel;
-
-    private Control BuildInspectorPanel()
-    {
-        // 속성이 오른쪽에 설 때만 _inspector를 쥔다 — 처음 자리는 아래 칸이다(§2.20).
-        _inspectorPanel = new SidePanel(
-            _body.ColumnDefinitions[2], _body.ColumnDefinitions[1], InspectorMin, "커맨드", onRight: true, "F4", BuildRightInspectorBody());
-        _inspectorPanel.Closed += () =>
-        {
-            if (!InspectorAtBottom)
-            {
-                DiscardDraft();
-                RefreshInspector();
-            }
-        };
-        return _inspectorPanel.View;
-    }
-
-    /// <summary>커맨드 칸이 펴져 있는가.</summary>
-    internal bool InspectorOpen => _inspectorPanel!.IsOpen;
-
-    /// <summary>커맨드 칸의 접힌 띠가 서 있는가.</summary>
-    internal bool InspectorStripShown => _inspectorPanel!.StripShown;
-
-    /// <summary>커맨드 칸을 펴거나 접는다(F4 · 칸 머리의 › · 접힌 띠).</summary>
-    internal void SetInspectorOpen(bool open) => _inspectorPanel!.SetOpen(open);
-
-    /// <summary>커맨드 칸 머리의 접기(›) · 접힌 띠를 누른 것과 같다(시험 손잡이).</summary>
-    internal void ClickInspectorFold(bool strip) => _inspectorPanel!.Click(strip);
 
     private void RefreshInspector()
     {
@@ -151,12 +119,6 @@ public partial class MainWindow
     private void BuildCommandInspector(OutlineCommand command, bool editable)
     {
         int build = _inspectorBuild;
-        if (!InspectorAtBottom)
-        {
-            _inspector.Children.Add(new TextBlock { Text = CommandTitle(command), FontSize = 15,
-                FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
-        }
-
         FormGrid fields = new() { Margin = new Thickness(0, 6, 0, 0) };
 
         foreach (OutlineArg arg in command.Args.OrderBy(a => FieldPriority(command.Name, a.Spec)))
@@ -629,21 +591,21 @@ public partial class MainWindow
     /// <summary>오른쪽 맨 위에 선 칸(고른 커맨드나 스텝의 것)의 이름 — 차례대로. 더하기의 칸은 들지 않는다.</summary>
     internal IReadOnlyList<string> InspectorFields => _inspector.Children.OfType<FormGrid>().FirstOrDefault()?.Labels ?? [];
 
-    /// <summary>오른쪽의 그 이름의 칸에 사람이 하듯 적는다. 그런 칸이 없거나 잠겨 있으면 false.</summary>
+    /// <summary>속성의 그 이름의 칸에 사람이 하듯 적는다. 그런 칸이 없거나 잠겨 있으면 false.</summary>
     internal bool EditField(string label, string text)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell
            && ArgField.TrySet(cell, text);
 
-    /// <summary>오른쪽의 그 이름의 칸의 슬라이더를 그 값에 놓는다. 슬라이더가 없는 칸이면 false.</summary>
+    /// <summary>속성의 그 이름의 칸의 슬라이더를 그 값에 놓는다. 슬라이더가 없는 칸이면 false.</summary>
     internal bool SlideField(string label, double value)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell
            && ArgField.TrySlide(cell, value);
 
-    /// <summary>오른쪽의 그 이름의 칸의 슬라이더가 서 있는 값. 슬라이더가 없으면 null.</summary>
+    /// <summary>속성의 그 이름의 칸의 슬라이더가 서 있는 값. 슬라이더가 없으면 null.</summary>
     internal double? FieldSlider(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.SliderValue(cell) : null;
 
-    /// <summary>오른쪽의 그 이름의 칸에 딸린 후보 딱지의 수.</summary>
+    /// <summary>속성의 그 이름의 칸에 딸린 후보 딱지의 수.</summary>
     internal int FieldCandidates(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.CandidateCount(cell) : 0;
 
@@ -651,19 +613,19 @@ public partial class MainWindow
     internal bool ToggleFieldCandidates(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell && ArgField.ToggleCandidates(cell);
 
-    /// <summary>오른쪽의 그 이름의 슬롯 칸에 보이는 후보 — 자리의 이름과 그 아래 딱지가 적는 글. 자리별 후보가 없는 칸이면 빈 목록.</summary>
+    /// <summary>속성의 그 이름의 슬롯 칸에 보이는 후보 — 자리의 이름과 그 아래 딱지가 적는 글. 자리별 후보가 없는 칸이면 빈 목록.</summary>
     internal IReadOnlyList<(string Title, IReadOnlyList<string> Keys)> FieldSlotGroups(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.SlotGroups(cell) : [];
 
-    /// <summary>오른쪽의 그 이름의 슬롯 칸에서 후보 딱지를 누른다. 보이는 딱지에 그 글이 없으면 false.</summary>
+    /// <summary>속성의 그 이름의 슬롯 칸에서 후보 딱지를 누른다. 보이는 딱지에 그 글이 없으면 false.</summary>
     internal bool PickFieldSlot(string label, string key)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell && ArgField.PickSlot(cell, key);
 
-    /// <summary>오른쪽의 그 이름의 칸에 마우스를 올리면 뜨는 글. 없으면 null.</summary>
+    /// <summary>속성의 그 이름의 칸에 마우스를 올리면 뜨는 글. 없으면 null.</summary>
     internal string? FieldTip(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null) is { } cell ? ArgField.TipOf(cell) : null;
 
-    /// <summary>오른쪽의 그 이름의 칸을 걸음 수만큼 끈 것과 같다. 끌 수 없는 칸이면 false.</summary>
+    /// <summary>속성의 그 이름의 칸을 걸음 수만큼 끈 것과 같다. 끌 수 없는 칸이면 false.</summary>
     internal bool ScrubField(string label, int steps, bool fine = false)
     {
         foreach (FormGrid grid in _inspector.Children.OfType<FormGrid>())

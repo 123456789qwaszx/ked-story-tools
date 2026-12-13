@@ -6,7 +6,7 @@ using Ked.Presentation.Core;
 
 namespace St.App.Views;
 
-/// <summary>오른쪽의 칸들 — 이름과 칸이 두 열로 선다. 줄마다 하나씩 더한다.</summary>
+/// <summary>속성의 칸들 — 이름과 칸이 두 열로 선다. 줄마다 하나씩 더한다.</summary>
 internal sealed class FormGrid : Grid
 {
     private readonly Dictionary<string, CommandArgSpec> _specs = [];

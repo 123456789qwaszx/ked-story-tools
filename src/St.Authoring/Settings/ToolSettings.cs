@@ -95,20 +95,11 @@ public sealed class WindowLayout
 
     public double Height { get; set; }
 
-    /// <summary>오른쪽(칸)의 폭.</summary>
-    public double Right { get; set; }
-
     /// <summary>카탈로그 칸의 폭 — 접어 두어도 편 때의 폭을 기억한다.</summary>
     public double Catalog { get; set; }
 
     /// <summary>카탈로그 칸을 접어 두었는가.</summary>
     public bool CatalogClosed { get; set; }
-
-    /// <summary>커맨드 칸(오른쪽)을 접었는가. 접었을 때도 <see cref="Right"/>는 편 때의 폭이다.</summary>
-    public bool InspectorClosed { get; set; }
-
-    /// <summary>속성(고른 커맨드 · 앵커의 칸)을 오른쪽 칸에 두는가 — 아니면 가운데 아래 칸(처음 자리 — §2.20).</summary>
-    public bool InspectorRight { get; set; }
 
     /// <summary>가운데 아래 타임라인을 접었는가.</summary>
     public bool TimelineCollapsed { get; set; }

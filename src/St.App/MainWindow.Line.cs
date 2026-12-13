@@ -616,8 +616,8 @@ public partial class MainWindow
         _replacingCard = null;
         ShowSelectedLine();
 
-        // 커맨드를 골랐다 — 아래 칸에 그 칸을 연다(속성이 오른쪽이면 그 칸은 접힌 채 둔다).
-        if (InspectorAtBottom && _picked.Count > 0)
+        // 커맨드를 골랐다 — 아래 칸에 그 칸을 연다.
+        if (_picked.Count > 0)
         {
             SetPaneOpen(true);
         }

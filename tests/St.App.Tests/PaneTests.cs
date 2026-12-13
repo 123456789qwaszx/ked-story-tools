@@ -62,11 +62,8 @@ public class PaneTests
         {
             (MainWindow window, string path, _, _) = Open();
 
-            // 오른쪽 칸은 띠도 없이 숨고, 닫힌 아래 칸은 자리를 차지하지 않는다.
-            Assert.True(window.InspectorAtBottom);
+            // 닫힌 아래 칸은 자리를 차지하지 않는다.
             Assert.False(window.PaneOpen);
-            Assert.Equal(0, window.ActualWidths.Inspector);
-            Assert.False(window.InspectorStripShown);
 
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
@@ -306,53 +303,33 @@ public class PaneTests
     }
 
     [Fact]
-    public void 속성을_오른쪽으로_옮기면_칸은_그_자리에만_서고_기억한다()
+    public void F4는_아래_칸을_열고_닫는다()
     {
         HeadlessUi.Run(() =>
         {
-            (MainWindow window, _, _, string settings) = Open();
-            Control bottom = window.InspectorHost!;
+            (MainWindow window, _, _, _) = Open();
             Assert.True(window.SelectCommand("t1/a/expression/0"));
-
-            window.SetInspectorAtBottom(false);
-            Settle(window);
-            Control right = window.InspectorHost!;
-            Assert.NotSame(bottom, right);
-            Assert.Null(((ScrollViewer)bottom).Content);
-            Assert.False(window.PaneOpen);
-            Assert.True(window.ActualWidths.Inspector >= 240);
-            Assert.Contains("표정", window.InspectorFields);
-
-            // 오른쪽이면 커맨드를 골라도 아래 칸은 열리지 않는다. F4는 오른쪽 칸을 접고 편다.
-            Assert.True(window.SelectCommand("t1/start/expression/0"));
+            Assert.True(window.PaneOpen);
+            Assert.True(window.PressKey(Key.F4));
             Assert.False(window.PaneOpen);
             Assert.True(window.PressKey(Key.F4));
-            Assert.False(window.InspectorOpen);
+            Assert.True(window.PaneOpen);
+            Assert.Contains("표정", window.InspectorFields);
             window.Close();
-            Assert.True(ToolSettings.Load(settings).Window!.InspectorRight);
-
-            (MainWindow again, _, _, _) = Open(settings);
-            Assert.False(again.InspectorAtBottom);
-            again.SetInspectorAtBottom(true);
-            Assert.True(again.SelectCommand("t1/a/expression/0"));
-            Assert.True(again.PaneOpen);
-            Assert.True(again.PressKey(Key.F4));
-            Assert.False(again.PaneOpen);
-            again.Close();
         });
     }
 
     [Fact]
-    public void 한_시점_카드는_낱말에_간격까지_한번에_붙고_오른쪽_칸을_접으면_초안만_버린다()
+    public void 한_시점_카드는_낱말에_간격까지_한번에_붙고_아래_칸을_닫으면_초안만_버린다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, string path, string catalog, _) = Open();
             Assert.True(window.SetCatalog(catalog));
-            window.SetInspectorAtBottom(false);
             Assert.True(window.ClickWord(window.ShownWords.First(w => w.Label == "물으면").Index));
             Assert.True(window.QuickAdd("E04"));
-            window.ClickInspectorFold(false);
+            Assert.True(window.PressKey(Key.Escape));
+            Assert.False(window.PaneOpen);
             Assert.Null(window.FreshBeat);
             Assert.Empty(window.Pending);
             Assert.Equal(Script, File.ReadAllText(path));

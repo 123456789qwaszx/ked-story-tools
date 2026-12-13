@@ -104,7 +104,7 @@ public partial class MainWindow
     /// <summary>편 스텝에 선 접힌 커맨드인가 — 가운데에서 흐리게 「접힘」을 단다.</summary>
     private static bool ShownFolded(OutlineCommand command) => LineOutline.IsFolded(command.Kind, command.Mark);
 
-    /// <summary>고른 것을 접거나 꺼내는 단추 — 오른쪽 칸.</summary>
+    /// <summary>고른 것을 접거나 꺼내는 단추 — 속성의 칸.</summary>
     private Button FoldButton(bool editable)
     {
         bool allFolded = ShownOutline is { } outline
