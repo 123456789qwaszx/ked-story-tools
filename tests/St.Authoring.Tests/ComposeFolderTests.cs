@@ -56,6 +56,32 @@ public class ComposeFolderTests
         return (code, stdout.ToString(), stderr.ToString());
     }
 
+    [Fact]
+    public void 옛_표기를_옮긴_뒤에만_게임에_합친다()
+    {
+        Story story = new(ComposeTests.Staging.Replace("fade_in s1", "size s1 mid"));
+        Assert.Equal(0, story.First().Code);
+        string original = File.ReadAllText(story.GameFile);
+        Assert.Contains("size s1 mid", original);
+        Assert.Equal(0, Run("upgrade", story.Staging, "--dry-run").Code);
+        Assert.Equal(original, File.ReadAllText(story.GameFile));
+        Assert.Equal(original, File.ReadAllText(story.StagingFile));
+        Assert.Equal(0, Run("upgrade", story.Staging).Code);
+        Assert.Equal(original.Replace("size s1 mid", "depth s1 14"), File.ReadAllText(story.GameFile));
+    }
+
+    [Fact]
+    public void 게임을_밖에서_고쳤으면_연출_층도_옮기기_전에_멈춘다()
+    {
+        Story story = new(ComposeTests.Staging.Replace("fade_in s1", "size s1 mid"));
+        Assert.Equal(0, story.First().Code);
+        string original = File.ReadAllText(story.StagingFile);
+        File.AppendAllText(story.GameFile, "// 외부 변경");
+        Assert.Equal(1, Run("upgrade", story.Staging).Code);
+        Assert.Equal(original, File.ReadAllText(story.StagingFile));
+        Assert.EndsWith("// 외부 변경", File.ReadAllText(story.GameFile));
+    }
+
     private const string Changed = "정말 잘 부탁드려요.";
 
     private static string Edited => ComposeTests.Dialogue.Replace("잘 부탁드립니다, 정말로요.", Changed);

@@ -13,6 +13,7 @@ st remove <경로> <LineId> --card <출처>
 st replace <경로> <주소> <커맨드> [인자…]
 st delay  <경로> <주소> <길이>
 st gap    <경로> <LineId> <앵커> <길이>    (길이 대신 --clear)
+st upgrade <경로> [--dry-run] [--json]
 st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force]
 st play   <경로> [--line <LineId>]
 st assets <프로젝트 폴더나 그 안의 자리>
@@ -27,7 +28,7 @@ Windows에서는 `st.cmd`, 그 밖에서는 `./st`. 처음 부르면 빌드한�
 | `<주소>` | `LineId/앵커/종류/순번` — `ln_abc/start/expression/0`. LineId는 대본의 `#line:` 뒤의 글이다. 순번은 그 앵커의 같은 종류 안에서 몇 번째인가(0부터) |
 | `<종류>` | `camera` · `placement` · `expression`(표정) · `acting`(연기) · `emoji`(이모지) · `screen` · `setup` · `sound` · `time` |
 | `<길이>` | 시간 토큰 — `15fr`(30fps) · `0.5s` |
-| 종료 코드 | 0 됨 · 1 거절(파일은 그대로다) · 2 쓰는 법이 틀렸다 |
+| 종료 코드 | 0 됨 · 1 거절 또는 실패(`upgrade`는 이미 쓴 파일을 따로 알린다) · 2 쓰는 법이 틀렸다 |
 | `--utf8` | 표준 출력 · 표준 오류를 UTF-8로 낸다 — **다른 프로그램이 받아 읽을 때** 준다(ked-story-director가 그렇게 부른다). 주지 않으면 콘솔의 코드 페이지다(한국어 Windows는 949 — 터미널에서 사람이 읽는 꼴) |
 
 ## 읽기
@@ -100,6 +101,29 @@ $ st cards 대본폴더 --line ln_abc --catalog ../ked-vn-workspace/catalog
 표지의 마지막 커맨드를 빼면 받아들이되 알린다 — 표지가 대사 글에 남는다(원문 검사의 경고).
 
 값의 뜻(그 표정 · 모션 · 슬롯이 있는가, 거리 · 배율의 꼴)은 검사하지 않는다 — 런타임의 파서가 읽을 때 드러난다. 이름 인자의 후보는 K4에서 붙는다.
+
+## 옛 연출 표기 옮기기
+
+```sh
+st upgrade stories/demo/staging --dry-run
+st upgrade stories/demo/staging --json
+```
+
+첫 명령은 파일을 쓰지 않는다. 두 번째 명령은 같은 검사를 거쳐 연출 층을 고치고 게임 폴더에 합친다. 한 파일만 주면 그 파일만 고친다. 연출 층 전체를 반영하려면 폴더를 준다. 폴더에서는 보관소(`*.retired.yarn`)를 건너뛴다.
+
+| 이전 명령 | 옮긴 결과 |
+|---|---|
+| `slot s1 stage00 mid`, `bg_spawn bg park stage00 far` | 마지막 깊이를 각각 `14`, `0`으로 적는다. 생략한 칸은 그대로 둔다 |
+| `depth s1 back`, `size s1 front 12fr` | `depth s1 10`, `depth s1 16 12fr`. 숫자는 20 밖이라도 그대로 둔다 |
+| `size s1 close keep_y 12fr` | `depth s1 20 12fr`. Y와 앞뒤 차례를 확인한다 |
+| `size s1 x1.04 12fr` | `focus_scale s1 1.04 12fr`. 초점 계층의 배율과 타이밍을 확인한다 |
+| `size_reset s1 0.3 Linear` | `depth s1 14 0.3s Linear`. 옛 길이를 생략했으면 즉시 복귀하는 `0s`를 적는다 |
+| `stage_dim all 0.5` | `stage_dim 0.5`. 새 순서는 세기 · 길이 · 이징 · 무대다 |
+| `stage_dim far 0.5` 등 층 지정 | 그대로 두고 알린다. 배경만 어둡게 하려면 실제 배경 슬롯을 확인해 `dim bg_main 0.5`처럼 적는다 |
+
+`<<at …>>`의 명령만 제자리에서 바꾼다. 일반 교체와 달리 카드 출처와 접힘 표시도 남긴다. 읽기 전용 줄은 검토 대상으로 남긴다. 모든 대상의 교체를 미리 검증하고, 파일별로 한 번에 저장한다. 저장 중 오류가 나면 먼저 쓴 파일은 남는다. 게임 대본의 외부 수정을 강제로 덮지 않는다.
+
+`--json`은 `ok`, `dryRun`, `written`(쓴 연출 파일 경로 배열), `composed`, `errors`, `items`를 낸다. 각 항목에 `path`, `line`(LineId), `anchor`, `row`(파일 행), `before`, `after`, `review`가 있다. `after`가 null이면 원문을 남긴다. `review`가 있으면 실행에 성공해도 해당 장면을 확인한다.
 
 ## 합치기 — 대사 층과 연출 층 (K8 · 2026-11-28)
 
@@ -179,7 +203,7 @@ st assets sample-project --json --utf8    # 받는 프로그램이 읽는 꼴
 |---|---|
 | `<경로>` | 프로젝트 폴더(뿌리에 `ked-project.json`)나 그 안의 아무 자리 — 위로 올라가며 프로젝트를 찾는다 |
 | 읽는 대본 | **플레이어가 트는 것** — `<프로젝트>/game/story/` 아래(하위 폴더까지)의 `*.yarn`, 경로의 차례. 연출 층(`stories/*/staging`)이 아니다 |
-| `catalog` | 명세 표의 그 칸에 붙은 목록 그대로 — `background`(배경 · 큰 카드의 바탕) · `cutin_panel` · `popup` · `character` · `pose` · `face` · `emoji` · `bgm` · `sfx` · `voice` · `motion` · `stage` · `layer` · 프리셋들(`screen_cover` …). **목록이 붙은 이름 칸이면 모두 낸다** — 받는 쪽이 모르는 목록은 넘어간다 |
+| `catalog` | 명세 표의 그 칸에 붙은 목록 그대로 — `background`(배경 · 큰 카드의 바탕) · `cutin_panel` · `popup` · `character` · `pose` · `face` · `emoji` · `bgm` · `sfx` · `voice` · `motion` · `stage` · 프리셋들(`screen_cover` …). **목록이 붙은 이름 칸이면 모두 낸다** — 받는 쪽이 모르는 목록은 넘어간다 |
 | `name` | 대본에 적힌 그대로(대소문자도 — 받는 쪽이 맞춘다). **비었거나 적지 않아 생략값으로 가는 칸은 내지 않는다**(`cast s1 hana`의 포즈 · 표정, `bg_sprite bg_main`) |
 | `story` | `game/story/` 아래 첫 폴더의 이름. 그 바로 아래에 둔 대본이면 `null` |
 | `file` | 프로젝트에서 본 경로(구분자 `/`) |

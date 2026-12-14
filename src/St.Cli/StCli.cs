@@ -41,6 +41,7 @@ public static partial class StCli
                                                        인자를 적지 않으면 슬롯 · 길이 · 이징을 옛 커맨드에서 옮겨 적는다
           st delay  <경로> <주소> <길이>                지연 바꾸기 — 앵커가 열린 뒤 그 커맨드가 시작하기까지
           st gap    <경로> <LineId> <앵커> <길이>       간격 바꾸기 — 그 앵커 뒤 다음 앵커까지의 최소 시간 (--clear면 걷는다)
+          st upgrade <경로> [--dry-run] [--json]       옛 깊이 · 크기 · 무대 암전 표기를 옮기고 손으로 볼 곳을 알린다
 
         합치기 — 대사 층(디렉터의 exported/yarn)과 연출 층을 줄 ID로 합쳐 게임 폴더에 쓴다(docs/CLI.md)
           st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force]
@@ -108,6 +109,7 @@ public static partial class StCli
                 "replace" => Replace(parsed, specs, stdout, stderr),
                 "delay" => Edit(parsed, specs, stdout, stderr, DelayOf),
                 "gap" => Edit(parsed, specs, stdout, stderr, GapOf),
+                "upgrade" => Upgrade(parsed, specs, stdout, stderr),
                 "compose" => Compose(parsed, specs, stdout, stderr),
                 "play" => Play(parsed, stdout, stderr, player),
                 "assets" => Assets(parsed, specs, stdout, stderr),

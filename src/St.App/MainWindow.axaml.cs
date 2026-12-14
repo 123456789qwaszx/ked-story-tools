@@ -84,6 +84,7 @@ public partial class MainWindow : Window
         Border location = new() { Padding = new Thickness(8, 5), BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Palette.Line, Child = BuildLocationBar() };
         DockPanel.SetDock(location, Dock.Top);
         shell.Children.Add(location);
+        shell.Children.Add(BuildUpgradeBar());
 
         DockPanel.SetDock(_counts, Dock.Right);
         Border bottom = new() { Background = Palette.TopBar, Padding = new Thickness(8, 4), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Palette.Line, Child = new DockPanel { Children = { _counts, _status } } };

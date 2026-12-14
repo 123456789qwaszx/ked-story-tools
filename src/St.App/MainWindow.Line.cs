@@ -101,6 +101,7 @@ public partial class MainWindow
     /// <summary>고른 줄을 종류 필터로 걸러 가운데에 편다.</summary>
     private void ShowSelectedLine()
     {
+        RefreshUpgradeBar();
         _editingHeader = null;
         _lineHost.Children.Clear();
         ShownOutline = null;

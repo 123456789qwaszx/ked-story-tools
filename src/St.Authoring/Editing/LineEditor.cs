@@ -284,7 +284,8 @@ public static partial class LineEditor
             SetValue e => PlanSetValue(e, line, block),
             AddCommand e => PlanAdd(e, line, block, anchors, specs),
             RemoveCommand e => PlanRemove(e, line, block),
-            ReplaceCommand e => PlanReplace(e, line, block, specs),
+            ReplaceCommand e => PlanReplace(Find(line, e.Target), e.Name, e.Args, block, specs),
+            UpgradeCommand e => PlanUpgrade(e, line, block, specs),
             SetDelay e => PlanSetDelay(e, line, block),
             SetGap e => PlanSetGap(e, line, block, anchors),
             SetFold e => PlanSetFold(e, line, block),
@@ -627,14 +628,26 @@ public static partial class LineEditor
 
     // ── 커맨드 바꾸기 ───────────────────────────────────────────────────────
 
-    private static Plan? PlanReplace(ReplaceCommand edit, LineRead line, Block block, StageCommandSpecTable specs)
+    private static Plan? PlanUpgrade(UpgradeCommand edit, LineRead line, Block block, StageCommandSpecTable specs)
     {
-        LineReadCommand command = Find(line, edit.Target);
+        LineReadCommand old = edit.Original;
+        if (CommandAt(line, old.Line) is not { } current || current.Anchor != old.Anchor ||
+            current.Name != old.Name || !current.Args.SequenceEqual(old.Args))
+        {
+            throw new Refusal($"{old.Line}행의 옛 표기가 바뀌었다. 다시 읽은 뒤 옮긴다");
+        }
+
+        return PlanReplace(current, edit.Name, edit.Args, block, specs, keepCard: true);
+    }
+
+    private static Plan? PlanReplace(LineReadCommand command, string name, IReadOnlyList<string> args,
+        Block block, StageCommandSpecTable specs, bool keepCard = false)
+    {
         AtLine at = block.ReadAt(command);
 
-        if (!specs.TryGet(edit.Name, out StageCommandSpec spec))
+        if (!specs.TryGet(name, out StageCommandSpec spec))
         {
-            throw new Refusal($"<<{edit.Name}>>은 명세 표에 없는 커맨드다 — 종류와 인자 칸을 모르는 것으로는 바꾸지 않는다");
+            throw new Refusal($"<<{name}>>은 명세 표에 없는 커맨드다 — 종류와 인자 칸을 모르는 것으로는 바꾸지 않는다");
         }
 
         if (spec.Immediate)
@@ -642,7 +655,7 @@ public static partial class LineEditor
             throw new Refusal($"<<{spec.Name}>>은 바로 실행하는 명령이다 — 앵커에 속하지 않아 바꿔 넣지 않는다");
         }
 
-        string[] tokens = [.. edit.Args ?? []];
+        string[] tokens = [.. args ?? []];
         CheckArguments(spec, tokens);
 
         if (spec.Name == command.Name && tokens.SequenceEqual(at.Args))
@@ -658,7 +671,7 @@ public static partial class LineEditor
                 : $"앵커 '{command.Anchor}'에 <<{spec.Name}>>이 그대로 읽히지 않는다";
         })
         {
-            DropCard = true,
+            DropCard = !keepCard,
         };
     }
 
@@ -1000,6 +1013,12 @@ public static partial class LineEditor
         if (arg.Kind == ArgKind.Level && (!DepthLevelLabels.TryParseLevel(value, out float level) || !float.IsFinite(level)))
         {
             throw new Refusal($"<<{spec.Name}>>의 깊이는 숫자로 적는다 — '{value}'는 읽지 못한다");
+        }
+
+        if (spec.Name == "stage_dim" && arg.Name == "amount" &&
+            (!NumberToken.TryParseFloat(value, out float amount) || !float.IsFinite(amount)))
+        {
+            throw new Refusal("<<stage_dim>>은 세기 숫자부터 적는다");
         }
 
         if (arg.Kind == ArgKind.Duration && !DurationToken.TryParseSeconds(value, out _))
