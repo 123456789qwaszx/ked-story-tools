@@ -10,7 +10,7 @@ public class EditingTests
     private const string Script =
         "title: T\n---\n" +
         "<<at in fade_out s1 15fr>>\n<<at in pause 15fr>>\n<<at in face s2 05>>\n<<gap in 1s>>\n" +
-        "<<at start size s1 front 10fr>>\n<<at start motion s2 nod>>\n<<at a face_swap s2 03>> // card:E04\n" +
+        "<<at start depth s1 16 10fr>>\n<<at start motion s2 nod>>\n<<at a face_swap s2 03>> // card:E04\n" +
         "가: [beat=in/]하나 [beat=a/]둘 #line:t1\n\n" +
         "<<at start fade_in s1 10fr>>\n<<fade_out s2 10fr>>\n나: 실행되지 않는 명령 #line:t2\n===\n";
 
@@ -77,9 +77,13 @@ public class EditingTests
             Assert.True(window.EditField("읽는 법", "absolute"));
             Assert.Contains("<<at start motion s2 nod absolute>>", File.ReadAllText(path));
 
+            Assert.True(window.EditField("좌우 반대", "켬"));
+            Assert.Contains("<<at start motion s2 nod absolute flip>>", File.ReadAllText(path));
+
             window.SelectCommand("t1/start/placement/0");
-            Assert.True(window.EditField("Y 그대로", "켬"));
-            Assert.Contains("<<at start size s1 front keep_y 10fr>>", File.ReadAllText(path));
+            Assert.Equal(16, window.FieldSlider("깊이"));
+            Assert.True(window.EditField("깊이", "22"));
+            Assert.Contains("<<at start depth s1 22 10fr>>", File.ReadAllText(path));
             window.Close();
         });
     }

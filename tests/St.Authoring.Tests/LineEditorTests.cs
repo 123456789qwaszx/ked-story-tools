@@ -122,14 +122,14 @@ public class LineEditorTests
     [Fact]
     public void 낱말_칸은_적으면_자리를_차지하고_비우면_뒤가_당겨진다()
     {
-        string text = Ok(Scripts.Sample, new AddCommand("t1", "start", "size", ["s1", "front", "10fr"])).Text;
-        CommandAddress size = At("t1", "start", CommandKind.Placement, 0);
+        string text = Ok(Scripts.Sample, new AddCommand("t1", "start", "motion", ["s1", "nod", "1.2"])).Text;
+        CommandAddress motion = At("t1", "start", CommandKind.Acting, 0);
 
-        EditOutcome kept = Ok(text, new SetValue(size, "keep_y", "keep_y"));
-        Assert.Equal("<<at start size s1 front keep_y 10fr>>", kept.Added);
+        EditOutcome kept = Ok(text, new SetValue(motion, "flip", "flip"));
+        Assert.Equal("<<at start motion s1 nod flip 1.2>>", kept.Added);
 
-        EditOutcome cleared = Ok(kept.Text, new SetValue(size, "keep_y", null));
-        Assert.Equal("<<at start size s1 front 10fr>>", cleared.Added);
+        EditOutcome cleared = Ok(kept.Text, new SetValue(motion, "flip", null));
+        Assert.Equal("<<at start motion s1 nod 1.2>>", cleared.Added);
         Assert.Equal(text, cleared.Text);
     }
 

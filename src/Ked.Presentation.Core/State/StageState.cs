@@ -52,21 +52,18 @@ namespace Ked.Presentation.Core
     // 리그는 무대를 옮기지 않는다(char_to는 2026-11-06에 걷었다. 다른 무대에 서려면 fade_out 뒤 새 slot).
     // 무대 키는 게임 데이터라 문자열로 담는다(어떤 무대가 있는지는 호스트가 정한다).
     // 층은 없다(2026-12-02 — docs/PLAN_slot-depth.md): 깊이는 슬롯마다의 숫자이고(StageState.GetSlotDepth) 여기 담지 않는다.
-    // 세울 때 적은 자리 라벨은 처음 깊이를 정할 뿐이다(StageReducer.SpawnSlot) — 원문은 진단용으로 남긴다.
     public readonly struct SlotAttachment
     {
         public readonly string StageKey;
-        public readonly string DepthLabel;
 
-        public SlotAttachment(string stageKey, string depthLabel)
+        public SlotAttachment(string stageKey)
         {
             string stage = (stageKey ?? "").Trim().ToLowerInvariant();
 
             StageKey = stage.Length == 0 ? StageRoles.MainStageKey : stage;
-            DepthLabel = depthLabel;
         }
 
-        public override string ToString() => $"{StageKey}/{DepthLabel}";
+        public override string ToString() => StageKey;
     }
 
     /// <summary>

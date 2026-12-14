@@ -7,13 +7,10 @@ namespace Ked.Presentation.Tests
     /// <summary>
     /// 정착 focus 수학 — 값이 아니라 **성질**로 고정한다.
     ///
-    /// depth 보정과 배치 해는 손으로 기대값을 내기 어렵다(사슬 전체가 개입한다).
-    /// 대신 이 둘은 정의가 분명하다:
-    ///   보존 = 푼 depthY를 적용하면 focus가 제자리
+    /// 배치 해는 손으로 기대값을 내기 어렵다(사슬 전체가 개입한다).
+    /// 대신 정의가 분명하다:
     ///   명중 = 푼 배치를 적용하면 focus가 원하는 지점
     /// 성질을 고정하면 사슬 모양이 바뀌어도 테스트가 살아 있다.
-    ///
-    /// 실제 RectTransform·종전 알고리즘과의 대조는 UnityParity 하네스가 한다.
     /// </summary>
     public sealed class SettledFocusMathTests
     {
@@ -28,8 +25,6 @@ namespace Ked.Presentation.Tests
         //   3 Scale       (바닥 pivot)
         //   4 VisualOffset(focus 측정 노드, 바닥 pivot)
         private const int MoveIndex = 0;
-        private const int DepthYIndex = 1;
-        private const int DepthScaleIndex = 2;
 
         private static RectNodeState[] RigChain(
             Vec2 movePosition = default,
@@ -170,88 +165,6 @@ namespace Ked.Presentation.Tests
             AssertVec2(solved, chain[MoveIndex].AnchoredPosition, "제자리 배치");
         }
 
-        // ── size: 보존 ───────────────────────────────────────────────
-
-        [TestCase(240f, 1.14f, TestName = "back 상당")]
-        [TestCase(-320f, 1.38f, TestName = "front 상당")]
-        [TestCase(440f, 1.58f, TestName = "close 상당")]
-        [TestCase(480f, 1.00f, TestName = "far 상당")]
-        public void 푼_depthY를_적용하면_focus가_제자리다(float rawDepthY, float depthScale)
-        {
-            // depth 프리셋 실값(ExportedTuning/presets/depth.json).
-            RectNodeState[] chain = RigChain(movePosition: new Vec2(60f, 0f));
-
-            Vec2 before = SettledFocusMath.FocusPointInRigSpace(chain, Space, BustOffset);
-
-            Vec2 raw = new(0f, rawDepthY);
-            Vec2 targetScale = new(depthScale, depthScale);
-
-            Vec2 solved = SettledFocusMath.SolveDepthYPreservingFocus(
-                chain, Space, DepthYIndex, DepthScaleIndex, BustOffset, raw, targetScale);
-
-            // 푼 depthY와 목표 배율을 적용한 뒤 다시 재면 제자리여야 한다 — "보존"의 정의.
-            RectNodeState[] applied = (RectNodeState[])chain.Clone();
-            applied[DepthYIndex] = applied[DepthYIndex].WithAnchoredPosition(solved);
-            applied[DepthScaleIndex] = applied[DepthScaleIndex]
-                .WithLocalScale(new Vec3(depthScale, depthScale, 1f));
-
-            AssertVec2(
-                SettledFocusMath.FocusPointInRigSpace(applied, Space, BustOffset),
-                before,
-                "depth 전환 후 focus 보존");
-        }
-
-        [Test]
-        public void 배율이_1이면_보정이_필요없다()
-        {
-            // 배율이 안 바뀌고 depthY만 움직이면, 보정은 그 이동을 그대로 상쇄한다.
-            RectNodeState[] chain = RigChain(depthY: new Vec2(0f, 100f));
-
-            Vec2 raw = new(0f, 300f);
-
-            Vec2 solved = SettledFocusMath.SolveDepthYPreservingFocus(
-                chain, Space, DepthYIndex, DepthScaleIndex, BustOffset, raw, Vec2.One);
-
-            // 원래 자리로 되돌아온다 — focus를 보존하려면 depthY가 움직이면 안 되기 때문.
-            AssertVec2(solved, new Vec2(0f, 100f), "배율 불변 시 보정");
-        }
-
-        [Test]
-        public void 보존은_focus_프리셋에_따라_다른_답을_낸다()
-        {
-            // feet(0, 480)과 face(0, 950)는 배율 변화에 다르게 반응한다.
-            RectNodeState[] chain = RigChain();
-            Vec2 raw = new(0f, -320f);
-            Vec2 scale = new(1.38f, 1.38f);
-
-            Vec2 feet = SettledFocusMath.SolveDepthYPreservingFocus(
-                chain, Space, DepthYIndex, DepthScaleIndex, new Vec2(0f, 480f), raw, scale);
-
-            Vec2 face = SettledFocusMath.SolveDepthYPreservingFocus(
-                chain, Space, DepthYIndex, DepthScaleIndex, new Vec2(0f, 950f), raw, scale);
-
-            Assert.That(Math.Abs(feet.Y - face.Y), Is.GreaterThan(1f),
-                "보존 대상이 다르면 보정도 달라야 한다");
-        }
-
-        [Test]
-        public void 계산이_입력_체인을_바꾸지_않는다()
-        {
-            // 사본에 목표를 입힌다는 것이 이 단계의 핵심이다.
-            // 입력을 건드리면 "적용→측정→복원"을 코어에서 되풀이하는 셈이 된다.
-            RectNodeState[] chain = RigChain(depthY: new Vec2(0f, 55f), depthScale: 1.2f);
-
-            Vec2 originalDepthY = chain[DepthYIndex].AnchoredPosition;
-            Vec3 originalScale = chain[DepthScaleIndex].LocalScale;
-
-            SettledFocusMath.SolveDepthYPreservingFocus(
-                chain, Space, DepthYIndex, DepthScaleIndex, BustOffset,
-                new Vec2(0f, -320f), new Vec2(1.38f, 1.38f));
-
-            Assert.That(chain[DepthYIndex].AnchoredPosition, Is.EqualTo(originalDepthY));
-            Assert.That(chain[DepthScaleIndex].LocalScale, Is.EqualTo(originalScale));
-        }
-
         // ── 거부 ─────────────────────────────────────────────────────
 
         [Test]
@@ -267,14 +180,6 @@ namespace Ked.Presentation.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => SettledFocusMath.SolveFocusPlacement(
                     chain, Space, -1, BustOffset, Vec2.Zero, Vec2.Zero));
-
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => SettledFocusMath.SolveDepthYPreservingFocus(
-                    chain, Space, 99, DepthScaleIndex, BustOffset, Vec2.Zero, Vec2.One));
-
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => SettledFocusMath.SolveDepthYPreservingFocus(
-                    chain, Space, DepthYIndex, 99, BustOffset, Vec2.Zero, Vec2.One));
         }
     }
 }

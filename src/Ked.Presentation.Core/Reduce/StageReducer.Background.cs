@@ -36,12 +36,12 @@ namespace Ked.Presentation.Core
         /// </summary>
         private static bool ApplyBackgroundSpawn(
             StageState state, in StageCommand cmd, StageReducerTuning tuning,
-            string stageKey, string layerKey, out string reason)
+            string stageKey, string depthToken, out string reason)
         {
             if (!TryGetSlotKey(cmd, out string slotKey, out reason))
                 return false;
 
-            if (!SpawnSlot(state, slotKey, tuning, stageKey, layerKey, out reason))
+            if (!SpawnSlot(state, slotKey, tuning, stageKey, depthToken, DepthLevelLabels.Far, depthDrivesSize: false, out reason))
                 return false;
 
             state.ClearCast(slotKey);

@@ -7,7 +7,7 @@ namespace Ked.Presentation.Core
     ///   포커스  focus_move · focus_rotate · focus_scale · focus_reset   CharFocus_Track · _Rotation · _Scale
     ///   슬롯    place                                                   CharSlot_Track — 본래 자리(절대)
     ///   슬롯    left · right · up · down · move_reset                   CharSlot_Move_X · _Y — 본래 자리 위의 움직임(상대, 쌓인다)
-    ///   초상    size · size_reset                                       CharacterPortrait_DepthOffset · _DepthScale
+    ///   초상    depth                                                   CharacterPortrait_DepthOffset · _DepthScale — 깊이 숫자에서 푼다
     /// </summary>
     public static partial class StageReducer
     {
@@ -117,31 +117,9 @@ namespace Ked.Presentation.Core
 
         // ── 초상의 깊이 ───────────────────────────────────────
 
-        private static bool ApplySize(
-            StageState state, in StageCommand cmd, StageReducerTuning tuning,
-            string depthToken, bool keepY, out string reason)
-        {
-            if (!TryGetSpawnedSlot(state, cmd, out string slotKey, out reason))
-                return false;
-
-            if (!NodeTargets.TrySetDepth(
-                    slotKey, depthToken, keepY, tuning.DepthLevel,
-                    out bool movesY, out NodeTarget depthOffsetTarget, out NodeTarget depthScaleTarget,
-                    out reason))
-            {
-                return false;
-            }
-
-            if (movesY)
-                state.Apply(depthOffsetTarget);
-
-            state.Apply(depthScaleTarget);
-            return true;
-        }
-
         /// <summary>
         /// depth (slot, 레벨 · 라벨) — 슬롯의 깊이 숫자를 바꾼다(docs/PLAN_slot-depth.md D1 · D4).
-        /// 깊이에서 풀리는 크기 · Y는 size와 같은 커브 한 장을 지난다. x배율 · keep_y는 받지 않는다(D5).
+        /// 깊이에서 풀리는 크기 · Y는 깊이 커브 한 장을 지난다. x배율 · keep_y는 받지 않는다(D5).
         ///
         /// 지금은 어느 슬롯이든 크기 · Y를 놓는다 — 배경 · 판 · 그림에서 그것을 끄는 것(D1의 "인물만")은
         /// 깊이 시스템이 서는 2단계의 일이다.
@@ -161,18 +139,15 @@ namespace Ked.Presentation.Core
             }
 
             if (!NodeTargets.TrySetDepth(
-                    slotKey, depthToken, keepY: false, tuning.DepthLevel,
-                    out bool movesY, out NodeTarget depthOffsetTarget, out NodeTarget depthScaleTarget,
+                    slotKey, level, tuning.DepthLevel,
+                    out NodeTarget depthOffsetTarget, out NodeTarget depthScaleTarget,
                     out reason))
             {
                 return false;
             }
 
             state.SetSlotDepth(slotKey, level);
-
-            if (movesY)
-                state.Apply(depthOffsetTarget);
-
+            state.Apply(depthOffsetTarget);
             state.Apply(depthScaleTarget);
             return true;
         }

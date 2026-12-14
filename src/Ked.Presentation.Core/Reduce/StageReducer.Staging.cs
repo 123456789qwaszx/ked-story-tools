@@ -82,7 +82,7 @@ namespace Ked.Presentation.Core
         /// 그 뒤의 flip · 길이 배율 · 세기 배율(MotionPlayToken)은 세기와 좌우만 종점에 든다 — 길이는 종점에 관여하지 않는다.
         ///
         /// 재생(MotionCommandCharR.ClaimTarget)과 같은 함수(MotionMath.TargetFor)를 지난다 —
-        /// 장부 게시·트윈 종점·상태 폴드가 같은 값을 본다.
+        /// 트윈 종점·상태 폴드가 같은 값을 본다.
         /// </summary>
         private static bool ApplyMotion(
             StageState state, in StageCommand cmd, StageReducerTuning tuning, out string reason)

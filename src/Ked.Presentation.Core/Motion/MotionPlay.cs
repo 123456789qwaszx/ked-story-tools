@@ -41,7 +41,7 @@ namespace Ked.Presentation.Core
 
     /// <summary>
     /// motion 커맨드의 이름 뒤 인자 — <c>[relative|absolute] [flip] [길이 배율] [세기 배율]</c>.
-    /// 낱말(읽는 법 · flip)은 적었을 때만 자리를 차지한다(size의 keep_y와 같다 — 명세 표의 Flag). 그래서 옛 대본
+    /// 낱말(읽는 법 · flip)은 적었을 때만 자리를 차지한다(명세 표의 Flag). 그래서 옛 대본
     /// (<c>motion s1 nod</c> · <c>motion s1 nod absolute</c>)이 그대로 읽힌다. 파서(재생)와 리듀서(정지 프레임)가 이 한 곳을 지난다.
     /// </summary>
     public static class MotionPlayToken

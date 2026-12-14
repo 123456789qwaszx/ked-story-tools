@@ -244,25 +244,24 @@ namespace Ked.Presentation.Tests
 
             Assert.That(state.TryGetAttachment("c1", out _), Is.False);
 
-            state.SetAttachment("c1", new SlotAttachment("stage01", "front"));
+            state.SetAttachment("c1", new SlotAttachment("stage01"));
 
             Assert.That(state.TryGetAttachment("c1", out SlotAttachment attachment), Is.True);
             Assert.That(attachment.StageKey, Is.EqualTo("stage01"));
-            Assert.That(attachment.DepthLabel, Is.EqualTo("front"));
         }
 
         [Test]
         public void 부착의_무대_키는_런타임_파서처럼_다듬는다()
         {
-            Assert.That(new SlotAttachment(" Stage01 ", "far").StageKey, Is.EqualTo("stage01"), "무대 키는 런타임 파서처럼 다듬는다");
-            Assert.That(new SlotAttachment("", "far").StageKey, Is.EqualTo("stage00"));
+            Assert.That(new SlotAttachment(" Stage01 ").StageKey, Is.EqualTo("stage01"), "무대 키는 런타임 파서처럼 다듬는다");
+            Assert.That(new SlotAttachment("").StageKey, Is.EqualTo("stage00"));
         }
 
         [Test]
         public void 무대를_생략하면_본_무대고_그_밖은_덮는_무대다()
         {
             Assert.That(StageRoles.MainStageKey, Is.EqualTo("stage00"));
-            Assert.That(StageRoles.Of(new SlotAttachment("", "mid").StageKey), Is.EqualTo(StageRole.Main));
+            Assert.That(StageRoles.Of(new SlotAttachment("").StageKey), Is.EqualTo(StageRole.Main));
             Assert.That(StageRoles.Of("stage01"), Is.EqualTo(StageRole.Overlay));
             Assert.That(StageRoles.Of("stage02"), Is.EqualTo(StageRole.Overlay));
         }
@@ -271,10 +270,10 @@ namespace Ked.Presentation.Tests
         public void 리그가_선_무대를_키_순으로_낸다()
         {
             StageState state = NewState();
-            state.SetAttachment("c1", new SlotAttachment("stage00", "close"));
-            state.SetAttachment("c2", new SlotAttachment("stage00", "far"));
-            state.SetAttachment("c3", new SlotAttachment("stage00", "close"));
-            state.SetAttachment("bg", new SlotAttachment("stage01", "mid"));
+            state.SetAttachment("c1", new SlotAttachment("stage00"));
+            state.SetAttachment("c2", new SlotAttachment("stage00"));
+            state.SetAttachment("c3", new SlotAttachment("stage00"));
+            state.SetAttachment("bg", new SlotAttachment("stage01"));
 
             Assert.That(state.AttachedStages(), Is.EqualTo(new[] { "stage00", "stage01" }));
         }
@@ -290,7 +289,7 @@ namespace Ked.Presentation.Tests
             origin.SetCast("c1", "albedo");
             origin.SetAlias("@1", "albedo");
             origin.SetAlpha("c1/Root", 0f);
-            origin.SetAttachment("c1", new SlotAttachment("stage00", "mid"));
+            origin.SetAttachment("c1", new SlotAttachment("stage00"));
             origin.Shot = new ShotIntentState(2f, new Vec2(10f, 0f), Vec2.Zero);
             origin.AddUnhandled(Cmd("bg_show"), "이유");
 
@@ -303,7 +302,7 @@ namespace Ked.Presentation.Tests
             clone.SetCast("c1", "laru");
             clone.SetAlias("@1", "laru");
             clone.SetAlpha("c1/Root", 1f);
-            clone.SetAttachment("c1", new SlotAttachment("stage02", "back"));
+            clone.SetAttachment("c1", new SlotAttachment("stage02"));
             clone.Shot = ShotIntentState.Default;
             clone.AddUnhandled(Cmd("other"), "다른 이유");
 

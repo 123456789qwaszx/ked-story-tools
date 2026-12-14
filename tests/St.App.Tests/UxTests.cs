@@ -10,7 +10,7 @@ public class UxTests
     private const string Script =
         "title: A\n---\n" +
         "<<at in fade_out s1 15fr>>\n<<at in face s2 05>>\n" +
-        "<<at start size s1 front 10fr>>\n<<at start motion s2 nod>>\n<<at a face_swap s2 03>>\n" +
+        "<<at start depth s1 16 10fr>>\n<<at start motion s2 nod>>\n<<at a face_swap s2 03>>\n" +
         "가: [beat=in/]하나 [beat=a/]둘 #line:t1\n\n" +
         "나: 커맨드가 없는 줄 #line:t2\n\n" +
         "<<at start face s1 3>>\n다: [beat=k/]셋 #line:t3\n===\n" +
@@ -73,7 +73,7 @@ public class UxTests
             window.SelectCommand("t1/in/placement/0");
             window.SelectCommand("t1/start/acting/0", KeyModifiers.Shift);
 
-            // fade_out · face · size · motion — 화면의 차례로 넷, 마지막에 누른 것이 칸으로 설 것이다.
+            // fade_out · face · depth · motion — 화면의 차례로 넷, 마지막에 누른 것이 칸으로 설 것이다.
             Assert.Equal(4, window.PickedCommands.Count);
             Assert.Equal("t1/start/acting/0", window.PickedCommand?.ToString());
 

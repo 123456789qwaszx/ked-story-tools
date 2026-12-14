@@ -212,48 +212,24 @@ namespace Ked.Presentation.Core
             return true;
         }
 
-        // ── size (depth) ────────────────────────────────────────
+        // ── depth ───────────────────────────────────────────────
         //
-        // size — 그 사람의 크기. 깊이의 Y(DepthOffset)와 배율(DepthScale)을 놓는다. 무대를 재지 않는다 —
-        // 커브가 낸 값(또는 적힌 배율)이 곧 목표다. 깊이는 초상만 곱한다: 슬롯의 자리 · 움직임(place · left · right · up · down)은 그대로다.
+        // depth — 슬롯의 깊이 숫자에서 크기를 푼다: 깊이의 Y(DepthOffset)와 배율(DepthScale). 무대를 재지 않는다 —
+        // 커브가 낸 값이 곧 목표다. 깊이는 초상만 곱한다: 슬롯의 자리 · 움직임(place · left · right · up · down)은 그대로다.
+        // size · x배율 · keep_y는 걷었다(docs/PLAN_slot-depth.md D4 · D5).
 
-        /// <param name="depthToken">레벨(숫자) · 라벨 · x배율(SizeToken).</param>
-        /// <param name="keepY">true면 Y를 지금 값 그대로 둔다(타깃을 내지 않는다). x배율은 늘 Y를 건드리지 않는다.</param>
-        /// <param name="movesY">Y 타깃을 냈는가 — false면 depthOffsetTarget은 쓰지 않는다.</param>
         public static bool TrySetDepth(
             string slotKey,
-            string depthToken,
-            bool keepY,
+            float level,
             DepthLevelTuningDto depthLevel,
-            out bool movesY,
             out NodeTarget depthOffsetTarget,
             out NodeTarget depthScaleTarget,
             out string reason)
         {
-            movesY = false;
             depthOffsetTarget = default;
             depthScaleTarget = default;
 
-            string scaleKey = StageState.NodeKeyOf(slotKey, DepthScaleNodeId);
-
-            // 배율을 직접 — 레벨이 없어 Y의 근거가 없다. 배율만 놓는다.
-            if (SizeToken.TryParseScale(depthToken, out float scale))
-            {
-                depthScaleTarget = NodeTarget.LocalScaleXY(scaleKey, new Vec2(scale, scale));
-                reason = null;
-                return true;
-            }
-
-            // 깊이의 진실은 level 커브 하나다. 토큰은 숫자이거나 라벨이고,
-            // 라벨은 커브 위에서 쓸 수치를 고르는 이름표일 뿐이다(DepthLevelLabels).
-            // 그래서 재생·정지 프레임·툴 프리뷰가 같은 커브 한 장을 지난다.
-            if (!NumberToken.TryParseFloat(depthToken, out float level) &&
-                !DepthLevelLabels.TryGetLevel(depthToken, out level))
-            {
-                reason = $"depth 토큰 '{depthToken}'을 모른다 (숫자 레벨도, 라벨도, x배율도 아니다)";
-                return false;
-            }
-
+            // 깊이의 진실은 level 커브 하나다 — 재생 · 정지 프레임 · 툴 프리뷰가 같은 커브 한 장을 지난다.
             if (depthLevel == null ||
                 !depthLevel.TryResolve(level, out float levelY, out float levelScale))
             {
@@ -261,14 +237,10 @@ namespace Ked.Presentation.Core
                 return false;
             }
 
-            if (!keepY)
-            {
-                movesY = true;
-                depthOffsetTarget = NodeTarget.AnchoredPosition(
-                    StageState.NodeKeyOf(slotKey, DepthOffsetNodeId), new Vec2(0f, levelY));
-            }
-
-            depthScaleTarget = NodeTarget.LocalScaleXY(scaleKey, new Vec2(levelScale, levelScale));
+            depthOffsetTarget = NodeTarget.AnchoredPosition(
+                StageState.NodeKeyOf(slotKey, DepthOffsetNodeId), new Vec2(0f, levelY));
+            depthScaleTarget = NodeTarget.LocalScaleXY(
+                StageState.NodeKeyOf(slotKey, DepthScaleNodeId), new Vec2(levelScale, levelScale));
             reason = null;
             return true;
         }

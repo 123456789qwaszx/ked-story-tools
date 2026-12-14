@@ -87,7 +87,6 @@ namespace Ked.Presentation.Core
     /// 체인이 딛고 서는 최상위 공간(예: RigSpaceRoot)의 rect.
     ///
     /// 코어의 "월드"는 절대 월드가 아니라 이 공간의 로컬 좌표다 —
-    /// CharacterPlacementTargetLedger의 stopRoot가 하던 역할과 같다.
     /// 호스트가 리그를 화면 어디에 놓든 코어 계산은 영향받지 않는다.
     /// </summary>
     public readonly struct RectSpace

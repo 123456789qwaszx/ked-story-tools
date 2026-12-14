@@ -14,7 +14,7 @@ public class PreDialogueTests
         ---
         <<at in cast s1 maru a 03>>
         <<at in shot_reset_all 0s>>
-        <<at in size s1 front 0s>>
+        <<at in depth s1 16 0s>>
         <<at in place s1 3.8u 0u 0s>>
         <<at in place s2 -3u 0u 0s>>
         <<at in bg_fade_in bg_main 0s>>

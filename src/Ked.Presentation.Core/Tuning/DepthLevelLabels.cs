@@ -1,23 +1,17 @@
 namespace Ked.Presentation.Core
 {
     // ─────────────────────────────────────────────────────────────────
-    // depth 라벨 → 레벨 수치.
+    // 깊이 눈금(level)의 이름 — 코드의 생략값과 시험이 쓰는 상수다.
     //
-    // far·back·mid·front·close는 **독립 프리셋이 아니다**. 깊이의 진실은
-    // level 커브(presets/depth.json의 "level") 하나뿐이고, 라벨은 그 커브
-    // 위에서 "어떤 수치를 쓸지"만 정하는 이름표다.
-    //
-    // 그래서 재생·정지 프레임·툴 프리뷰가 전부 같은 커브 한 장을 지난다 —
-    // 종전처럼 손으로 맞춘 프리셋 표를 따로 두면 세 곳이 갈린다.
-    //
-    // 이 표는 사다리의 눈금이지 튜닝 값이 아니다(튜닝은 커브가 진다).
-    // 눈금을 옮기고 싶으면 여기 숫자 하나만 고치면 된다.
+    // 대본은 깊이를 숫자로만 적는다(2026-12-12 — 라벨을 걷었다, docs/PLAN_slot-depth.md).
+    // far · back · mid · front · close는 층이 다섯이던 때의 이름이고, 깊이는 이제 0 ~ 20의 숫자 하나다.
+    // 깊이의 진실은 커브(presets/depth.json의 앵커) 한 장이고, 이 이름들은 그 위의 자리일 뿐이다.
     // ─────────────────────────────────────────────────────────────────
     public static class DepthLevelLabels
     {
         /// <summary>
-        /// 눈금. 커브 설계 구간은 [0,20]이고 라벨이 그 위쪽을 쓴다 — back 10 · mid 14 · front 16 · close 20.
-        /// close가 설계 구간의 끝에 서므로 그 너머는 외삽이다. far(0)만 제자리다.
+        /// 눈금. 커브 설계 구간은 [0,20]이다 — far 0 · back 10 · mid 14 · front 16 · close 20.
+        /// 생략값: 인물 slot은 Mid, 배경 bg_spawn은 Far.
         /// </summary>
         public const float Far = 0f;
         public const float Back = 10f;
@@ -25,92 +19,30 @@ namespace Ked.Presentation.Core
         public const float Front = 16f;
         public const float Close = 20f;
 
-        /// <summary>실험용 눈금. back과 mid 사이 / mid와 같은 자리 — 필요하면 여기서 옮긴다.</summary>
-        public const float Exp1 = 12f;
-        public const float Exp2 = Mid;
-
         /// <summary>
-        /// 깊이 토큰 → 레벨 — 숫자("14")이거나 라벨("mid"). depth 커맨드가 받는 꼴이다.
-        /// x배율("x1.04")은 깊이가 아니라서 받지 않는다(docs/PLAN_slot-depth.md D5).
+        /// 깊이 토큰 → 레벨. 숫자만 받는다 — depth의 둘째 칸 · slot의 셋째 칸 · bg_spawn의 넷째 칸이 이것을 지난다.
+        /// 재생(브리지)과 폴드가 이 한 곳을 지나므로 토큰에서 둘이 갈리지 않는다.
         /// </summary>
         public static bool TryParseLevel(string token, out float level)
-            => NumberToken.TryParseFloat(token, out level) || TryGetLevel(token, out level);
+            => NumberToken.TryParseFloat(token, out level);
 
         /// <summary>
-        /// 슬롯을 세울 때의 자리 라벨(slot · bg_spawn의 far · back · mid · front · close) → 처음 깊이.
-        /// 층이 있던 때의 정본 다섯만 받는다 — 별칭 · 숫자는 받지 않는다. 모르는 라벨이면 false(level은 mid).
-        /// 런타임 StageKeyParser.ParseSlotDepth와 폴드(StageReducer.SpawnSlot)가 같은 표를 본다.
+        /// 슬롯의 처음 깊이. 생략하면 fallback(인물 Mid · 배경 Far)이고 true다.
+        /// 읽지 못하면 false와 fallback — 호출부가 소리를 낸다.
         /// </summary>
-        public static bool TryGetLevelOfSlotLabel(string token, out float level)
+        public static bool TryParseSlotDepth(string token, float fallback, out float level)
         {
-            switch ((token ?? "").Trim().ToLowerInvariant())
+            if (string.IsNullOrWhiteSpace(token))
             {
-                case "far": level = Far; return true;
-                case "back": level = Back; return true;
-                case "mid": level = Mid; return true;
-                case "front": level = Front; return true;
-                case "close": level = Close; return true;
-                default: level = Mid; return false;
+                level = fallback;
+                return true;
             }
-        }
 
-        /// <summary>
-        /// 라벨 토큰 → 레벨. 별칭 목록은 런타임 CharacterDepthPresetParser와 같아야 한다 —
-        /// 한쪽만 알면 그 토큰에서 재생과 폴드가 갈린다.
-        /// </summary>
-        public static bool TryGetLevel(string token, out float level)
-        {
-            switch ((token ?? "").Trim().ToLowerInvariant())
-            {
-                case "none":
-                case "n":
-                    level = Mid;
-                    return true;
+            if (TryParseLevel(token, out level))
+                return true;
 
-                case "far":
-                case "f":
-                    level = Far;
-                    return true;
-
-                case "back":
-                case "b":
-                    level = Back;
-                    return true;
-
-                case "mid":
-                case "middle":
-                case "normal":
-                case "default":
-                case "m":
-                    level = Mid;
-                    return true;
-
-                case "front":
-                case "fore":
-                case "foreground":
-                    level = Front;
-                    return true;
-
-                case "close":
-                case "near":
-                case "c":
-                    level = Close;
-                    return true;
-
-                case "exp1":
-                case "experimental1":
-                    level = Exp1;
-                    return true;
-
-                case "exp2":
-                case "experimental2":
-                    level = Exp2;
-                    return true;
-
-                default:
-                    level = Mid;
-                    return false;
-            }
+            level = fallback;
+            return false;
         }
     }
 }

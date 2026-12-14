@@ -145,7 +145,7 @@ namespace Ked.Presentation.Tests
 
             Assert.That(state.TryGetAttachment("bg_main", out SlotAttachment attachment), Is.True);
             Assert.That(attachment.StageKey, Is.EqualTo("stage00"));
-            Assert.That(attachment.DepthLabel, Is.EqualTo("far"));
+            Assert.That(state.GetSlotDepth("bg_main"), Is.EqualTo(DepthLevelLabels.Far));
 
             // 숨은 채 선다 — 캐릭터 slot과 같다. 대본은 bg_fade_in으로 들인다.
             Assert.That(state.GetAlpha("bg_main/CharacterPortraitSprite_Root"), Is.EqualTo(0f));
@@ -157,19 +157,19 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void bg_spawn은_셋째_넷째_인자로_무대와_층을_받는다()
+        public void bg_spawn은_셋째_넷째_인자로_무대와_처음_깊이를_받는다()
         {
             StageState state = Fold(
                 Cmd("bg_spawn", "bg_a", "hall_day", "stage01"),
-                Cmd("bg_spawn", "bg_b", "hall_day", "stage02", "mid"));
+                Cmd("bg_spawn", "bg_b", "hall_day", "stage02", "14"));
 
             state.TryGetAttachment("bg_a", out SlotAttachment a);
             Assert.That(a.StageKey, Is.EqualTo("stage01"));
-            Assert.That(a.DepthLabel, Is.EqualTo("far"), "레이어 기본값은 far");
+            Assert.That(state.GetSlotDepth("bg_a"), Is.EqualTo(DepthLevelLabels.Far), "처음 깊이의 생략값은 far(0)");
 
             state.TryGetAttachment("bg_b", out SlotAttachment b);
             Assert.That(b.StageKey, Is.EqualTo("stage02"));
-            Assert.That(b.DepthLabel, Is.EqualTo("mid"));
+            Assert.That(state.GetSlotDepth("bg_b"), Is.EqualTo(DepthLevelLabels.Mid));
         }
 
         [Test]

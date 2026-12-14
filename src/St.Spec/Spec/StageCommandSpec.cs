@@ -128,13 +128,13 @@ namespace Ked.Presentation.Core
         /// <summary>이름 — 목록에서 고른다(표정 · 모션 · 이모지 · 프리셋 · 무대 · 층 …). 어느 목록인지는 Catalog.</summary>
         Name,
 
-        /// <summary>토큰 — 정해진 낱말 가운데 하나(keep_y · relative|absolute). 낱말은 Choices.</summary>
+        /// <summary>토큰 — 정해진 낱말 가운데 하나(flip · relative|absolute). 낱말은 Choices.</summary>
         Token,
 
         /// <summary>수 — 단위 없는 값(세기 · 불투명도).</summary>
         Number,
 
-        /// <summary>깊이 레벨 — 수(14) · 라벨(front) · x배율(x1.04) 가운데 하나(SizeToken).</summary>
+        /// <summary>깊이 레벨 — 숫자만 받는다. 설계 구간은 0 ~ 20이며 밖의 값도 받는다.</summary>
         Level,
     }
 
@@ -200,7 +200,7 @@ namespace Ked.Presentation.Core
         /// <summary>적지 않아도 되는가. 표에 생략값이 있으면 언제나 참이고, 없어도 핸들러가 제 값으로 가면 참이다(Note에 적는다).</summary>
         public readonly bool Optional;
 
-        /// <summary>갈래가 이름일 때 — 어느 목록에서 고르는가(face · motion · emoji · stage · layer …).</summary>
+        /// <summary>갈래가 이름일 때 — 어느 목록에서 고르는가(face · motion · emoji · stage …).</summary>
         public readonly string Catalog;
 
         /// <summary>갈래가 토큰일 때 — 고를 수 있는 낱말.</summary>
@@ -208,7 +208,7 @@ namespace Ked.Presentation.Core
 
         /// <summary>
         /// 낱말이 맞을 때만 자리를 차지하는 칸이다 — 그 낱말이 아니면 이 칸은 없는 것이고 뒤 칸이 당겨진다
-        /// (size의 keep_y: 셋째 칸이 keep_y가 아니면 길이다).
+        /// (motion의 flip을 생략하면 뒤의 배율이 당겨진다).
         /// </summary>
         public readonly bool Flag;
 

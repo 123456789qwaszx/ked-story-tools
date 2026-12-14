@@ -47,19 +47,20 @@ namespace Ked.Presentation.Tests
 
         /// <summary>
         /// presets/depth.json의 앵커 — 깊이의 유일한 진실. 시험이 쓰는 깊이(0 · 5 · 10 · 12 · 14 · 16 · 20)마다 앵커를 둔다:
-        /// 값은 Y = 120 − 56 × 깊이, 배율은 0 ~ 10에서 0.86 + 0.052 × 깊이 · 10 ~ 20에서 1.38 + 0.082 × (깊이 − 10).
+        /// mid(14)가 항등이다(2026-12-12 — 슬롯은 처음 깊이의 크기로 선다, docs/PLAN_slot-depth.md C5).
+        /// 값은 Y = 784 − 56 × 깊이, 배율은 옛 곡선(0 ~ 10에서 0.86 + 0.052 × 깊이 · 10 ~ 20에서 1.38 + 0.082 × (깊이 − 10))을 1.708로 나눈 값.
         /// </summary>
         private static DepthLevelTuningDto DepthLevel() => new()
         {
             anchors = new List<DepthAnchorDto>
             {
-                new() { depth = 0f, scale = 0.86f, y = 120f },
-                new() { depth = 5f, scale = 1.12f, y = -160f },
-                new() { depth = 10f, scale = 1.38f, y = -440f },
-                new() { depth = 12f, scale = 1.544f, y = -552f },
-                new() { depth = 14f, scale = 1.708f, y = -664f },
-                new() { depth = 16f, scale = 1.872f, y = -776f },
-                new() { depth = 20f, scale = 2.2f, y = -1000f },
+                new() { depth = 0f, scale = 0.50351f, y = 784f },
+                new() { depth = 5f, scale = 0.65574f, y = 504f },
+                new() { depth = 10f, scale = 0.80796f, y = 224f },
+                new() { depth = 12f, scale = 0.90398f, y = 112f },
+                new() { depth = 14f, scale = 1f, y = 0f },
+                new() { depth = 16f, scale = 1.09602f, y = -112f },
+                new() { depth = 20f, scale = 1.28806f, y = -336f },
             },
         };
 
@@ -233,7 +234,7 @@ namespace Ked.Presentation.Tests
             // 배역 없이 — 이 합성 리그에는 초상의 연기 축이 없어 cast의 앵커 리셋이 설 자리가 없다(초점은 base 오프셋).
             StageState posed = Fold(tuning,
                 Cmd("slot", "c1"),
-                Cmd("size", "c1", "close"),
+                Cmd("depth", "c1", "20"),
                 Cmd("place", "c1", "-3u", "1u", "0fr"),
                 Cmd("right", "c1", "5u"),
                 Cmd("down", "c1", "2u"),
@@ -372,7 +373,7 @@ namespace Ked.Presentation.Tests
 
             StageState before = Fold(tuning,
                 Cmd("slot", "c1"),
-                Cmd("size", "c1", "close"),
+                Cmd("depth", "c1", "20"),
                 Cmd("left", "c1", "3u"),
                 Cmd("up", "c1", "1u"),
                 Cmd("rotate_by", "c1", "12"),
@@ -396,7 +397,7 @@ namespace Ked.Presentation.Tests
             // 대본에 남는 것은 풀린 값이다 — place x y(절대값)로 접으면 같은 무대가 나온다.
             StageReducerTuning tuning = NewTuning();
 
-            StageState before = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "front"), Cmd("right", "c1", "2u"));
+            StageState before = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "16"), Cmd("right", "c1", "2u"));
             Vec2 solved = Solve(before, "c1", "bust", "left", tuning, NodeTargets.SlotTrackNodeId);
 
             StageState written = StageReducer.Apply(before, Cmd("place", "c1", U(solved.X), U(solved.Y)), tuning);
@@ -412,12 +413,12 @@ namespace Ked.Presentation.Tests
             // 멀리 있던 인물이 말할 때만 가운데로 나왔다가 돌아간다 — 슬롯의 자리는 그대로다.
             StageReducerTuning tuning = NewTuning();
 
-            StageState before = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "far"), Cmd("place", "c1", "9u", "0u"));
+            StageState before = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "0"), Cmd("place", "c1", "9u", "0u"));
             Vec2 home = FocusOf(before, "c1", "face", tuning);
             Vec2 solved = Solve(before, "c1", "face", "center", tuning, NodeTargets.FocusTrackNodeId);
 
             StageState talking = Fold(tuning,
-                Cmd("slot", "c1"), Cmd("size", "c1", "far"), Cmd("place", "c1", "9u", "0u"),
+                Cmd("slot", "c1"), Cmd("depth", "c1", "0"), Cmd("place", "c1", "9u", "0u"),
                 Cmd("focus_move", "c1", U(solved.X), U(solved.Y)), Cmd("focus_scale", "c1", "1"));
 
             Assert.That(talking.Unhandled, Is.Empty);
@@ -548,21 +549,21 @@ namespace Ked.Presentation.Tests
 
         // ── size ─────────────────────────────────────────────────────
 
-        // 라벨은 level 커브 위의 눈금이다(DepthLevelLabels):
-        // far=0 · back=10 · mid=14 · front=16 · close=20.
-        // scale은 무릎(레벨 10) 아래 0.86+0.052L, 위 1.38+0.082(L-10).
-        [TestCase("back", 1.38f)]
-        [TestCase("front", 1.872f)]
-        [TestCase("close", 2.2f)]
-        [TestCase("far", 0.86f)]
-        public void size는_레벨의_배율과_Y를_그대로_놓는다(string depthLabel, float expectedScale)
+        // 깊이는 level 눈금의 숫자다(DepthLevelLabels의 이름은 코드에만 있다):
+        // far 0 · back 10 · mid 14 · front 16 · close 20.
+        // scale은 mid(14)가 1이다 — 무릎(레벨 10) 아래 0.5035 + 0.0304L, 위 0.808 + 0.048(L − 10).
+        [TestCase("10", 0.808f)]
+        [TestCase("16", 1.096f)]
+        [TestCase("20", 1.288f)]
+        [TestCase("0", 0.5035f)]
+        public void depth는_레벨의_배율과_Y를_그대로_놓는다(string depthToken, float expectedScale)
         {
             StageReducerTuning tuning = NewTuning();
 
-            Assert.That(DepthLevelLabels.TryGetLevel(depthLabel, out float level), Is.True);
+            Assert.That(DepthLevelLabels.TryParseLevel(depthToken, out float level), Is.True);
 
             StageState before = Fold(tuning, Cmd("slot", "c1"));
-            StageState after = StageReducer.Apply(before, Cmd("size", "c1", depthLabel), tuning);
+            StageState after = StageReducer.Apply(before, Cmd("depth", "c1", depthToken), tuning);
 
             Assert.That(after.Unhandled.Count, Is.EqualTo(before.Unhandled.Count), "접혀야 한다");
 
@@ -572,24 +573,44 @@ namespace Ked.Presentation.Tests
             // Y는 커브의 값 그대로다(120 − 56 × 레벨) — 초점에 맞춰 보정하지 않는다.
             Vec2 depthOffset = after.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition;
             Assert.That(depthOffset.X, Is.EqualTo(0f).Within(1e-2f));
-            Assert.That(depthOffset.Y, Is.EqualTo(120f - 56f * level).Within(1e-2f));
+            Assert.That(depthOffset.Y, Is.EqualTo(784f - 56f * level).Within(1e-2f));
         }
 
         [Test]
-        public void size는_무대를_재지_않는다()
+        public void 슬롯은_처음_깊이의_크기로_선다()
         {
-            // 같은 size는 인물이 어디에 어떻게 서 있든 같은 값을 놓는다 — 결과가 인자에 적혀 있다.
+            // 깊이 숫자 하나가 크기의 근거다(docs/PLAN_slot-depth.md C5) — 세울 때부터 그 깊이의 크기 · Y로 선다.
+            // mid(14)가 항등이라 깊이를 적지 않은 인물은 스키마 크기 그대로다. 런타임 SlotDepthSystem.ApplySize와 같은 값.
+            StageReducerTuning tuning = NewTuning();
+
+            StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("slot", "c2", "stage00", "20"));
+
+            Assert.That(state.Unhandled, Is.Empty);
+            Assert.That(state.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.X, Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(state.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition.Y, Is.EqualTo(0f).Within(1e-2f));
+            Assert.That(state.Nodes.GetState("c2/CharacterPortrait_DepthScale").LocalScale.X, Is.EqualTo(1.2881f).Within(1e-3f));
+            Assert.That(state.Nodes.GetState("c2/CharacterPortrait_DepthOffset").AnchoredPosition.Y, Is.EqualTo(-336f).Within(1e-2f));
+
+            // 다시 세운 슬롯은 처음 깊이로 돌아간다 — 크기도 함께.
+            StageState again = StageReducer.ApplyAll(state, new[] { Cmd("depth", "c1", "20"), Cmd("slot", "c1") }, tuning);
+            Assert.That(again.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.X, Is.EqualTo(1f).Within(1e-4f));
+        }
+
+        [Test]
+        public void depth는_무대를_재지_않는다()
+        {
+            // 같은 depth는 인물이 어디에 어떻게 서 있든 같은 값을 놓는다 — 결과가 인자에 적혀 있다.
             // 그래서 크기가 바뀌면 초점은 움직인다. 제자리에 두려면 자리 명령으로 따로 보정한다.
             StageReducerTuning tuning = NewTuning();
 
-            StageState plain = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "close"));
+            StageState plain = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "20"));
 
             StageState moved = Fold(tuning,
                 Cmd("slot", "c1"),
                 Cmd("left", "c1", "6u"),
                 Cmd("up", "c1", "2u"),
                 Cmd("rotate_by", "c1", "12"),
-                Cmd("size", "c1", "close"));
+                Cmd("depth", "c1", "20"));
 
             Assert.That(moved.Unhandled, Is.Empty);
 
@@ -615,136 +636,60 @@ namespace Ked.Presentation.Tests
             Vec2 FeetOf(StageState s) => SettledFocusMath.FocusPointInRigSpace(
                 s.Nodes.BuildChainTo("c1/CharacterPortrait_VisualOffset"), s.Nodes.RootSpace, Vec2.Zero);
 
-            foreach (string depth in new[] { "far", "mid", "close", "x0.5" })
+            foreach (string depth in new[] { "0", "14", "20" })
             {
-                StageState a = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", depth, "keep_y"));
-                StageState b = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", depth, "keep_y"), Cmd("left", "c1", "6u"));
+                StageState a = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", depth));
+                StageState b = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", depth), Cmd("left", "c1", "6u"));
 
                 Assert.That(FeetOf(b).X - FeetOf(a).X, Is.EqualTo(-240f).Within(Eps), depth);
             }
         }
 
         [Test]
-        public void size_keep_y는_배율만_놓고_Y를_그대로_둔다()
+        public void depth의_숫자_레벨이_커브로_접힌다()
         {
-            StageReducerTuning tuning = NewTuning();
-
-            StageState front = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "front"));
-            StageState kept = StageReducer.Apply(front, Cmd("size", "c1", "close", "keep_y", "24fr"), tuning);
-            StageState close = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "close"));
-
-            Assert.That(kept.Unhandled, Is.Empty);
-            Assert.That(kept.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.X,
-                Is.EqualTo(close.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.X).Within(1e-4f));
-            Assert.That(kept.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition,
-                Is.EqualTo(front.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition), "Y는 지금 값 그대로");
-        }
-
-        [Test]
-        public void size_x배율은_배율을_직접_놓고_Y를_건드리지_않는다()
-        {
-            StageReducerTuning tuning = NewTuning();
-
-            StageState front = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "front"));
-            StageState scaled = StageReducer.Apply(front, Cmd("size", "c1", "x1.04", "13fr", "OutCubic"), tuning);
-
-            Assert.That(scaled.Unhandled, Is.Empty);
-            Assert.That(scaled.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY, Is.EqualTo(new Vec2(1.04f, 1.04f)));
-            Assert.That(scaled.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition,
-                Is.EqualTo(front.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition));
-
-            // 배율은 레벨이 아니라 절대값이다 — 두 번 적어도 곱하지 않는다.
-            StageState again = StageReducer.Apply(scaled, Cmd("size", "c1", "x1.04"), tuning);
-            Assert.That(again.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY, Is.EqualTo(new Vec2(1.04f, 1.04f)));
-        }
-
-        [TestCase("x0")]
-        [TestCase("x-1")]
-        [TestCase("x")]
-        [TestCase("xx2")]
-        public void 읽지_못하는_x배율은_소리를_낸다(string token)
-        {
-            StageState state = Fold(NewTuning(), Cmd("slot", "c1"), Cmd("size", "c1", token));
-
-            Assert.That(state.Unhandled.Count, Is.EqualTo(1));
-            Assert.That(state.Unhandled[0].Reason, Does.Contain("depth 토큰"));
-        }
-
-        [Test]
-        public void size_reset은_mid의_Y와_배율로_돌아간다()
-        {
-            StageReducerTuning tuning = NewTuning();
-
-            StageState mid = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "mid"));
-            StageState reset = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "x2"), Cmd("size", "c1", "far"), Cmd("size_reset", "c1"));
-
-            Assert.That(reset.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale,
-                Is.EqualTo(mid.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale));
-            Assert.That(reset.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition,
-                Is.EqualTo(mid.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition));
-        }
-
-        [Test]
-        public void size의_숫자_레벨이_커브로_접힌다()
-        {
-            // 숫자 레벨: <<size c1 5>>, <<size @4 14>>
-            // 무릎(레벨 10) 위쪽도 거부하지 않는다 — 위 구간 기울기 0.082로 선다.
-            StageState state = Fold(NewTuning(), Cmd("slot", "c1"), Cmd("size", "c1", "14"));
+            // 숫자 레벨: <<depth c1 5>>, <<depth @4 14>>
+            // 무릎(레벨 10) 위쪽도 거부하지 않는다 — 위 구간 기울기 0.048(옛 0.082 ÷ 1.708)로 선다. mid(14)는 항등이다.
+            StageState state = Fold(NewTuning(), Cmd("slot", "c1"), Cmd("depth", "c1", "14"));
 
             Assert.That(state.Unhandled.Count, Is.EqualTo(0));
             Assert.That(state.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X,
-                Is.EqualTo(1.38f + 0.082f * 4f).Within(1e-3f));
+                Is.EqualTo(1f).Within(1e-3f));
         }
 
         [Test]
         public void close_위의_무릎이_라벨_구간을_건드리지_않는다()
         {
-            // scale 커브는 레벨 10에 무릎이 있다 — 그 위로 더 가파르다(0.052 → 0.082).
+            // scale 커브는 레벨 10에 무릎이 있다 — 그 위로 더 가파르다(0.0304 → 0.048).
             // back(10)이 무릎에 서고 mid·front·close는 무릎 위에 산다.
             StageReducerTuning tuning = NewTuning();
 
             foreach ((string label, float expected) in new[]
                      {
-                         ("far", 0.86f), ("back", 1.38f),
-                         ("mid", 1.708f), ("front", 1.872f), ("close", 2.2f),
+                         ("0", 0.5035f), ("10", 0.808f),
+                         ("14", 1f), ("16", 1.096f), ("20", 1.2881f),
                      })
             {
-                StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", label));
+                StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", label));
 
                 Assert.That(state.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X,
                     Is.EqualTo(expected).Within(1e-3f), label);
             }
 
-            // 무릎 위: 상한 20이 2.2다(직선 연장이면 1.9였을 자리).
-            StageState top = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "20"));
+            // 무릎 위: 상한 20이 1.288이다(직선 연장이면 1.112였을 자리).
+            StageState top = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "20"));
 
             Assert.That(top.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X,
-                Is.EqualTo(2.2f).Within(1e-3f));
+                Is.EqualTo(1.2881f).Within(1e-3f));
         }
 
         [Test]
-        public void 라벨과_같은_레벨의_숫자는_같은_값으로_접힌다()
-        {
-            // 라벨은 커브 위의 눈금일 뿐이다 — size front와 size 16은 같은 자리다.
-            StageReducerTuning tuning = NewTuning();
-
-            StageState byLabel = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "front"));
-            StageState byNumber = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "16"));
-
-            Assert.That(byNumber.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X,
-                Is.EqualTo(byLabel.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X).Within(1e-4f));
-
-            Assert.That(byNumber.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition.Y,
-                Is.EqualTo(byLabel.Nodes.GetState("c1/CharacterPortrait_DepthOffset").AnchoredPosition.Y).Within(1e-3f));
-        }
-
-        [Test]
-        public void depth_튜닝이_없으면_size가_소리를_낸다()
+        public void depth_튜닝이_없으면_depth가_소리를_낸다()
         {
             StageReducerTuning tuning = NewTuning();
             tuning.DepthLevel = null;
 
-            StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "close"));
+            StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "20"));
 
             Assert.That(state.Unhandled.Any(u => u.Reason.Contains("커브")), Is.True);
         }
@@ -759,10 +704,10 @@ namespace Ked.Presentation.Tests
             StageReducerTuning tuning = NewTuning();
 
             StageState plain = Fold(tuning,
-                Cmd("slot", "c1"), Cmd("size", "c1", "close", "keep_y", "24fr"), Cmd("focus_scale", "c1", "1.5", "24fr"));
+                Cmd("slot", "c1"), Cmd("depth", "c1", "20", "24fr"), Cmd("focus_scale", "c1", "1.5", "24fr"));
 
             StageState eased = Fold(tuning,
-                Cmd("slot", "c1"), Cmd("size", "c1", "close", "keep_y", "24fr", "OutBack"), Cmd("focus_scale", "c1", "1.5", "24fr", "@no_such_curve"));
+                Cmd("slot", "c1"), Cmd("depth", "c1", "20", "24fr", "OutBack"), Cmd("focus_scale", "c1", "1.5", "24fr", "@no_such_curve"));
 
             Assert.That(eased.Unhandled.Count, Is.EqualTo(0));
             Assert.That(eased.Nodes.GetState("c1/CharacterPortrait_DepthScale").LocalScale.XY.X,
@@ -845,10 +790,10 @@ namespace Ked.Presentation.Tests
             Assert.That(visible.Y, Is.EqualTo(desired.Y).Within(Eps));
         }
 
-        [TestCase("far")]
-        [TestCase("back")]
-        [TestCase("front")]
-        [TestCase("close")]
+        [TestCase("0")]
+        [TestCase("10")]
+        [TestCase("16")]
+        [TestCase("20")]
         public void 줌과_팬은_슬롯의_깊이의_반응까지_넣어_명중한다(string layer)
         {
             // 처음 깊이가 mid가 아닌 슬롯(far는 반응이 항등이 아니다). 정방향 식(SolveLayer → ProjectToRigSpace)으로 보이는 자리를 검산한다.

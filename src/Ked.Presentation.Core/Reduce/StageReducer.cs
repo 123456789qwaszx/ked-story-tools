@@ -22,7 +22,7 @@ namespace Ked.Presentation.Core
         /// </summary>
         public RoleAnchorTuningBodyDto RoleAnchors;
 
-        /// <summary>presets/depth.json — 깊이의 앵커(깊이 → 배율 · Y). depth · size 폴드가 읽는다. 없으면 그 커맨드만 Unhandled.</summary>
+        /// <summary>presets/depth.json — 깊이의 앵커(깊이 → 배율 · Y). depth 폴드가 읽는다. 없으면 그 커맨드만 Unhandled.</summary>
         public DepthLevelTuningDto DepthLevel;
 
         /// <summary>presets/focus-tuning.json — 초점의 오프셋. 폴드는 읽지 않는다 — 초점을 무대 지점에 놓는 값을 푸는 도구의 계산(NodeTargets.TrySolveFocusPlacement)이 쓴다.</summary>
@@ -59,7 +59,7 @@ namespace Ked.Presentation.Core
     /// 이 기록이 "아직 못 접는 것"의 유일한 진실이고, 수렴의 작업 목록이 된다.
     ///
     /// 현재 어휘(v1): slot 계열(리그 스폰) · cast/actor(배역·별칭) ·
-    ///   fade_in/out · fade · place · left/right/up/down · focus_* · size 계열 ·
+    ///   fade_in/out · fade · place · left/right/up/down · focus_* · depth ·
     ///   move/rotate 계열 · shot 계열 ·
     ///   초상 축(pose/face/face_swap) · motion(채널마다 마지막 키) · 시간 커맨드(pause — 접을 것이 없다) ·
     ///   배경 bg_*(캐스팅하지 않은 슬롯 — spawn/sprite/fade/move/scale).
@@ -76,7 +76,7 @@ namespace Ked.Presentation.Core
     /// 폴드 본문은 디스패치의 구획을 그대로 따라 partial로 나뉜다:
     ///   StageReducer.Slot.cs      슬롯 스폰 · 배역/별칭 · 구조 축
     ///   StageReducer.Anchor.cs    역할 앵커(cast) · fade
-    ///   StageReducer.Placement.cs 리그의 세 덩어리가 받는 자리 · 크기 — place · focus_* · size
+    ///   StageReducer.Placement.cs 리그의 세 덩어리가 받는 자리 · 크기 — place · focus_* · depth
     ///   StageReducer.Staging.cs   move · rotate · 초상 축의 배율 · 회전 · motion
     ///   StageReducer.Shot.cs      shot 계열
     ///   StageReducer.Background.cs bg_* (배경 = 캐스팅하지 않은 슬롯)
@@ -134,8 +134,8 @@ namespace Ked.Presentation.Core
 
             switch (cmd.Name)
             {
-                // 슬롯 스폰. 파서 표: slot(slotKey, stage="stage00", layer="mid")
-                case "slot":   return ApplySlot(state, cmd, tuning, cmd.Arg(1, "stage00"), cmd.Arg(2, "mid"), out reason);
+                // 슬롯 스폰. 파서 표: slot(slotKey, stage="stage00", 처음 깊이=mid 14 — 숫자)
+                case "slot":   return ApplySlot(state, cmd, tuning, cmd.Arg(1, "stage00"), cmd.Arg(2), out reason);
 
                 // 배역·별칭 — 커맨드 대상 해석(TryResolveSlot)의 전제.
                 // 브리지: cast(slot, character, variant="a", emotion="1") — 뒤 둘은 초상 축이다.
@@ -171,12 +171,10 @@ namespace Ked.Presentation.Core
                 case "focus_scale":  return ApplyFocusScale(state, cmd, out reason);
                 case "focus_reset":  return ApplyFocusReset(state, cmd, out reason);
 
-                // size — 그 사람의 크기(DepthOffset의 Y · DepthScale의 배율). 무대를 재지 않는다.
-                // 파서 표: size(role, 레벨·라벨·x배율, [keep_y], duration="13fr", ease) / size_reset(role, duration, ease) — mid로(SizeToken).
-                case "size": return ApplySize(state, cmd, tuning, cmd.Arg(1), SizeToken.IsKeepY(cmd.Arg(2)), out reason);
-                case "size_reset": return ApplySize(state, cmd, tuning, "mid", keepY: false, out reason);
+                // size · size_reset은 걷었다(docs/PLAN_slot-depth.md D4 · D5) — 케이스가 없다. 남은 대본은 Unhandled로 드러난다.
+                // 크기는 depth로, 그 순간만 크게 보이는 치팅은 focus_scale로 적는다.
 
-                // depth — 슬롯의 깊이 숫자(level 눈금). 크기 · Y는 size와 같은 커브에서 풀린다(docs/PLAN_slot-depth.md).
+                // depth — 슬롯의 깊이 숫자(level 눈금). 크기 · Y는 깊이 커브에서 풀린다(docs/PLAN_slot-depth.md).
                 // 파서 표: depth(role, 레벨·라벨, duration="13fr", ease).
                 case "depth": return ApplyDepth(state, cmd, tuning, out reason);
 
@@ -215,10 +213,10 @@ namespace Ked.Presentation.Core
 
                 // 배경 — 캐스팅하지 않은 슬롯. StageCommandBridge.Background가 캐릭터 Spec으로 펼치는 것을 그대로 접는다.
                 // 인자 자리·생략값은 파서 표(StageCommandBridge의 표(CommandBridge.Table.cs))와 같다:
-                //   bg_spawn(rigKey, spriteKey, stage="stage00", layer="far") ·
+                //   bg_spawn(rigKey, spriteKey, stage="stage00", 처음 깊이=far 0 — 숫자) ·
                 //   bg_sprite(rigKey, spriteKey) · bg_fade_in/out(rigKey, dur) · bg_move(rigKey, x, y, dur) · bg_scale(rigKey, scale, dur).
                 // bg_size·bg_place·bg_slotNN은 케이스가 없다 — 지운 어휘다. 남은 대본은 Unhandled로 드러난다.
-                case "bg_spawn":  return ApplyBackgroundSpawn(state, cmd, tuning, cmd.Arg(2, "stage00"), cmd.Arg(3, "far"), out reason);
+                case "bg_spawn":  return ApplyBackgroundSpawn(state, cmd, tuning, cmd.Arg(2, "stage00"), cmd.Arg(3), out reason);
                 case "bg_sprite": return ApplyBackgroundSprite(state, cmd, tuning, out reason);
                 case "bg_fade_in":  return ApplyFade(state, cmd, visible: true, out reason);
                 case "bg_fade_out": return ApplyFade(state, cmd, visible: false, out reason);

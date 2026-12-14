@@ -6,7 +6,7 @@
 ## 1. 좌표 규약
 
 - **"월드" = rootSpace 소유자의 로컬 좌표.** 절대 월드가 아니다.
-  `CharacterPlacementTargetLedger`의 `stopRoot`(RigSpaceRoot)가 하던 역할과 같다.
+  호스트에서는 리그 공간의 루트(RigSpaceRoot)가 이 자리다.
   호스트가 리그를 화면 어디에 놓든 코어 계산은 영향받지 않는다.
   (`RectChainMathUnityParityTests.루트를_옮기고_돌려도_코어_결과는_같다`가 이걸 판정한다.)
 - 체인은 루트에 가까운 쪽부터: `chain[0]`의 부모가 `rootSpace`다.

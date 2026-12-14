@@ -36,7 +36,7 @@ public class CatalogTests
                 { "id": "B02", "name": "암전", "class": "화면",
                   "command": "<<at in screen_cover black 0.5s>>\n<<gap in 1s>>\n<<at start bg_sprite bg_main <회상 배경>>>\n(인물 등장)\n화자: [beat=in/]대사 …" },
                 { "id": "L00", "name": "빈 무대", "class": "구도", "command": "(인물을 모두 fade_out한 채로 둔다)" },
-                { "id": "X09", "name": "따로 둔 카드", "class": "구도", "command": "<<at start stage_dim far 0.5>>\n화자: 대사 …" }
+                { "id": "X09", "name": "따로 둔 카드", "class": "구도", "command": "<<at start dim bg_main 0.5>>\n화자: 대사 …" }
               ]
             }
             """);

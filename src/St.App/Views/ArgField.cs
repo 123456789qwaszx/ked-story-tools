@@ -40,7 +40,7 @@ internal static partial class ArgField
     /// <param name="commit">값이 바뀌었다 — null이면 그 칸을 비운다(적지 않는다).</param>
     public static Control Create(CommandArgSpec spec, string written, ArgFieldOptions options, Action<string?> commit)
     {
-        // 낱말이 하나인 낱말 칸은 켜고 끈다(keep_y · flip). 여럿이면 고르는 칸이다(읽는 법 — 적지 않음 · relative · absolute).
+        // 낱말이 하나인 낱말 칸은 켜고 끈다(flip). 여럿이면 고르는 칸이다(읽는 법 — 적지 않음 · relative · absolute).
         if (spec.Flag && spec.Choices.Count == 1)
         {
             CheckBox box = new() { Content = spec.Choices[0], IsChecked = written.Length > 0, IsEnabled = options.Enabled };

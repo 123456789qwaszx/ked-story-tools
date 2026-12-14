@@ -137,27 +137,11 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void 장부_게시는_종류별_슬롯으로_들어간다()
-        {
-            PlacementTargetLedger ledger = new();
-
-            ledger.Publish(NodeTarget.AnchoredPosition("n", new Vec2(10f, 20f)));
-            ledger.Publish(NodeTarget.LocalScaleXY("n", new Vec2(2f, 2f)));
-            ledger.Publish(NodeTarget.LocalEuler("n", new Vec3(0f, 0f, 45f)));
-
-            RectNodeState settled = ledger.ApplyTo("n", RectNodeState.StretchFull.WithLocalScale(new Vec3(1f, 1f, 9f)));
-
-            Assert.That(settled.AnchoredPosition, Is.EqualTo(new Vec2(10f, 20f)));
-            Assert.That(settled.LocalScale, Is.EqualTo(new Vec3(2f, 2f, 9f)));
-            Assert.That(settled.LocalEulerAngles, Is.EqualTo(new Vec3(0f, 0f, 45f)));
-        }
-
-        [Test]
-        public void 세_갈래가_같은_값을_본다()
+        public void 두_갈래가_같은_값을_본다()
         {
             // 이 단계의 존재 이유. 목표 계산 하나의 출력이
-            //   장부 게시 · 트윈 종점 · 트리 폴드
-            // 셋 모두에서 같은 값이어야 "재생 = 정착 예약 = 정지 프레임"이 성립한다.
+            //   트윈 종점 · 트리 폴드
+            // 둘 모두에서 같은 값이어야 "재생 = 정지 프레임"이 성립한다.
             NodeTarget target = NodeTargets.MoveBy(
                 "track",
                 new NodeTargets.MoveByArgs(false, new Vec2(40f, 0f)),
@@ -168,13 +152,8 @@ namespace Ked.Presentation.Tests
             // ① 트윈 종점 — 호스트가 그대로 쓰는 값
             Assert.That(target.Value.XY, Is.EqualTo(expected));
 
-            // ② 장부 게시
-            PlacementTargetLedger ledger = new();
-            ledger.Publish(target);
+            // ② 트리 폴드
             RectNodeState live = RectNodeState.StretchFull.WithAnchoredPosition(new Vec2(60f, 10f));
-            Assert.That(ledger.ApplyTo("track", live).AnchoredPosition, Is.EqualTo(expected));
-
-            // ③ 트리 폴드
             RectNodeTree tree = new(RectSpace.Centered(1000f, 500f));
             tree.Add("track", null, live);
             target.ApplyTo(tree);

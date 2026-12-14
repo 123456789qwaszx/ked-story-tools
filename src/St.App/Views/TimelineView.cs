@@ -802,7 +802,7 @@ internal sealed class TimelineView : Control
         "shot_reset" => "샷 초기화", "shot_reset_all" => "전체 초기화",
         "face" => "표정 변경", "face_swap" => "표정 전환", "motion" => "모션", "pose" => "포즈",
         "left" => "왼쪽 배치", "right" => "오른쪽 배치", "up" => "위로", "down" => "아래로",
-        "place" => "배치", "size" => "크기", "depth" => "깊이", "mirror" => "뒤집기",
+        "place" => "배치", "depth" => "깊이", "mirror" => "뒤집기",
         "fade_in" => "등장", "fade_out" => "퇴장", "fade" => "투명도",
         "char_move_to" => "이동", "char_scale_to" => "크기 변경", "char_rotate_to" => "회전",
         "char_visual_clear" => "효과 해제", "bg_sprite" => "배경 변경", "bg_move" => "배경 이동",

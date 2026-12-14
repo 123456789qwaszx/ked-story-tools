@@ -215,15 +215,5 @@ namespace Ked.Presentation.Tests
 
             Assert.Throws<InvalidOperationException>(() => target.ApplyTo(tree));
         }
-
-        [Test]
-        public void alpha_타깃은_장부에도_실리지_않는다()
-        {
-            // 장부는 트랜스폼 예약만 담는다. 가시성은 다른 축이다.
-            PlacementTargetLedger ledger = new();
-
-            Assert.Throws<ArgumentException>(
-                () => ledger.Publish(NodeTargets.FadeOut("n")));
-        }
     }
 }

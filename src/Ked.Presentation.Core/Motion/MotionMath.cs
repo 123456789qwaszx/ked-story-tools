@@ -138,7 +138,7 @@ namespace Ked.Presentation.Core
         }
 
         /// <summary>
-        /// 채널의 타깃 — 장부 게시·트윈 종점·상태 폴드 세 갈래가 같은 값을 본다. commit 모션에서만 뜻이 있다
+        /// 채널의 타깃 — 트윈 종점·상태 폴드 두 갈래가 같은 값을 본다. commit 모션에서만 뜻이 있다
         /// (restore는 남기는 것이 없다 — 호출부가 End를 보고 부르지 않는다).
         /// 종류가 NodeTargetKind로 가는 자리는 여기 하나다.
         /// </summary>

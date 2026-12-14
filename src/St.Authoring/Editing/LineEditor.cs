@@ -997,6 +997,11 @@ public static partial class LineEditor
             throw new Refusal($"'{value}' — 값에는 공백 · 따옴표 · << · >> · //를 쓸 수 없다");
         }
 
+        if (arg.Kind == ArgKind.Level && (!DepthLevelLabels.TryParseLevel(value, out float level) || !float.IsFinite(level)))
+        {
+            throw new Refusal($"<<{spec.Name}>>의 깊이는 숫자로 적는다 — '{value}'는 읽지 못한다");
+        }
+
         if (arg.Kind == ArgKind.Duration && !DurationToken.TryParseSeconds(value, out _))
         {
             throw new Refusal($"<<{spec.Name}>>의 '{arg.Label}'({arg.Name}) 칸은 시간 토큰이다(12fr · 0.4s) — '{value}'는 읽지 못한다");

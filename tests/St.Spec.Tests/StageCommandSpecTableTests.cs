@@ -55,7 +55,7 @@ namespace Ked.Presentation.Tests
             Assert.That(Spec("char_visual").Kind, Is.EqualTo(CommandKind.Placement));
             Assert.That(Spec("fade_in").Kind, Is.EqualTo(CommandKind.Placement));
             Assert.That(Spec("mirror").Kind, Is.EqualTo(CommandKind.Placement));
-            Assert.That(Spec("size").Kind, Is.EqualTo(CommandKind.Placement));
+            Assert.That(Spec("depth").Kind, Is.EqualTo(CommandKind.Placement));
             Assert.That(Spec("shot_shake").Kind, Is.EqualTo(CommandKind.Camera));
             Assert.That(Spec("motion").Kind, Is.EqualTo(CommandKind.Acting));
 
@@ -124,6 +124,7 @@ namespace Ked.Presentation.Tests
 
                         case ArgKind.Angle:
                         case ArgKind.Scale:
+                        case ArgKind.Level:
                         case ArgKind.Number:
                             Assert.That(NumberToken.TryParseFloat(arg.Default, out _), Is.True, where);
                             break;
@@ -157,7 +158,7 @@ namespace Ked.Presentation.Tests
         public void 길이_칸의_자리()
         {
             Assert.That(Spec("place").DurationArgIndex, Is.EqualTo(3));
-            Assert.That(Spec("size").DurationArgIndex, Is.EqualTo(3));
+            Assert.That(Spec("depth").DurationArgIndex, Is.EqualTo(2));
             Assert.That(Spec("pause").DurationArgIndex, Is.EqualTo(0));
             Assert.That(Spec("motion").DurationArgIndex, Is.EqualTo(-1), "모션의 길이는 대본에 없다");
             Assert.That(Spec("face").DurationArgIndex, Is.EqualTo(-1));
@@ -212,7 +213,7 @@ namespace Ked.Presentation.Tests
                         continue;
 
                     ranged++;
-                    Assert.That(arg.Kind, Is.AnyOf(ArgKind.Distance, ArgKind.Angle, ArgKind.Scale, ArgKind.Number), $"<<{spec.Name}>> {arg.Name}");
+                    Assert.That(arg.Kind, Is.AnyOf(ArgKind.Distance, ArgKind.Angle, ArgKind.Scale, ArgKind.Number, ArgKind.Level), $"<<{spec.Name}>> {arg.Name}");
                     Assert.That(arg.Choices, Is.Empty, $"<<{spec.Name}>> {arg.Name}");
 
                     // 생략값은 범위 안이다 — 적지 않은 칸의 손잡이가 설 자리다. 단위(u)는 떼고 견준다.
@@ -267,22 +268,27 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void 낱말_칸은_그_낱말일_때만_자리를_차지한다()
+        public void 깊이는_숫자이고_무대_암전은_세기부터_쓴다()
         {
-            StageCommandSpec size = Spec("size");
+            Assert.That(Table.Contains("size"), Is.False);
+            Assert.That(Table.Contains("size_reset"), Is.False);
+            Assert.That(Spec("depth").Args.Select(a => a.Name), Is.EqualTo(new[] { "slot", "level", "duration", "ease" }));
+            Assert.That(Spec("depth").Args[2].Default, Is.EqualTo("13fr"));
+            Assert.That(Spec("stage_dim").Args.Select(a => a.Name), Is.EqualTo(new[] { "amount", "duration", "ease", "stage" }));
+            Assert.That(Spec("stage_dim").DurationArgIndex, Is.EqualTo(1));
+        }
 
-            List<BoundArg> kept = size.Bind(new[] { "c1", "14", "keep_y", "12fr", "OutCubic" });
-            Assert.That(kept.Select(b => b.Token), Is.EqualTo(new[] { "c1", "14", "keep_y", "12fr", "OutCubic" }));
-
-            // 셋째 칸이 keep_y가 아니면 길이다(SizeToken).
-            List<BoundArg> plain = size.Bind(new[] { "c1", "close", "12fr" });
-            Assert.That(plain.Select(b => b.Spec.Name), Is.EqualTo(new[] { "slot", "level", "keep_y", "duration", "ease" }));
-            Assert.That(plain.Select(b => b.Token), Is.EqualTo(new[] { "c1", "close", null, "12fr", null }));
-            Assert.That(plain[3].Index, Is.EqualTo(2));
-            Assert.That(plain[3].Value, Is.EqualTo("12fr"));
-
-            List<BoundArg> bare = size.Bind(new[] { "c1", "x1.04" });
-            Assert.That(bare[3].Value, Is.EqualTo("13fr"));
+        [TestCase("slot", 2, "14")]
+        [TestCase("bg_spawn", 3, "0")]
+        [TestCase("depth", 1, null)]
+        public void 깊이의_자리와_생략값(string name, int index, string fallback)
+        {
+            CommandArgSpec level = Spec(name).Args[index];
+            Assert.That(level.Kind, Is.EqualTo(ArgKind.Level));
+            Assert.That(level.Optional, Is.EqualTo(fallback != null));
+            Assert.That(level.Default, Is.EqualTo(fallback));
+            Assert.That(level.Min, Is.EqualTo(0));
+            Assert.That(level.Max, Is.EqualTo(20));
         }
 
         [Test]

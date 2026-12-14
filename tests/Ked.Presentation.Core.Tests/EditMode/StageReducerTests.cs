@@ -149,10 +149,10 @@ namespace Ked.Presentation.Tests
             Assert.That(state.Nodes.Contains("c1/__root"), Is.True);
             Assert.That(state.Nodes.GetParentKey("c1/CharSlot_Track"), Is.EqualTo("c1/CharFocus_Track"));
 
-            // 브리지 기본값: stage00 / mid.
+            // 브리지 기본값: stage00 / 처음 깊이 mid(14).
             Assert.That(state.TryGetAttachment("c1", out SlotAttachment attachment), Is.True);
             Assert.That(attachment.StageKey, Is.EqualTo("stage00"));
-            Assert.That(attachment.DepthLabel, Is.EqualTo("mid"));
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
 
             Assert.That(state.Unhandled, Is.Empty);
         }
@@ -160,11 +160,11 @@ namespace Ked.Presentation.Tests
         [Test]
         public void slot은_둘째_인자의_무대에_붙는다()
         {
-            StageState state = Fold(Cmd("slot", "c1", "stage01", "front"));
+            StageState state = Fold(Cmd("slot", "c1", "stage01", "16"));
 
             state.TryGetAttachment("c1", out SlotAttachment attachment);
             Assert.That(attachment.StageKey, Is.EqualTo("stage01"));
-            Assert.That(attachment.DepthLabel, Is.EqualTo("front"));
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Front));
         }
 
         [Test]
@@ -179,7 +179,7 @@ namespace Ked.Presentation.Tests
                 Cmd("place", "c1", "-2u", "0u", "0fr"),
                 Cmd("left", "c1", "1u"),
                 Cmd("fade_in", "c1"),
-                Cmd("slot", "c1", "stage02", "back"));
+                Cmd("slot", "c1", "stage02", "10"));
 
             Assert.That(state.Nodes.Count, Is.EqualTo(RigNodeCount), "노드가 늘지 않는다 — 같은 키를 덮는다");
 
@@ -522,13 +522,13 @@ namespace Ked.Presentation.Tests
             StageCommand[] posed =
             {
                 Cmd("slot", "c1"),
-                Cmd("size", "c1", "x2"),
+                Cmd("depth", "c1", "20"),
                 Cmd("rotate_by", "c1", "30"),
                 Cmd("focus_rotate", "c1", "-12"),
                 Cmd("focus_scale", "c1", "1.5"),
             };
 
-            StageState before = Fold(posed);
+            StageState before = Fold(NewTuningWithDepthLevel(), posed);
             StageState after = StageReducer.ApplyAll(before, new[] { Cmd("right", "c1", "3u"), Cmd("up", "c1", "1u") }, NewTuning());
 
             Assert.That(after.Unhandled, Is.Empty);
@@ -1225,53 +1225,66 @@ namespace Ked.Presentation.Tests
         }
 
         [Test]
-        public void 스폰의_자리_라벨은_처음_깊이다()
+        public void 스폰의_깊이_칸은_숫자로_처음_깊이를_정한다()
         {
-            // 층은 걷었다 — slot · bg_spawn의 자리 라벨(far…close)은 슬롯의 처음 깊이(level 눈금)를 정한다. 런타임 SetupCharRigCommand와 같은 값.
+            // 층과 자리 라벨은 걷었다 — slot의 셋째 칸 · bg_spawn의 넷째 칸은 처음 깊이(level 눈금)의 숫자다.
+            // 읽지 못하면 생략값(인물 mid · 배경 far)이다. 런타임 StageKeyParser.ParseSlotDepth와 같은 값.
             StageState state = Fold(
-                Cmd("slot", "c1", "stage00", "front"),
-                Cmd("slot", "c2", "stage00", "far"),
-                Cmd("slot", "c3", "stage00", "nowhere"),
-                Cmd("bg_spawn", "bg", "room", "stage00", "back"));
+                Cmd("slot", "c1", "stage00", "16"),
+                Cmd("slot", "c2", "stage00", "0"),
+                Cmd("slot", "c3", "stage00", "front"),
+                Cmd("bg_spawn", "bg", "room", "stage00", "10"),
+                Cmd("bg_spawn", "bg2", "room", "stage00", "far"));
 
             Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Front));
             Assert.That(state.GetSlotDepth("c2"), Is.EqualTo(DepthLevelLabels.Far));
-            Assert.That(state.GetSlotDepth("c3"), Is.EqualTo(DepthLevelLabels.Mid), "모르는 라벨은 mid");
+            Assert.That(state.GetSlotDepth("c3"), Is.EqualTo(DepthLevelLabels.Mid), "라벨은 걷었다 — 인물의 생략값");
             Assert.That(state.GetSlotDepth("bg"), Is.EqualTo(DepthLevelLabels.Back));
+            Assert.That(state.GetSlotDepth("bg2"), Is.EqualTo(DepthLevelLabels.Far), "라벨은 걷었다 — 배경의 생략값");
         }
 
         [Test]
-        public void depth는_깊이_숫자를_바꾸고_size와_같은_크기를_놓는다()
+        public void depth는_깊이_숫자를_바꾸고_커브의_크기를_놓는다()
         {
             StageReducerTuning tuning = NewTuningWithDepthLevel();
 
             StageState byDepth = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "16"));
-            StageState bySize = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "16"));
 
             Assert.That(byDepth.Unhandled, Is.Empty);
             Assert.That(byDepth.GetSlotDepth("c1"), Is.EqualTo(16f));
-
-            Assert.That(PositionOf(byDepth, "CharacterPortrait_DepthOffset"), Is.EqualTo(PositionOf(bySize, "CharacterPortrait_DepthOffset")));
             Assert.That(PositionOf(byDepth, "CharacterPortrait_DepthOffset").Y, Is.EqualTo(-160f).Within(Eps));
-
-            // size는 깊이 숫자를 바꾸지 않는다 — 걷히기 전까지 두 축은 따로다.
-            Assert.That(bySize.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
         }
 
         [Test]
-        public void depth는_라벨도_받고_x배율은_받지_않는다()
+        public void 걷은_size는_접지_않는다()
+        {
+            // size · size_reset은 걷었다(docs/PLAN_slot-depth.md D4 · D5) — 남은 대본은 Unhandled로 드러난다.
+            StageReducerTuning tuning = NewTuningWithDepthLevel();
+
+            StageState state = Fold(tuning, Cmd("slot", "c1"), Cmd("size", "c1", "16"), Cmd("size_reset", "c1"));
+
+            Assert.That(state.Unhandled, Has.Count.EqualTo(2));
+            Assert.That(state.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+        }
+
+        [Test]
+        public void depth는_숫자만_받는다()
         {
             StageReducerTuning tuning = NewTuningWithDepthLevel();
 
-            StageState labeled = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "close"));
+            StageState number = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "20"));
 
-            Assert.That(labeled.Unhandled, Is.Empty);
-            Assert.That(labeled.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Close));
+            Assert.That(number.Unhandled, Is.Empty);
+            Assert.That(number.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Close));
 
-            StageState scaled = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", "x1.04"));
+            // 라벨과 x배율은 걷었다(docs/PLAN_slot-depth.md D5 · 2026-12-12) — 접지 않고 소리를 낸다.
+            foreach (string token in new[] { "close", "x1.04" })
+            {
+                StageState rejected = Fold(tuning, Cmd("slot", "c1"), Cmd("depth", "c1", token));
 
-            Assert.That(scaled.Unhandled, Has.Count.EqualTo(1));
-            Assert.That(scaled.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid));
+                Assert.That(rejected.Unhandled, Has.Count.EqualTo(1), token);
+                Assert.That(rejected.GetSlotDepth("c1"), Is.EqualTo(DepthLevelLabels.Mid), token);
+            }
         }
 
         [Test]

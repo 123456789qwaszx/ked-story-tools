@@ -57,63 +57,6 @@ namespace Ked.Presentation.Core
             return currentMoveAnchoredPosition + deltaInParent;
         }
 
-        /// <summary>
-        /// depth/scale을 바꿔도 focus가 안 움직이게 하려면,
-        /// depthY를 얼마나 보정해야 하는지 계산.
-        ///
-        /// 원리: (현재 정착 focus) − (목표 depth를 입힌 focus) 만큼을
-        /// depthY 부모 공간의 벡터로 바꿔 rawDepthY에 더한다.
-        /// </summary>
-        public static Vec2 SolveDepthYPreservingFocus(
-            ReadOnlySpan<RectNodeState> settledChain,
-            RectSpace space,
-            int depthYIndex, // 위치 보정 담당 노드
-            int depthScaleIndex, // depth에 따라 scale이 바뀌는 노드
-            Vec2 focusLocalOffset,
-            Vec2 rawDepthY, // 보정 전 원래 적용하려던 depthY
-            Vec2 targetDepthScale // 새로 적용할 depth scale
-            )
-        {
-            RequireIndex(settledChain.Length, depthYIndex, nameof(depthYIndex));
-            RequireIndex(settledChain.Length, depthScaleIndex, nameof(depthScaleIndex));
-
-            // depth를 변경하기 전, 현재 정상적인 focus 위치
-            Vec2 currentFocus = FocusPointInRigSpace(settledChain, space, focusLocalOffset);
-
-            // 체인에 가상의 목표 depth 상태를 적용할 것이기에, 사본 복사.
-            RectNodeState[] targetChain = settledChain.ToArray();
-
-            // depthY가 일단 rawDepthY가 되었다고 가정
-            targetChain[depthYIndex] =
-                targetChain[depthYIndex].WithAnchoredPosition(rawDepthY);
-            
-            // 목표 scale도 가상 적용
-            RectNodeState scaleNode = targetChain[depthScaleIndex];
-            targetChain[depthScaleIndex] = scaleNode.WithLocalScale(
-                new Vec3(targetDepthScale.X, targetDepthScale.Y, scaleNode.LocalScale.Z));
-
-            // 가상의 새 focus 위치를 계산
-            Vec2 targetFocus = FocusPointInRigSpace(targetChain, space, focusLocalOffset);
-
-            // 원래 focus 자리로 돌려보내기 위한, 반대로 보정량 계산.
-            Vec2 compensationInRigSpace = currentFocus - targetFocus;
-
-            // rig-space 벡터 -> depthY 부모 공간 벡터.
-            // 벡터라 평행이동이 빠져야 한다: 원점과 끝점을 같은 역변환에 태워 뺀다
-            // (종전 ConvertVectorFromRigSpaceToTargetPositionParentSpace와 같은 원리).
-            ReadOnlySpan<RectNodeState> parentChain = settledChain.Slice(0, depthYIndex);
-
-            Vec3 originInParent = RectChainMath.InverseTransformPoint(
-                parentChain, space, Vec3.Zero);
-
-            Vec3 tipInParent = RectChainMath.InverseTransformPoint(
-                parentChain, space, new Vec3(compensationInRigSpace, 0f));
-
-            Vec2 compensationInParent = tipInParent.XY - originInParent.XY;
-
-            return rawDepthY + compensationInParent;
-        }
-
         private static void RequireIndex(int chainLength, int index, string name)
         {
             if (index < 0 || index >= chainLength)

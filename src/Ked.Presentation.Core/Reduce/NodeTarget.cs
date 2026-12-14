@@ -9,8 +9,8 @@ namespace Ked.Presentation.Core
         LocalEulerAngles,
 
         /// <summary>
-        /// sizeDelta (크기 축). 초상 사이징만 쓴다 — 트윈이 없는 즉시 쓰기라
-        /// 장부에는 게시되지 않는다(PlacementTargetLedger.Publish가 거부한다).
+        /// sizeDelta (크기 축). 초상 사이징만 쓴다 — 트윈이 없는 즉시 쓰기다
+        /// (확정 쓰기 NodeTargetWriter는 받지 않는다).
         /// </summary>
         SizeDelta,
 
@@ -26,12 +26,12 @@ namespace Ked.Presentation.Core
     /// 목표 계산의 출력 단위 — 커맨드 하나가 노드 하나에 거는 끝값.
     ///
     /// 57곳에 흩어져 있던 "dest 계산" 관습을 타입 경계로 승격한 것.
-    /// 이 값이 세 갈래로 흐르고, 셋이 같은 값을 보므로
-    /// "재생 결과 = 정착 예약 = 정지 프레임"이 한 곳에서 갈라진다:
+    /// 이 값이 두 갈래로 흐르고, 둘이 같은 값을 보므로
+    /// "재생 결과 = 정지 프레임"이 한 곳에서 갈라진다:
     ///
-    ///   1. 장부 게시  : PlacementTargetLedger.Publish(target)
-    ///   2. 트윈 종점  : 호스트가 target.Value를 트윈 종점으로 (트윈은 시간의 세계라 호스트 몫)
-    ///   3. 상태 폴드  : target.ApplyTo(tree) — 정지 프레임 계산
+    ///   1. 트윈 종점 · 확정 : 호스트가 target.Value를 트윈 종점으로, 확정은 NodeTargetWriter.Write(target)로
+    ///                        (트윈은 시간의 세계라 호스트 몫 — 확정 쓰기는 아래 ApplyTo와 같은 규칙을 지난다)
+    ///   2. 상태 폴드        : target.ApplyTo(tree) — 정지 프레임 계산
     /// </summary>
     public readonly struct NodeTarget
     {
@@ -63,9 +63,6 @@ namespace Ked.Presentation.Core
 
         public static NodeTarget CanvasAlpha(string nodeKey, float alpha)
             => new(nodeKey, NodeTargetKind.CanvasAlpha, new Vec3(alpha, 0f, 0f));
-
-        /// <summary>같은 목표를 다른 키로. 호스트 장부가 참조에서 정한 키로 바꿔 싣는 용도다.</summary>
-        public NodeTarget WithNodeKey(string nodeKey) => new(nodeKey, Kind, Value);
 
         /// <summary>타깃을 상태 값에 적용한다. 스케일 z 보존 규약이 여기 산다.</summary>
         public RectNodeState ApplyTo(in RectNodeState state)

@@ -2,21 +2,8 @@ using System;
 
 namespace Ked.Presentation.Core
 {
-    // ─────────────────────────────────────────────────────────────────
     // 이징 순수 함수 — DOTween EaseManager.Evaluate의 코어 포팅.
-    //
-    // 형태 규약은 target-boundary.md 그대로: 순수, UnityEngine 타입 금지,
-    // 시간·랜덤·IO·전역 상태 없음. 같은 입력은 언제나 같은 출력.
-    //
-    // 수식은 DOTween 소스(EaseManager.cs · Bounce.cs · Flash.cs)를 식 단위로
-    // 옮긴 것이다 — 모양을 다듬으면 등가가 깨질 수 있어 일부러 원문 형태를
-    // 유지한다(compound assignment 포함). 등가의 심판은 EditMode 테스트
-    // EaseFunctionsGoldenTests다: DOTween에서 뽑아 굳혀 둔 골든 값
-    // (ExportedTuning/ease-golden.json)과 전 항목 × 257샘플 오차 < 1e-4를 고정한다.
-    //
-    // 호스트의 트윈(EasedTween)과 VnTool 프리뷰가 이 함수 하나를 쓴다 —
-    // 런타임은 DOTween을 걷었다(docs/PLAN_remove-dotween.md).
-    // ─────────────────────────────────────────────────────────────────
+    // 수식은 DOTween 소스(EaseManager.cs · Bounce.cs · Flash.cs)를 옮김.
     public static class EaseFunctions
     {
         /// <summary>DOTween.defaultEaseOvershootOrAmplitude와 같은 값. Back·Elastic·Flash가 쓴다.</summary>

@@ -20,7 +20,7 @@ public static partial class ValueScrub
     {
         ArgumentNullException.ThrowIfNull(spec);
         return spec.Choices.Count == 0
-            && spec.Kind is ArgKind.Duration or ArgKind.Distance or ArgKind.Angle or ArgKind.Scale or ArgKind.Number;
+            && spec.Kind is ArgKind.Duration or ArgKind.Distance or ArgKind.Angle or ArgKind.Scale or ArgKind.Number or ArgKind.Level;
     }
 
     /// <summary>
