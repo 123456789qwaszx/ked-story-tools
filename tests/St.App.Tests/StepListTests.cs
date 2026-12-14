@@ -48,12 +48,12 @@ public class StepListTests
             (MainWindow window, _, string settings) = Open();
             Assert.False(window.StepListOpen);
             Assert.Equal(0, window.ShownStepRows);
-            Assert.Equal("▸ 상세 목록 · 앵커 5 · 커맨드 3 · 접어 둔 것 1", window.StepListLabel);
+            Assert.Equal("앵커 5 · 커맨드 3 · 접어 둔 것 1", window.StepListLabel);
             RenderShots.Save(window, "r9-steps-closed");
 
             window.SetStepListOpen(true);
             Assert.Equal(window.ShownOutline!.Steps.Count, window.ShownStepRows);
-            Assert.StartsWith("▾ 상세 목록", window.StepListLabel);
+            Assert.Equal(MainWindow.BottomTab.Commands, window.ActiveTab);
             window.Close();
 
             Assert.True(ToolSettings.Load(settings).StepListOpen);

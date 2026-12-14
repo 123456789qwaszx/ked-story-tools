@@ -4,170 +4,252 @@ using St.Authoring.Editing;
 
 namespace St.Authoring.Reading;
 
-/// <summary>대본에서 읽은 끝값과 그 값을 마지막으로 바꾼 커맨드. 슬롯 키는 같은 인물의 여러 리그를 구분한다.</summary>
-public sealed record StageRow(string Target, string? Slot, string Value, LineRead Source, LineReadCommand Change)
+/// <summary>속성의 표시값, 이 값을 만든 원본, 현재 줄에 새로 넣을 커맨드와 초기 인자.</summary>
+public sealed record StageProperty(string Label, string Value, LineRead Source, LineReadCommand Change,
+    string Command, params string[] Arguments)
 {
-    public CommandAddress? Address => CommandAddress.Of(Source, Change);
+    // 첫 카메라 지시에서 건드리지 않은 축은 기본값이다.
+    public bool HasSource => !Command.StartsWith("shot_", StringComparison.Ordinal) ||
+        Command == Change.Name || Change.Name == "shot_reset_all" ||
+        (Change.Name == "shot_reset" && Command is "shot_zoom" or "shot_pan" or "shot_focus");
+    public CommandAddress? Address => HasSource ? CommandAddress.Of(Source, Change) : null;
 }
 
-/// <summary>
-/// 같은 장면 파일을 위에서부터 읽고 각 대사의 마지막 앵커까지 적용한 결과.
-/// 분기나 보간 중인 값을 추측하지 않는다. 슬롯 수명, 별칭, 포즈, 가시성, 카메라 축은 런타임 코어에 맡긴다.
-/// 표정과 배경 이미지 이름은 코어가 사이징에만 쓰고 보관하지 않으므로 별도로 기억한다.
-/// </summary>
+public enum StageTarget { Character, Background, Camera }
+
+public sealed record StageRow(string Target, string? Slot, StageTarget Kind, IReadOnlyList<StageProperty> Properties)
+{
+    public StageProperty? Find(string label) => Properties.FirstOrDefault(p => p.Label == label);
+    public bool Visible => Find("불투명도")?.Value != "0%";
+}
+
+public sealed record StageSnapshot(IReadOnlyList<StageRow> Before, IReadOnlyList<StageRow> After,
+    IReadOnlyList<StageRow> Removed)
+{
+    public static readonly StageSnapshot Empty = new([], [], []);
+
+    public StageRow? Previous(StageRow row) => Before.FirstOrDefault(r => r.Slot == row.Slot && r.Kind == row.Kind);
+
+    public bool Changed(StageRow row, StageProperty property)
+        => property.HasSource && (Previous(row) is not { } old || old.Target != row.Target
+            || old.Find(property.Label)?.Value != property.Value);
+}
+
+/// <summary>같은 파일의 줄을 앵커 순서로 접는다. 줄 사이에는 달라진 슬롯만 새로 만든다.</summary>
 public sealed class StageHistory
 {
-    private readonly Dictionary<LineRead, IReadOnlyList<StageRow>> _after = [];
-
-    public IReadOnlyList<StageRow> After(LineRead line) => _after.GetValueOrDefault(line) ?? [];
+    private readonly Dictionary<LineRead, StageSnapshot> _lines = [];
+    public StageSnapshot At(LineRead line) => _lines.GetValueOrDefault(line) ?? StageSnapshot.Empty;
+    public IReadOnlyList<StageRow> After(LineRead line) => At(line).After;
 
     public StageHistory(YarnFileRead file)
     {
-        var tuning = BuiltinTuning.Reducer;
-        var state = StageReducer.CreateInitialState(tuning);
-        Dictionary<string, StageRow> rows = new(StringComparer.Ordinal);
-        // Unity CastRegistry는 같은 인물을 여러 슬롯에 남겨 둔다. 코어의 역조회는 가장 최근 슬롯만 가리킨다.
-        Dictionary<string, string> characters = new(StringComparer.Ordinal);
-        Dictionary<string, string> faces = new(StringComparer.Ordinal);
-        Dictionary<string, string> backgrounds = new(StringComparer.Ordinal);
-        StageRow? camera = null;
-        IReadOnlyList<StageRow> snapshot = [];
-
+        var fold = new Fold();
+        IReadOnlyList<StageRow> before = [];
         foreach (var line in file.Lines)
         {
-            bool changed = false;
-            // 앵커 자체의 순서를 따른다. 원문에서 start가 in보다 먼저 적혀 있을 수도 있다.
-            foreach (var command in line.Immediate.Concat(line.Steps.SelectMany(step => step.Commands)))
+            fold.Removed.Clear();
+            foreach (var cmd in line.Immediate.Concat(line.Steps.SelectMany(s => s.Commands)))
             {
-                string name = command.Name;
-                bool shot = name is "shot_zoom" or "shot_pan" or "shot_track" or "shot_focus" or "shot_roll"
-                    or "shot_dolly" or "shot_reset" or "shot_reset_all";
-                bool overlay = name is "cutin_open" or "cutin_close" or "popup" or "popup_close"
-                    or "insert_close" or "bigcard_open" or "bigcard_close";
-                if (!shot && !overlay && name is not ("slot" or "actor" or "cast" or "pose" or "face" or "face_swap"
-                    or "fade" or "fade_in" or "fade_out" or "bg_spawn" or "bg_sprite" or "bg_fade_in" or "bg_fade_out"))
-                {
-                    continue;
-                }
-
-                StageCommand cmd = new(name, command.Args);
-                int errors = state.Unhandled.Count;
-                // cast 자체가 캐릭터 → 슬롯 대응을 바꿀 수 있어 먼저 대상을 푼다.
-                string key = cmd.Arg(0);
-                if (!shot && !overlay && name is not ("slot" or "bg_spawn" or "actor"))
-                {
-                    state.TryResolveSlot(key, out key);
-                }
-                state = StageReducer.Apply(state, cmd, tuning);
-                if (shot)
-                {
-                    string value = CameraText(state.Shot);
-                    if (errors == state.Unhandled.Count && camera?.Value != value)
-                    {
-                        camera = new StageRow("카메라", null, value, line, command);
-                        changed = true;
-                    }
-                    continue;
-                }
-
-                if (overlay)
-                {
-                    foreach (string gone in rows.Keys.Where(k => !state.HasSlot(k)).ToArray())
-                    {
-                        rows.Remove(gone);
-                        characters.Remove(gone);
-                        faces.Remove(gone);
-                        backgrounds.Remove(gone);
-                        changed = true;
-                    }
-                    continue;
-                }
-
-                if (name == "actor" || !state.HasSlot(key))
-                {
-                    continue;
-                }
-
-                switch (name)
-                {
-                    case "cast" when !string.IsNullOrEmpty(cmd.Arg(1)):
-                        backgrounds.Remove(key);
-                        characters[key] = cmd.Arg(1);
-                        faces[key] = cmd.Arg(3, "1");
-                        break;
-                    case "face" or "face_swap" when !string.IsNullOrEmpty(cmd.Arg(1)):
-                        faces[key] = cmd.Arg(1);
-                        break;
-                    case "bg_spawn":
-                        characters.Remove(key);
-                        faces.Remove(key);
-                        backgrounds[key] = cmd.Arg(1, "미지정");
-                        break;
-                    case "bg_sprite" when backgrounds.ContainsKey(key):
-                        backgrounds[key] = cmd.Arg(1, "미지정");
-                        break;
-                    case "slot":
-                        backgrounds.Remove(key);
-                        break;
-                }
-
-                string target, description;
-                if (characters.TryGetValue(key, out string? character))
-                {
-                    target = character;
-                    description = $"포즈 {state.GetVariant(key)} · 표정 {faces.GetValueOrDefault(key, "—")}";
-                }
-                else if (backgrounds.TryGetValue(key, out string? sprite))
-                {
-                    target = "배경";
-                    description = sprite;
-                }
-                else
-                {
-                    changed |= rows.Remove(key);
-                    continue;
-                }
-
-                float alpha = state.GetAlpha(StageState.NodeKeyOf(key, NodeTargets.PortraitParentNodeId));
-                description += alpha <= 0 ? " · 숨김" : alpha < 1 ? $" · {alpha:P0}" : "";
-                if (!rows.TryGetValue(key, out var old) || old.Target != target || old.Value != description)
-                {
-                    rows[key] = new StageRow(target, key, description, line, command);
-                    changed = true;
-                }
+                fold.Apply(line, cmd);
             }
-
-            if (changed)
-            {
-                List<StageRow> next = [.. rows.Values.OrderBy(row => row.Target == "배경")];
-                if (camera is not null)
-                {
-                    next.Add(camera);
-                }
-                snapshot = next;
-            }
-            _after[line] = snapshot;
+            var after = fold.Rows.Values.OrderBy(r => r.Kind).ToArray();
+            // 같은 줄에서 걷었다 다시 세운 대상은 최종값으로 한 번만 비교한다.
+            var removed = fold.Removed.Where(r => before.Any(b => b.Slot == r.Slot)
+                && !after.Any(a => a.Slot == r.Slot)).DistinctBy(r => r.Slot).ToArray();
+            _lines[line] = new StageSnapshot(before, after, removed);
+            before = after;
         }
     }
 
-    private static string CameraText(ShotIntentState shot)
+    private static string N(float value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string U(float value) => UnitToken.FormatUnits(value, BuiltinTuning.Reducer.ReferenceStageWidth) + "u";
+    private static string XY(Vec2 point) => $"X {U(point.X)}  Y {U(point.Y)}";
+
+    private sealed class Fold
     {
-        List<string> parts = [];
-        static string Number(float n) => n.ToString("0.###", CultureInfo.InvariantCulture);
-        static string U(float n) => UnitToken.FormatUnits(n, BuiltinTuning.Reducer.ReferenceStageWidth) + "u";
-        void Pair(string label, Vec2 v)
+        private StageState _state = StageReducer.CreateInitialState(BuiltinTuning.Reducer);
+        // Unity CastRegistry는 같은 인물의 여러 바인딩을 유지한다. 코어의 인물 역조회는 가장 최근 슬롯만 가리킨다.
+        private readonly Dictionary<string, string> _cast = [];
+        private readonly Dictionary<string, string> _faces = [];
+        private readonly Dictionary<string, string> _backgrounds = [];
+        private readonly Dictionary<string, float> _depth = [];
+        public Dictionary<string, StageRow> Rows { get; } = [];
+        public List<StageRow> Removed { get; } = [];
+
+        public void Apply(LineRead line, LineReadCommand c)
         {
-            if (v != Vec2.Zero)
+            string name = c.Name;
+            bool camera = name is "shot_zoom" or "shot_pan" or "shot_focus" or "shot_track" or "shot_dolly"
+                or "shot_roll" or "shot_reset" or "shot_reset_all";
+            bool overlay = name is "cutin_open" or "cutin_close" or "popup" or "popup_close" or "insert_close"
+                or "bigcard_open" or "bigcard_close";
+            if (!camera && !overlay && name is not ("slot" or "actor" or "cast" or "pose" or "face" or "face_swap"
+                or "fade" or "fade_in" or "fade_out" or "bg_spawn" or "bg_sprite" or "bg_fade_in" or "bg_fade_out"
+                or "place" or "left" or "right" or "up" or "down" or "move_reset" or "depth"
+                or "focus_scale" or "focus_move" or "focus_reset" or "focus_rotate" or "char_scale_to"
+                or "bg_move" or "bg_scale"))
             {
-                parts.Add($"{label} X {U(v.X)} Y {U(v.Y)}");
+                return;
+            }
+
+            StageCommand cmd = new(name, c.Args);
+            string key = cmd.Arg(0);
+            if (!camera && !overlay && name is not ("slot" or "bg_spawn" or "actor")
+                && !_state.TryResolveSlot(key, out key))
+            {
+                return;
+            }
+
+            // 깊이는 숫자 자체가 저작값이다. 그림 치수나 프로젝트의 깊이 곡선 없이도 읽을 수 있다.
+            int errors = _state.Unhandled.Count;
+            if (name == "depth")
+            {
+                if (!NumberToken.TryParseFloat(cmd.Arg(1), out float level)) return;
+                _depth[key] = level;
+            }
+            else
+            {
+                _state = StageReducer.Apply(_state, cmd, BuiltinTuning.Reducer);
+            }
+            if (camera)
+            {
+                if (_state.Unhandled.Count == errors) Camera(line, c);
+                return;
+            }
+            if (overlay)
+            {
+                foreach (string gone in _depth.Keys.Where(k => !_state.HasSlot(k)).ToArray())
+                {
+                    _depth.Remove(gone);
+                    _cast.Remove(gone);
+                    _faces.Remove(gone);
+                    _backgrounds.Remove(gone);
+                    Remove(gone, line, c);
+                }
+                return;
+            }
+            if (name == "actor" || !_state.HasSlot(key)) return;
+
+            switch (name)
+            {
+                case "slot":
+                case "bg_spawn":
+                    bool bg = name == "bg_spawn";
+                    _depth[key] = NumberToken.TryParseFloat(cmd.Arg(bg ? 3 : 2), out float start)
+                        ? start : bg ? DepthLevelLabels.Far : DepthLevelLabels.Mid;
+                    if (bg)
+                    {
+                        _cast.Remove(key);
+                        _faces.Remove(key);
+                        _backgrounds[key] = cmd.Arg(1, "미지정");
+                    }
+                    else _backgrounds.Remove(key);
+                    break;
+                case "cast" when !string.IsNullOrEmpty(cmd.Arg(1)):
+                    _backgrounds.Remove(key);
+                    _cast[key] = cmd.Arg(1);
+                    _faces[key] = cmd.Arg(3, "1");
+                    break;
+                case "face" or "face_swap" when !string.IsNullOrEmpty(cmd.Arg(1)):
+                    _faces[key] = cmd.Arg(1);
+                    break;
+                case "bg_sprite" when _backgrounds.ContainsKey(key):
+                    _backgrounds[key] = cmd.Arg(1, "미지정");
+                    break;
+            }
+            Slot(line, c, key);
+        }
+
+        private void Remove(string key, LineRead line, LineReadCommand c)
+        {
+            if (Rows.Remove(key, out var previous))
+            {
+                Removed.Add(previous with { Properties = [new("등장", "퇴장", line, c, "")] });
             }
         }
-        if (shot.Dolly != 0) parts.Add($"달리 {Number(shot.Dolly)}");
-        Pair("트랙", shot.Track);
-        if (shot.Zoom != 0) parts.Add($"줌 {Number(shot.Zoom)}");
-        Pair("팬", shot.PanInRigSpace);
-        Pair("초점", shot.FocusPointInRigSpace);
-        if (shot.Roll != 0) parts.Add($"롤 {Number(shot.Roll)}°");
-        return parts.Count == 0 ? "기본 구도" : string.Join(" · ", parts);
+
+        private void Slot(LineRead line, LineReadCommand c, string key)
+        {
+            StageProperty Prop(string label, string text, string command, params string[] args)
+                => new(label, text, line, c, command, [key, .. args]);
+            RectNodeState Node(string id) => _state.Nodes.GetState(StageState.NodeKeyOf(key, id));
+            string Percentage(float scale) => N(scale * 100f) + "%";
+
+            var fields = new List<StageProperty>();
+            var track = Node(NodeTargets.SlotTrackNodeId).AnchoredPosition;
+            var move = Node(NodeTargets.SlotMoveXNodeId).AnchoredPosition + Node(NodeTargets.SlotMoveYNodeId).AnchoredPosition;
+            var focus = Node(NodeTargets.FocusTrackNodeId);
+            float scale = Node(NodeTargets.FocusScaleNodeId).LocalScale.X;
+            float acting = Node("CharacterPortrait_ActingScale").LocalScale.X;
+            float alpha = _state.GetAlpha(StageState.NodeKeyOf(key, NodeTargets.PortraitParentNodeId));
+            bool background = _backgrounds.TryGetValue(key, out string? image);
+            string target = _cast.GetValueOrDefault(key) ?? (background ? "배경" : "빈 슬롯");
+            if (background)
+            {
+                fields.Add(Prop("배경", image!, "bg_sprite", image!));
+                fields.Add(Prop("위치", XY(track), "bg_move", "0u", "0u"));
+                fields.Add(Prop("크기", Percentage(acting), "bg_scale", N(acting)));
+            }
+            else
+            {
+                if (_cast.ContainsKey(key))
+                {
+                    string pose = _state.GetVariant(key);
+                    string face = _faces[key];
+                    fields.Add(Prop("표정", face, "face", face));
+                    fields.Add(Prop("포즈", pose, "pose", pose));
+                }
+                fields.Add(Prop("위치", XY(track + move), "place", U(track.X), U(track.Y)));
+                fields.Add(Prop("기본 위치", XY(track), "place", U(track.X), U(track.Y)));
+                fields.Add(Prop("누적 이동", XY(move), "move_reset"));
+                fields.Add(Prop("크기", Percentage(scale), "focus_scale", N(scale)));
+                fields.Add(Prop("연기 배율", Percentage(acting), "char_scale_to", N(acting)));
+                fields.Add(Prop("포커스 위치", XY(focus.AnchoredPosition), "focus_move",
+                    U(focus.AnchoredPosition.X), U(focus.AnchoredPosition.Y)));
+                float angle = Node(NodeTargets.FocusRotationNodeId).LocalEulerAngles.Z;
+                fields.Add(Prop("포커스 회전", N(angle) + "°", "focus_rotate", N(angle)));
+            }
+            string depth = N(_depth[key]);
+            fields.Add(Prop("깊이", depth, "depth", depth));
+            fields.Add(Prop("불투명도", Percentage(alpha), background ? alpha > 0 ? "bg_fade_out" : "bg_fade_in" : "fade",
+                background ? [] : [N(alpha)]));
+            Save(new StageRow(target, key, background ? StageTarget.Background : StageTarget.Character, fields));
+        }
+
+        private void Camera(LineRead line, LineReadCommand c)
+        {
+            var shot = _state.Shot;
+            StageProperty Pair(string label, Vec2 point, string command)
+                => new(label, XY(point), line, c, command, U(point.X), U(point.Y));
+            StageProperty Number(string label, float value, string command)
+                => new(label, N(value), line, c, command, N(value));
+            Save(new StageRow("카메라", null, StageTarget.Camera,
+            [
+                Number("달리", shot.Dolly, "shot_dolly"),
+                Pair("트랙", shot.Track, "shot_track"),
+                Number("줌", shot.Zoom, "shot_zoom"),
+                Pair("팬", shot.PanInRigSpace, "shot_pan"),
+                Pair("초점", shot.FocusPointInRigSpace, "shot_focus"),
+                Number("롤", shot.Roll, "shot_roll"),
+            ]));
+        }
+
+        private void Save(StageRow row)
+        {
+            string key = row.Slot ?? "";
+            if (Rows.TryGetValue(key, out var previous) && previous.Kind == row.Kind)
+            {
+                var fields = row.Properties.Select(field =>
+                {
+                    var old = previous.Find(field.Label);
+                    bool recast = field.Label is "포즈" or "표정" && previous.Target != row.Target;
+                    if (old == null || recast || (!old.HasSource && field.HasSource)) return field;
+                    return old.Value == field.Value && old.Arguments.SequenceEqual(field.Arguments) ? old : field;
+                }).ToArray();
+                row = row with { Properties = fields };
+            }
+            Rows[key] = row;
+        }
     }
 }

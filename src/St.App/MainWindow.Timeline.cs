@@ -83,7 +83,7 @@ public partial class MainWindow
     internal const double DefaultTimelineHeight = 220;
 
     /// <summary>펼친 타임라인의 최소 높이 — 머리와 눈금 · 트랙 한둘.</summary>
-    internal const double TimelineMin = 96;
+    internal const double TimelineMin = 132;
 
     /// <summary>타임라인을 펼쳐도 위의 대사 칸이 남기는 최소 높이 — 대사가 두 줄은 보인다.</summary>
     internal const double ScriptMin = 96;
@@ -207,7 +207,7 @@ public partial class MainWindow
         Grid.SetRow(LineScroll, 1);
         Grid.SetRow(_timelineSplitter, 2);
 
-        Control panel = BuildTimelinePanel();
+        Control panel = BuildBottomDock(BuildTimelinePanel());
         Grid.SetRow(panel, 3);
         grid.Children.Add(bar);
         grid.Children.Add(LineScroll);
@@ -338,7 +338,6 @@ public partial class MainWindow
         ToolTip.SetTip(_timelineCaption, "기준 속도의 보통 재생에서만 참이다 — 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림");
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
-        DockPanel.SetDock(_timelineFold, Dock.Left);
         DockPanel.SetDock(_timingPlay, Dock.Left);
         DockPanel.SetDock(_addLink, Dock.Left);
         DockPanel.SetDock(_speedRow, Dock.Right);
@@ -347,7 +346,6 @@ public partial class MainWindow
         _addLink.IsVisible = false;
         _addLink.Click += (_, _) => OpenAdd();
         _bodyAddLink.Click += (_, _) => OpenAdd();
-        head.Children.Add(_timelineFold);
         head.Children.Add(_timingPlay);
         // 고른 낱말이 길어도 속도 입력 칸의 폭을 먼저 확보한다.
         head.Children.Add(_speedRow);
@@ -364,9 +362,7 @@ public partial class MainWindow
 
         return new Border
         {
-            Padding = new Thickness(18, 6, 18, 8),
-            BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(16, 2, 16, 6),
             Background = Palette.Panel,
             Child = new DockPanel { Children = { head, _motionCaption, _timelinePan, _timelineScroll } },
         };
@@ -633,14 +629,14 @@ public partial class MainWindow
 
     private void RefreshTimelineHead()
     {
-        _timelineFold.Content = TimelineCollapsed ? "▸ 타임라인" : "▾ 타임라인";
+        _timelineFold.Content = TimelineCollapsed ? "▸" : "▾";
         string needle = TimelinePlayhead is { } at && ShownTimeline is { } current
             ? $"바늘 {current.DisplayTime(at)} · " : string.Empty;
         _timelineCaption.Text = ShownTimeline is { } timeline
             ? $"{needle}줄의 길이 {TimeText.Format(timeline.Ready)}{(TimelineCollapsed ? string.Empty : " · 기준 속도의 보통 재생 · 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림")}"
             : TimelineCollapsed ? string.Empty : "줄을 고르면 선다";
 
-        ToolTip.SetTip(_timelineFold, $"타임라인을 접고 편다 — 위의 가름대를 끌어 높이를 바꾼다.\n{_timelineCaption.Text}");
+        ToolTip.SetTip(_timelineFold, $"하단 패널을 접고 편다 — 위의 가름대를 끌어 높이를 바꾼다.\n{_timelineCaption.Text}");
 
         if (!_speed.IsFocused)
         {
@@ -652,6 +648,7 @@ public partial class MainWindow
     internal void SetTimelineCollapsed(bool collapsed)
     {
         TimelineCollapsed = collapsed;
+        _dockBody.IsVisible = !collapsed;
         _timelineScroll.IsVisible = !collapsed;
         _speedRow.IsVisible = !collapsed;
         _motionCaption.IsVisible = !collapsed && ShownMotion is not null;

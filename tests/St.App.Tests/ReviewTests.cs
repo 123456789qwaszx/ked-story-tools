@@ -106,8 +106,10 @@ public class ReviewTests
                 window.SetKinds(CommandKind.Camera);
                 window.SelectLine("c");
                 window.SetStageOpen(true);
+                window.SetStageMode(MainWindow.StageView.All);
+                window.SetTimelineHeight(540);
                 NarrowTests.Settle(window);
-                Assert.Contains(window.ShownStage, r => r.Value.Contains("표정 04"));
+                Assert.Contains(window.ShownStage, r => r.Find("표정")?.Value == "04");
                 var link = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "↖ 002");
                 Click(window, link);
                 Assert.Equal("b", window.SelectedLine?.Id);
@@ -115,7 +117,7 @@ public class ReviewTests
                 Assert.Equal(Script, File.ReadAllText(path));
                 File.WriteAllText(path, Script.Replace("face s1 04", "face s1 07"));
                 window.RefreshFromDisk();
-                Assert.Contains(window.ShownStage, r => r.Value.Contains("표정 07"));
+                Assert.Contains(window.ShownStage, r => r.Find("표정")?.Value == "07");
                 window.SetStageOpen(false);
                 Assert.Empty(window.ShownStage);
             }

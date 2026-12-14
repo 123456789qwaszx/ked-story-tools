@@ -44,18 +44,26 @@ public class StageHistoryTests
         var file = YarnLineReader.ReadFile(Script, "stage.yarn", StageCommandSpecTable.Default);
         var history = new StageHistory(file);
         var first = history.After(file.Lines[0]);
-        Assert.Equal("포즈 a · 표정 04", first.Single(r => r.Slot == "a").Value);
-        Assert.Equal("포즈 b · 표정 08 · 숨김", first.Single(r => r.Slot == "b").Value);
+        Assert.Equal("a", first.Single(r => r.Slot == "a").Find("포즈")!.Value);
+        Assert.Equal("04", first.Single(r => r.Slot == "a").Find("표정")!.Value);
+        var b = first.Single(r => r.Slot == "b");
+        Assert.False(b.Visible);
+        Assert.Equal("b", b.Find("포즈")!.Value);
+        Assert.Equal("08", b.Find("표정")!.Value);
+        Assert.Equal("cutin_close", Assert.Single(history.At(file.Lines[2]).Removed).Properties.Single().Change.Name);
         var third = history.After(file.Lines[2]);
         Assert.DoesNotContain(third, r => r.Slot == "b");
-        Assert.Equal("day", third.Single(r => r.Slot == "bg").Value);
+        Assert.Equal("day", third.Single(r => r.Slot == "bg").Find("배경")!.Value);
         var lead = third.Single(r => r.Slot == "a");
-        Assert.Equal("포즈 c · 표정 02", lead.Value);
-        Assert.Same(file.Lines[1], lead.Source);
-        Assert.Equal("face_swap", lead.Change.Name);
+        Assert.Equal("c", lead.Find("포즈")!.Value);
+        Assert.Equal("02", lead.Find("표정")!.Value);
+        Assert.Equal("pose", lead.Find("포즈")!.Change.Name);
+        Assert.Same(file.Lines[1], lead.Find("표정")!.Source);
+        Assert.Equal("face_swap", lead.Find("표정")!.Change.Name);
         var last = history.After(file.Lines[3]).Single(r => r.Slot == "a");
         Assert.Equal("dain", last.Target);
-        Assert.Equal("포즈 a · 표정 1", last.Value);
+        Assert.Equal("a", last.Find("포즈")!.Value);
+        Assert.Equal("1", last.Find("표정")!.Value);
     }
 
     [Fact]
@@ -83,9 +91,56 @@ public class StageHistoryTests
         var file = YarnLineReader.ReadFile(Script, "stage.yarn", StageCommandSpecTable.Default);
         var history = new StageHistory(file);
         StageRow Shot(int i) => history.After(file.Lines[i]).Single(r => r.Target == "카메라");
-        Assert.Contains("줌 3", Shot(1).Value);
-        Assert.Equal("달리 2 · 트랙 X -0.75u Y 0u", Shot(2).Value);
-        Assert.Equal("기본 구도", Shot(3).Value);
-        Assert.Equal("last/start/camera/0", Shot(3).Address.ToString());
+        Assert.Null(Shot(0).Find("줌")!.Address);
+        Assert.False(history.At(file.Lines[0]).Changed(Shot(0), Shot(0).Find("줌")!));
+        Assert.Equal("3", Shot(1).Find("줌")!.Value);
+        Assert.Equal("2", Shot(2).Find("달리")!.Value);
+        Assert.Equal("X -0.75u  Y 0u", Shot(2).Find("트랙")!.Value);
+        Assert.Equal("shot_track", Shot(2).Find("트랙")!.Change.Name);
+        Assert.Equal("shot_reset", Shot(2).Find("줌")!.Change.Name);
+        Assert.Equal("0", Shot(3).Find("달리")!.Value);
+        Assert.Equal("X 0u  Y 0u", Shot(3).Find("트랙")!.Value);
+        Assert.Equal("last/start/camera/0", Shot(3).Find("트랙")!.Address.ToString());
+    }
+
+    [Fact]
+    public void 위치와_크기와_깊이는_각각_이전값과_출처를_기억한다()
+    {
+        const string script = """
+            title: Market
+            ---
+            <<at start slot s stage00 12>>
+            <<at start cast s dain a 02>>
+            <<at start place s 3u 1u>>
+            <<at start focus_scale s 0.95>>
+            첫 줄 #line:a
+            <<at start left s 2.7u>>
+            <<at start up s 1u>>
+            <<at start depth s 16>>
+            <<at start face s 04>>
+            둘째 줄 #line:b
+            <<at start move_reset s>>
+            <<at start face s 06>>
+            <<at end face s 04>>
+            셋째 줄 #line:c
+            ===
+            """;
+        var file = YarnLineReader.ReadFile(script);
+        var history = new StageHistory(file);
+        var step = history.At(file.Lines[1]);
+        var row = Assert.Single(step.After);
+        Assert.Equal("12", Assert.Single(step.Before).Find("깊이")!.Value);
+        Assert.Equal("16", row.Find("깊이")!.Value);
+        Assert.Equal("95%", row.Find("크기")!.Value);
+        Assert.Equal("X 0.3u  Y 2u", row.Find("위치")!.Value);
+        Assert.Equal("place", row.Find("기본 위치")!.Change.Name);
+        Assert.Equal("up", row.Find("위치")!.Change.Name);
+        Assert.True(step.Changed(row, row.Find("위치")!));
+        Assert.False(step.Changed(row, row.Find("크기")!));
+        var reset = history.At(file.Lines[2]);
+        var last = Assert.Single(reset.After);
+        Assert.Equal("X 3u  Y 1u", last.Find("위치")!.Value);
+        Assert.Equal("move_reset", last.Find("위치")!.Change.Name);
+        Assert.False(reset.Changed(last, last.Find("표정")!));
     }
 }

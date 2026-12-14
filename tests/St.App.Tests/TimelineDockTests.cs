@@ -78,8 +78,9 @@ public class TimelineDockTests
             (MainWindow window, _, _) = Open();
             ScrollViewer scroll = window.LineScroll;
 
-            // 대사 칸이 굴릴 만큼 길어야 이 시험이 뜻이 있다 — 상세 목록을 편다(§2.22 ⑤ — 처음은 접혀 있다).
-            window.SetStepListOpen(true);
+            // 커맨드 목록은 이제 대사와 독립적으로 굴린다.
+            window.SetContinuousView(true);
+            window.Height = 480;
             Settle(window);
             Assert.True(scroll.Extent.Height > scroll.Viewport.Height + 20, $"대사 칸이 짧다 — {scroll.Extent.Height} / {scroll.Viewport.Height}");
             Point before = InWindow(window, window.TimelineHost, default);

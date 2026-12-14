@@ -44,6 +44,7 @@ public sealed class ToolSettings
     public Dictionary<string, LineMark> LineMarks { get; set; } = [];
 
     public bool StageSummaryOpen { get; set; }
+    public int StageFilter { get; set; }
 
     // 대사 본문 옆의 표시 항목. 찾기 목록의 ShowSpeaker와 트랙 필터는 독립이다.
     public bool ShowLineNumbers { get; set; } = true;
@@ -62,7 +63,7 @@ public sealed class ToolSettings
     /// <summary>에피소드 전체를 이어서 표시한다. 처음은 한 줄 보기.</summary>
     public bool ContinuousView { get; set; }
 
-    /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 낱말 · 타임라인 · 속성 창으로 고친다.</summary>
+    /// <summary>하단에서 커맨드 목록을 선택했는지 기억한다.</summary>
     public bool StepListOpen { get; set; }
 
     /// <summary>줄을 찾는 범위(docs/PLAN.md §2.17 L2 · §2.23) — 처음은 챕터.</summary>
