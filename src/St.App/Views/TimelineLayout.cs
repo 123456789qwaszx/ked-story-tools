@@ -49,7 +49,7 @@ internal sealed class TimelineLayout
     private const double PinGap = 3;
     public const double RightMargin = 28;
 
-    /// <summary>길이를 모르는 커맨드(표정 · 이모지 · 모션 파일에 없는 모션)를 그리는 점의 폭.</summary>
+    /// <summary>즉시 실행하거나 길이를 모르는 커맨드의 표시 폭. 실제 시간은 늘어나지 않는다.</summary>
     public const double PointWidth = LaneHeight - 4;
     private readonly List<(CommandKind Kind, string Name, double Top)> _rows = [];
     public IReadOnlyList<(CommandKind Kind, string Name, double Top)> Rows => _rows;
@@ -160,7 +160,7 @@ internal sealed class TimelineLayout
                     TimelineBar bar = timeline.Bars[index];
                     (double left, double right) = BarSpan(bar);
                     int lane = ends.FindIndex(first, end => end <= left + 0.5);
-                    if (bar.Duration is null && labelWidths?.TryGetValue(bar.Address, out double widthOfLabel) == true)
+                    if (IsPoint(bar) && labelWidths?.TryGetValue(bar.Address, out double widthOfLabel) == true)
                     {
                         _pointLabels[index] = widthOfLabel;
                         right += 3 + widthOfLabel;
@@ -278,7 +278,7 @@ internal sealed class TimelineLayout
     public (double Top, double Height) Track(CommandKind kind)
         => _tracks.TryGetValue(kind, out (double Top, int Lanes) track) ? (track.Top, track.Lanes * LaneHeight) : (TracksTop, 0);
 
-    /// <summary>막대의 자리. 길이를 모르면 점의 폭이다. 트랙에 없는 종류면 빈 자리.</summary>
+    /// <summary>막대의 자리. 길이가 0이거나 미상이면 점의 폭이다. 트랙에 없는 종류면 빈 자리.</summary>
     public Rect BarRect(int index)
     {
         TimelineBar bar = Timeline.Bars[index];
@@ -340,7 +340,8 @@ internal sealed class TimelineLayout
                 }
 
                 TimelineBar bar = Timeline.Bars[i];
-                bool edge = bar.Resizable && bar.Duration is not null && point.X >= rect.Right - Math.Min(EdgeGrip, rect.Width / 3);
+                bool edge = bar.Resizable && bar.Duration is not null && point.X <= rect.Right + 1
+                    && point.X >= rect.Right - Math.Min(EdgeGrip, rect.Width / 3);
                 return new TimelineHit(edge ? TimelineHitKind.BarEnd : TimelineHitKind.Bar, i);
             }
         }
@@ -357,9 +358,23 @@ internal sealed class TimelineLayout
         return TimelineHit.None;
     }
 
+    public static bool IsPoint(TimelineBar bar) => bar.Duration is null or 0f;
+
+    // 바늘과 눈금은 같은 원점에서 프레임에 맞춘다. 음수는 표시할 때만 쓰고 재생은 줄 도착부터 센다.
+    public float ScrubTime(double x)
+    {
+        float time = Seconds(x);
+        if (time <= 0f)
+        {
+            return 0f;
+        }
+        float frame = MathF.Round(Timeline.FromDialogueStart(time) * DurationToken.FramesPerSecond);
+        return Math.Clamp(Timeline.DialogueStart + frame / DurationToken.FramesPerSecond, 0f, Span);
+    }
+
     private (double Left, double Right) BarSpan(TimelineBar bar)
     {
         double left = X(bar.Start);
-        return (left, left + (bar.Duration is { } length ? Math.Max(1, length * PixelsPerSecond) : PointWidth));
+        return (left, left + (bar.Duration is > 0f ? Math.Max(1, bar.Duration.Value * PixelsPerSecond) : PointWidth));
     }
 }

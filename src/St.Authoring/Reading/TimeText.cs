@@ -24,7 +24,7 @@ public static class TimeText
         float frames = seconds * DurationToken.FramesPerSecond;
         float rounded = MathF.Round(frames);
 
-        return rounded >= 1f && MathF.Abs(frames - rounded) < 0.001f
+        return MathF.Abs(rounded) >= 1f && MathF.Abs(frames - rounded) < 0.001f
             ? $"{text} · {rounded.ToString("0", CultureInfo.InvariantCulture)}fr"
             : text;
     }

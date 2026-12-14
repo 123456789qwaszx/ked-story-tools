@@ -328,7 +328,7 @@ public partial class MainWindow
         ToolTip.SetTip(_speed, "타자기의 기준 속도(초당 글자 수) — 글이 쳐지는 구간의 어림에 쓴다. 적고 Enter. 이 대본에 기억해 둔다");
 
         Button help = BuildTimingOptions();
-        ToolTip.SetTip(help, "눈금 단위 · 스냅 설정\n" + TimelineHelp);
+        ToolTip.SetTip(help, "대사 시작이 0입니다. 음수는 대사창이 열리기 전입니다.\n눈금 단위 · 스냅 설정\n" + TimelineHelp);
         // 좁은 창에서도 넘치지 않게 짧게 — 「[20] 자/초」. 뜻은 칸의 툴팁에(§2.21 W3).
         _speedRow.Children.Add(_speed);
         _speedRow.Children.Add(new TextBlock { Text = "자/초", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
@@ -634,7 +634,8 @@ public partial class MainWindow
     private void RefreshTimelineHead()
     {
         _timelineFold.Content = TimelineCollapsed ? "▸ 타임라인" : "▾ 타임라인";
-        string needle = TimelinePlayhead is { } at ? $"바늘 {TimeText.Format(at)} · " : string.Empty;
+        string needle = TimelinePlayhead is { } at && ShownTimeline is { } current
+            ? $"바늘 {current.DisplayTime(at)} · " : string.Empty;
         _timelineCaption.Text = ShownTimeline is { } timeline
             ? $"{needle}줄의 길이 {TimeText.Format(timeline.Ready)}{(TimelineCollapsed ? string.Empty : " · 기준 속도의 보통 재생 · 점선의 앵커와 그 뒤는 글의 속도로 셈한 어림")}"
             : TimelineCollapsed ? string.Empty : "줄을 고르면 선다";

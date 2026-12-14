@@ -41,12 +41,20 @@ public sealed class LineTimeline
         Anchors = anchors;
         Bars = bars;
         Reveals = table.Reveals.Select(r => (r.At, r.Visible)).ToArray();
+        DialogueStart = anchors.FirstOrDefault(a => a.Kind == LineAnchorKind.Start)?.Open ?? 0f;
         TypingStart = table.TypingStart;
         TypingEnd = table.TypingEnd;
         Ready = table.Ready;
     }
 
     public LineRead Line { get; }
+
+    /// <summary>대사창이 열리는 시각. 화면에서만 이 지점을 0으로 삼는다. 첫 글자와는 다를 수 있다.</summary>
+    public float DialogueStart { get; }
+
+    public float FromDialogueStart(float time) => time - DialogueStart;
+
+    public string DisplayTime(float time) => TimeText.Format(FromDialogueStart(time));
 
     /// <summary>앵커 — 열리는 차례. 커맨드도 간격도 없는 표지는 들지 않는다(재생에서 서지 않는다).</summary>
     public IReadOnlyList<TimelineAnchor> Anchors { get; }

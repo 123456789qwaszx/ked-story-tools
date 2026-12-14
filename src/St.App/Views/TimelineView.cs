@@ -106,9 +106,9 @@ internal sealed class TimelineView : Control
         _anchor = anchor;
         _labels = labels ?? new Dictionary<CommandAddress, string>();
         _labelWidths.Clear();
-        foreach (TimelineBar point in timeline?.Bars.Where(b => b.Duration is null) ?? [])
+        foreach (TimelineBar point in timeline?.Bars.Where(TimelineLayout.IsPoint) ?? [])
         {
-            _labelWidths[point.Address] = Math.Min(PointLabelMax, MeasureLabel(LabelOf(point)));
+            _labelWidths[point.Address] = Math.Min(PointLabelMax, MeasureLabel(PointText(point)));
         }
 
         _drag = TimelineHit.None;
@@ -259,14 +259,15 @@ internal sealed class TimelineView : Control
                 TimelineBar bar = timeline.Bars[hit.Index];
                 string value = _labels.TryGetValue(bar.Address, out string? label) ? $" {label}" : string.Empty;
                 string length = bar.Duration is { } duration ? $" · 길이 {TimeText.Format(duration)}" : " · 길이를 모른다";
-                return $"{bar.Name}{value} — {bar.Anchor}에서 {TimeText.Format(bar.Start)}에 시작{length}{(bar.Estimated ? " · 어림" : string.Empty)}";
+                string phase = IsBefore(bar) ? "열리기 전" : bar.Anchor;
+                return $"{bar.Name}{value} — {phase} · 시작 {timeline.DisplayTime(bar.Start)}{length}{(bar.Estimated ? " · 어림" : string.Empty)}";
             }
 
             case TimelineHitKind.AnchorPin:
             {
                 TimelineAnchor anchor = timeline.Anchors[hit.Index];
                 string text = anchor.Text.Trim().Length > 0 ? $" · 「{anchor.Text.Trim()}」" : string.Empty;
-                return $"앵커 {anchor.Name} — {TimeText.Format(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)}{text} · 누르면 고른다";
+                return $"앵커 {anchor.Name} — {timeline.DisplayTime(anchor.Open)}에 열린다{(anchor.Estimated ? "(글의 속도로 셈한 어림)" : string.Empty)}{text} · 누르면 고른다";
             }
 
             default:
@@ -277,7 +278,7 @@ internal sealed class TimelineView : Control
     /// <summary>고른 낱말의 핀 위면 그 설명. 아니면 null.</summary>
     internal string? WordPinTipAt(Point point)
         => Layout is { WordPin: { } pin } layout && layout.WordPinRect.Width > 0 && layout.WordPinRect.Contains(point)
-            ? $"「{pin.Label}」 — {TimeText.Format(pin.Seconds)}쯤 드러난다(글의 속도로 셈한 어림) · 「…에 연출 추가」로 여기에 넣는다"
+            ? $"「{pin.Label}」 — {layout.Timeline.DisplayTime(pin.Seconds)}쯤 드러난다(글의 속도로 셈한 어림) · 「…에 연출 추가」로 여기에 넣는다"
             : null;
 
     /// <summary>레일 위의 그 자리에서 쳐지는 대사 조각 — 「「손님이 물으면…」 — a 뒤의 글」. 레일 밖이거나 글이 쳐지지 않는 때면 null.</summary>
@@ -309,7 +310,7 @@ internal sealed class TimelineView : Control
             return null;
         }
 
-        float seconds = TimelineEdits.Snap(layout.Seconds(point.X));
+        float seconds = layout.Timeline.FromDialogueStart(layout.ScrubTime(point.X));
         int frame = (int)Math.Round(seconds * DurationToken.FramesPerSecond);
         return $"{frame}프레임 · {seconds.ToString("0.##", CultureInfo.InvariantCulture)}초 — 초당 {DurationToken.FramesPerSecond:0}프레임";
     }
@@ -373,7 +374,7 @@ internal sealed class TimelineView : Control
     // 바늘을 x의 시각으로 — 프레임에 맞추고 시간축 안으로.
     private void Scrub(TimelineLayout layout, double x)
     {
-        float seconds = Math.Min(TimelineEdits.Snap(layout.Seconds(x)), layout.Span);
+        float seconds = layout.ScrubTime(x);
         _playhead = seconds;
         InvalidateVisual();
         Scrubbed?.Invoke(seconds);
@@ -473,10 +474,10 @@ internal sealed class TimelineView : Control
         }
         var bar = layout.Timeline.Bars[_drag.Index];
         float start = bar.Start + (_drag.Kind == TimelineHitKind.Bar ? delta : 0);
-        string label = (DragCopy ? "복제 · " : "") + TimeText.Format(start);
+        string label = (DragCopy ? "복제 · " : "") + layout.Timeline.DisplayTime(start);
         if (bar.Duration is { } duration)
         {
-            label += $" → {TimeText.Format(bar.Start + duration + delta)}";
+            label += $" → {layout.Timeline.DisplayTime(bar.Start + duration + delta)}";
         }
         FormattedText text = new(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, 12, Palette.OnAccent);
         double x = Math.Clamp(_dragTo - text.Width / 2, TimelineLayout.LabelWidth, Math.Max(TimelineLayout.LabelWidth, Bounds.Width - text.Width - 12));
@@ -524,12 +525,27 @@ internal sealed class TimelineView : Control
 
             DrawRail(context, layout);
 
+            // 앞 구간도 같은 축척이다. 기다림이 없으면 별도 시간을 만들지 않는다.
+            if (timeline.DialogueStart > 0f)
+            {
+                double origin = Math.Min(layout.X(timeline.DialogueStart), Bounds.Width);
+                if (origin > TimelineLayout.LabelWidth)
+                {
+                    using (context.PushOpacity(0.07))
+                    {
+                        context.DrawRectangle(Palette.PickedEdge, null, new Rect(TimelineLayout.LabelWidth, 0,
+                            origin - TimelineLayout.LabelWidth, layout.Height));
+                    }
+                }
+            }
+
             // 앵커의 세로줄 — 글에 걸린 것(어림)은 점선이다. 지금의 앵커는 밝게. 보이기만 한다(§2.22 R1).
             foreach (TimelineAnchor anchor in timeline.Anchors)
             {
                 double x = layout.X(anchor.Open);
                 bool current = anchor.Name == _anchor;
-                Pen pen = new(current ? Palette.PickedEdge : Rule, current ? 1.5 : 1, anchor.Estimated ? DashStyle.Dash : null);
+                bool origin = timeline.DialogueStart > 0f && anchor.Kind == LineAnchorKind.Start;
+                Pen pen = new(current || origin ? Palette.PickedEdge : Rule, current || origin ? 1.5 : 1, anchor.Estimated ? DashStyle.Dash : null);
                 context.DrawLine(pen, new Point(x, 0), new Point(x, layout.Height));
             }
 
@@ -605,35 +621,41 @@ internal sealed class TimelineView : Control
         {
             step *= 2;
         }
-        int first = (int)Math.Floor(layout.ViewStart * DurationToken.FramesPerSecond);
-        int last = (int)Math.Ceiling(layout.Seconds(Bounds.Width) * DurationToken.FramesPerSecond);
+        var timeline = layout.Timeline;
+        int first = (int)Math.Floor(timeline.FromDialogueStart(layout.ViewStart) * DurationToken.FramesPerSecond);
+        int last = (int)Math.Ceiling(timeline.FromDialogueStart(layout.Seconds(Bounds.Width)) * DurationToken.FramesPerSecond);
 
         // 숫자 사이의 잔 눈금 — 프레임마다(촘촘하면 숫자 간격의 다섯째마다).
         int minor = framePixels >= 4 ? 1 : step % 5 == 0 && step / 5 * framePixels >= 4 ? step / 5 : step;
 
         for (int frame = first - first % minor; frame <= last; frame += minor)
         {
-            double x = layout.X(frame / DurationToken.FramesPerSecond);
+            double x = layout.X(timeline.DialogueStart + frame / DurationToken.FramesPerSecond);
             bool major = frame % step == 0;
             context.DrawLine(new Pen(Rule, 1), new Point(x, TimelineLayout.RulerHeight - (major ? 5 : 2)), new Point(x, TimelineLayout.RulerHeight));
 
             if (major)
             {
-                string seconds = (frame / DurationToken.FramesPerSecond).ToString("0.##", CultureInfo.InvariantCulture);
-                string label = Unit switch
-                {
-                    RulerUnit.Frames => frame.ToString(CultureInfo.InvariantCulture),
-                    RulerUnit.Both => $"{seconds}s ({frame}f)",
-                    _ => $"{seconds}s",
-                };
+                string label = TickLabel(frame);
                 FormattedText number = new(label, CultureInfo.CurrentCulture,
-                    FlowDirection.LeftToRight, MonoFace, 10, Palette.Faint);
+                    FlowDirection.LeftToRight, MonoFace, 10, frame == 0 ? Palette.PickedEdge : Palette.Faint);
                 if (x >= TimelineLayout.LabelWidth && x + 2 + number.Width <= Bounds.Width)
                 {
                     context.DrawText(number, new Point(x + 2, TimelineLayout.RulerHeight - 12));
                 }
             }
         }
+    }
+
+    internal string TickLabel(int frame)
+    {
+        string seconds = (frame / DurationToken.FramesPerSecond).ToString("0.##", CultureInfo.InvariantCulture);
+        return Unit switch
+        {
+            RulerUnit.Frames => frame.ToString(CultureInfo.InvariantCulture),
+            RulerUnit.Both => $"{seconds}s ({frame}f)",
+            _ => $"{seconds}s",
+        };
     }
 
     /// <summary>눈금 숫자의 간격(프레임) — 숫자가 44 DIP 이상 떨어지는 것 가운데 가장 촘촘한 것.</summary>
@@ -685,6 +707,8 @@ internal sealed class TimelineView : Control
             return;
         }
 
+        float? shownDuration = bar.Duration;
+
         // 끄는 동안 — 몸을 끌면 통째로, 끝을 끌면 폭만 따라온다. 더 앞선 기다림보다 앞으로는 가지 않는다.
         if (_drag.Index == index && _drag.Kind == TimelineHitKind.Bar)
         {
@@ -697,16 +721,17 @@ internal sealed class TimelineView : Control
         }
         else if (_drag.Index == index && _drag.Kind == TimelineHitKind.BarEnd)
         {
-            rect = rect.WithWidth(Math.Max(1, rect.Width + dragDelta * layout.PixelsPerSecond));
+            shownDuration = Math.Max(0, (bar.Duration ?? 0) + dragDelta);
+            rect = rect.WithWidth(shownDuration > 0 ? Math.Max(1, shownDuration.Value * layout.PixelsPerSecond) : TimelineLayout.PointWidth);
         }
 
         IBrush color = Palette.Of(bar.Kind);
         bool picked = _picked.Contains(bar.Address);
         Pen? outline = picked ? new Pen(Palette.PickedEdge, 1.5) : null;
 
-        if (bar.Duration is null)
+        if (shownDuration is null or 0f)
         {
-            // 길이를 모른다 — 점(마름모)으로.
+            // 즉시 실행하는 연출도 고정 폭으로 그린다. 오른쪽 끝으로 길이를 늘릴 수 있다.
             Point center = rect.Center;
             double half = rect.Height / 2;
             StreamGeometry diamond = new();
@@ -727,7 +752,7 @@ internal sealed class TimelineView : Control
 
             using (context.PushClip(room))
             {
-                Text(context, LabelOf(bar), new Point(labelLeft, rect.Top), 11, picked ? Palette.PickedEdge : color, Face);
+                Text(context, PointText(bar), new Point(labelLeft, rect.Top), 11, picked ? Palette.PickedEdge : color, Face);
             }
 
             return;
@@ -740,10 +765,14 @@ internal sealed class TimelineView : Control
         {
             string label = LabelOf(bar);
             string value = label == bar.Name ? TrackName(bar.Name) : label;
-            string length = TimeText.Format(bar.Duration.Value);
+            string length = TimeText.Format(shownDuration.Value);
             string[] choices = label == bar.Name
                 ? [$"{value} · {length}", value, length]
                 : [$"{TrackName(bar.Name)} · {value} · {length}", $"{value} · {length}", value, value.Split(' ')[0]];
+            if (IsBefore(bar) && bar.Start >= layout.Timeline.DialogueStart)
+            {
+                choices = [$"열리기 전 · {value} · {length}", $"열리기 전 · {value}", "열리기 전", .. choices];
+            }
             double left = Math.Max(rect.Left, TimelineLayout.LabelWidth) + 4;
             double available = Math.Min(rect.Right, Bounds.Width) - left - 3;
             if (available > 6 && choices.FirstOrDefault(c => MeasureLabel(c) <= available) is { } caption)
@@ -755,6 +784,16 @@ internal sealed class TimelineView : Control
 
     private static double MeasureLabel(string value)
         => Math.Ceiling(new FormattedText(value, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, 11, Ink).Width);
+
+    private bool IsBefore(TimelineBar bar)
+        => _timeline?.Anchors.Any(a => a.Kind == LineAnchorKind.Pre && a.Name == bar.Anchor) == true;
+
+    private string PointText(TimelineBar bar)
+    {
+        string label = LabelOf(bar);
+        string value = label == bar.Name ? TrackName(bar.Name) : label;
+        return IsBefore(bar) ? $"열리기 전 · {value}" : value;
+    }
 
     internal static string TrackName(string name) => name switch
     {
@@ -769,6 +808,7 @@ internal sealed class TimelineView : Control
         "char_visual_clear" => "효과 해제", "bg_sprite" => "배경 변경", "bg_move" => "배경 이동",
         "bg_fade_in" => "배경 등장", "bg_fade_out" => "배경 퇴장", "bg_scale" => "배경 확대",
         "screen_cover" => "화면 덮기", "screen_cover_clear" => "덮기 해제",
+        "screen_bars" => "화면 띠", "screen_bars_clear" => "띠 해제",
         "screen_flash" => "섬광", "screen_flash_clear" => "섬광 해제",
         "emoji" => "이모지", "emoji_off" => "이모지 끄기",
         _ => name,
