@@ -1098,6 +1098,15 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 - 타임라인의 앵커 고르기는 선택 전에도 추가할 자리를 표시한다. 연출 유무에 따라 두 테마의 기본 글자색과 보조 글자색을 사용한다.
 - §2.28의 속성 창은 처음에 숨기고 커맨드나 앵커, 연출 추가, 카탈로그 항목을 누를 때 연다. 바깥을 누르면 편집 내용을 유지한 채 숨긴다. 다른 줄로 넘어가면 초안을 버린다. 창 안의 「고정」은 자동 숨김을 막고 설정의 「늘 맨 위」는 다른 앱과의 앞뒤를 정한다.
 
+### 2.32 런타임의 숫자 깊이와 무대 암전을 따른다 (2026-12-14)
+
+- **기준과 결정** — 연출 검토와 무대 상태 작업을 합친 `dev` `3811c71`에서 시작했다(E4). 런타임 `dev` `ce7b503b`의 코어와 명세를 따른다(E1). 옛 연출 표기를 옮기는 기능을 제공하고(E2), 공개 데모도 같은 규칙으로 옮긴다(E3). 런타임, 디렉터, Character Rig와 외부 작업 대본은 건드리지 않는다.
+- **반입** — 기존 사본을 `f2b579d9`와 대조한 뒤 코어와 순수 시험을 갱신했다. [반입 기록](../src/Ked.Presentation.Core/vendoring.md)과 `release.json`의 핀은 `ce7b503b`다. 리그 덤프 셋은 바뀌지 않았다. 런타임 커맨드 표의 85개와 바로 실행하는 명령 2개가 명세 표에 있다.
+- **명령** — `slot` · `bg_spawn` · `depth`는 숫자 깊이만 받는다. 인물은 14, 배경은 0이 생략값이다. `size` · `size_reset`은 걷고 `stage_dim`은 세기부터 쓴다. 0 ~ 20은 슬라이더 범위이며 대본 값은 그 밖도 허용한다.
+- **구현 선택** — `LegacyNotation`이 줄 읽기 결과에서 대상을 찾는다. `LineEditor`가 원문 행 · 앵커 · 명령과 인자를 다시 확인하고 교체한다. 앞의 지연과 카드 출처를 남긴다. [화면](USER-GUIDE.md#옛-표기가-있는-대본)에서는 현재 파일을 한 번에 되돌린다. [st upgrade](CLI.md#옛-연출-표기-옮기기)는 폴더도 받는다. 검토할 항목은 변환 여부와 별도로 알린다. `stage_dim all`은 `all`만 뺀다.
+- **견본** — 미리 보기와 실행의 35곳이 일치했다. 자동 30곳은 슬롯 8, 크기 14, 무대 전체 암전 8이다. 배경만 어둡게 하는 3곳은 `dim bg_main`으로 정했다. 팝업의 2곳은 `stage02`에 대상 슬롯이 없고 그림을 밝게 두어야 하므로 뒤의 `stage00`에 `stage_dim`을 썼다(런타임 `PLAN_slot-depth.md` D7). 대사 116줄과 LineId는 그대로이며 재검사 결과 옛 명령이 없다.
+- **확인** — .NET 10 Release 빌드 경고·오류 0건, 시험 1,239개 통과(코어 589 · 명세 71 · 저작 346 · 화면 233). 예전의 경로가 없어 건너뛰던 추출기 대조 시험도 이 견본을 읽는다. 폭 420 화면을 렌더링해 확인했다. [v0.2.8 릴리스 노트](releases/v0.2.8.md)를 준비했다. 실제 연출 층은 배포 뒤 먼저 `--dry-run`으로 검사한다.
+
 ## 3. 그림
 
 ```
@@ -1122,7 +1131,7 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 | | |
 |---|---|
 | 한 줄 | 이름 · 종류 · 인자 칸(이름 · 갈래 · 생략값) |
-| 인자의 갈래 | 슬롯 · 거리 · 각도 · 배율 · 길이 · 이징 · 이름(표정 · 모션 · 이모지처럼 목록에서 고른다) · 토큰(`keep_y` 같은 낱말) |
+| 인자의 갈래 | 슬롯 · 거리 · 각도 · 배율 · 길이 · 이징 · 이름(표정 · 모션 · 이모지처럼 목록에서 고른다) · 토큰(`flip` 같은 낱말) |
 | 지키는 법 | 파서 표와 이름 · 인자 수 · 생략값이 어긋나면 EditMode 시험이 실패한다. 새 커맨드는 종류와 인자를 정하지 않고는 지나갈 수 없다 |
 | 툴로 가는 길 | 런타임이 JSON으로 내보내고(리그 스키마처럼) 툴이 따른다. **2026-11-29부터 표는 이 저장소의 것이다(`src/St.Spec`)** — 런타임에 커맨드가 생기면 여기에 적는다. 포크 표는 2026-12-03에 걷었다(§2.10 T1) |
 | 표 밖 | `at` · `gap`은 커맨드가 아니라 줄의 구조다. 쌓지 않고 바로 실행하는 것(`surface_layout` · `surface_reset`)의 자리는 K1에서 정한다 |
@@ -1136,16 +1145,16 @@ Claude가 넷을 제안했고 소유자가 제안대로 정했다(12-13).
 | 종류 | 커맨드 | 수 |
 |---|---|---|
 | 카메라 | `shot_zoom` · `shot_pan` · `shot_focus` · `shot_track` · `shot_dolly` · `shot_roll` · `shot_reset` · `shot_reset_all` · `shot_shake` | 9 |
-| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `size` · `size_reset` · `depth` · `mirror` · `char_visual` · `char_visual_*` 일곱 — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `sibling_front` · `sibling_back`이 걷히고 `depth`가 들었다 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 27 |
+| 자리와 구도 | `place` · `left` · `right` · `up` · `down` · `move_reset` · `rotate_by` · `rotate_reset` · `fade_in` · `fade_out` · `fade` · `focus_move` · `focus_rotate` · `focus_scale` · `focus_reset` · `depth` · `mirror` · `char_visual` · `char_visual_*` 일곱 — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `sibling_front` · `sibling_back`이 걷히고 `depth`가 들었다 — 이동의 축(2026-11-23) 뒤로 `move_by` · `slide_in` · `slide_out`이 걷히고 넷이 들었다 | 25 |
 | 표정 (D13) | `face` · `face_swap` | 2 |
 | 연기 | `pose` · `motion` · `char_move_to` · `char_scale_to` · `char_rotate_to` (D13 앞에는 표정 · 이모지의 넷도 여기였다) | 5 |
 | 이모지 (D13) | `emoji` · `emoji_off` | 2 |
-| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `dim` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 `all`만 받는다(층을 골라 어둡게 → `dim 슬롯` — 슬롯에 걸지만 쓰임이 배경만 어둡게라 화면이다). 2026-12-03에 `insert_open` · `insert_close`(덮는 화면) · `cutin_panel` · `bigcard_open` · `bigcard_close` · `screen_bars` · `screen_bars_clear`가 들어왔다(§2.10) | 29 |
-| 세우기 | `slot` · `cast` · `actor` · `bg_spawn` · `portrait` · `portrait_close` | 6 |
+| 화면 | `screen_cover` · `screen_flash` · `screen_vignette` · `screen_noise`(각 `_clear`) · `stage_mask` · `stage_dim`(각 `_reset`) · `dim` · `cutin_open` · `cutin_close` · `popup` · `popup_close` · `bg_sprite` · `bg_fade_in` · `bg_fade_out` · `bg_move` · `bg_scale` — 슬롯의 깊이(런타임 2026-12-02) 뒤로 `stage_blur` · `stage_blur_reset` · `depth_focus_on` · `depth_focus_clear`가 걷혔고, `stage_dim`은 세기부터 받는다(층을 골라 어둡게 → `dim 슬롯` — 슬롯에 걸지만 쓰임이 배경만 어둡게라 화면이다). 2026-12-03에 `insert_open` · `insert_close`(덮는 화면) · `cutin_panel` · `bigcard_open` · `bigcard_close` · `screen_bars` · `screen_bars_clear`가 들어왔다(§2.10) | 29 |
+| 세우기 | `slot` · `cast` · `actor` · `bg_spawn` · `portrait` · `portrait_close` · `surface_layout` · `surface_reset` | 8 |
 | 소리 | `bgm` · `stop_bgm` · `sfx` · `stop_all_sfx` · `voice` · `stop_voice` | 6 |
 | 시간 | `pause` | 1 |
 
-- 예외로 적은 것: `fade_in` · `fade_out` · `fade`(누가 무대에 있는가 — 자리와 구도) · `mirror`(노드는 초상이지만 보는 방향은 구도) · `size`(초상 소속이지만 그 사람의 크기는 구도) · `char_visual_*`(D3).
+- 예외로 적은 것: `fade_in` · `fade_out` · `fade`(누가 무대에 있는가 — 자리와 구도) · `mirror`(노드는 초상이지만 보는 방향은 구도) · `depth`(깊이에 따라 크기와 앞뒤 차례가 바뀐다) · `char_visual_*`(D3).
 - 확인할 것: `portrait` · `portrait_close`를 세우기에 둔 것(줄의 앵커 Q2가 장면 세우기로 꼽았다).
 
 ### 4.2 줄 읽기 — 런타임 코어 (K2)

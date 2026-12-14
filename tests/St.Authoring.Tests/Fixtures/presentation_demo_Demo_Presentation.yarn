@@ -4,11 +4,11 @@ title: Demo_Presentation
 <<at in screen_vignette_clear 0fr>>
 <<at in screen_noise_clear 0fr>>
 <<at in bg_spawn bg_main class_day>>
-<<at in slot s1 stage00 front>>
+<<at in slot s1 stage00 16>>
 <<at in cast s1 harin a 1>>
-<<at in slot s2 stage00 mid>>
+<<at in slot s2 stage00 14>>
 <<at in cast s2 sigure a 1>>
-<<at in slot s3 stage00 mid>>
+<<at in slot s3 stage00 14>>
 <<at in cast s3 kasmi a 1>>
 <<surface_reset>>
 <<at in stage_blur_reset>>
@@ -18,7 +18,7 @@ title: Demo_Presentation
 <<at in bgm audio/bgm_idoberg-relaxing-guitar-loop-v5-245859 2s>>
 <<gap in 15fr>>
 <<at start place s1 0u 1.092u 0fr>>
-<<at start size s1 mid 0fr>>
+<<at start depth s1 14 0fr>>
 <<at start fade_in s1 23fr>>
 하린: [beat=in/]배경이 들어오고, 음악이 깔리고, 내가 걸어 들어왔어. #line:ln_7u3jtu6n
 
@@ -26,8 +26,8 @@ title: Demo_Presentation
 <<at start fade_out s3 10fr>>
 <<at start place s2 -11.52u 1.092u 15fr>>
 <<at start place s1 11.52u 1.092u 15fr>>
-<<at start size s1 mid 15fr>>
-<<at start size s2 mid 15fr>>
+<<at start depth s1 14 15fr>>
+<<at start depth s2 14 15fr>>
 준비. 하린은 오른쪽, 시구레는 왼쪽. #line:ln_6pycdybk
 
 <<at start actor @2 s1>>
@@ -45,7 +45,7 @@ test #line:ln_155oxtz7
 나: 다시 대사 — 창과 글자의 색이 돌아온다. #line:ln_3xx0bzn1
 하린: 태그도 없고 표에도 없는 화자의 줄은 보통 대사창이다. #line:ln_kir0gshy
 
-<<at start size s1 22 38fr>>
+<<at start depth s1 22 38fr>>
 <<at start place s1 0u 2.054u 38fr>>
 <<at start shot_zoom 3 24>>
 <<at start shot_pan 4 4 24>>
@@ -72,7 +72,7 @@ test #line:ln_155oxtz7
 <<at start right s1 7.092u 50fr>>
 6-2. 앞 이동이 끝값으로 확정된 뒤 이어서 간다 — 두 번의 right가 다 더해져 있어야 한다. #line:ln_pvp3bn88
 
-<<at start size s1 mid 60fr>>
+<<at start depth s1 14 60fr>>
 <<at start rotate_by s1 -12 60fr>>
 <<at start move_reset s1 60fr>>
 <<at start place s1 11.52u 1.092u 60fr>>
@@ -89,7 +89,7 @@ test #line:ln_155oxtz7
 하린: 지금부터 보이는 건 전부 이 대본 한 장에 적힌 명령이야. #line:ln_cydaj9ym
 
 
-<<at start size s2 mid 0fr>>
+<<at start depth s2 14 0fr>>
 <<at start move_reset s2 0fr>>
 <<at start place s2 -11.52u 1.092u 0fr>>
 <<at start left s2 2u 0fr>>
@@ -98,10 +98,10 @@ test #line:ln_155oxtz7
 <<at start place s1 11.52u 1.092u 20fr>>
 시구레: 옆으로 미끄러져 들어오면, 먼저 있던 사람은 자리를 비켜 줘요. #line:ln_4m8a87j3
 
-<<at start size s2 front 20fr>>
+<<at start depth s2 16 20fr>>
 시구레: 한 걸음 앞으로. 크기는 거리를 말해요. #line:ln_prgac1qy
 
-<<at start size s2 mid 20fr>>
+<<at start depth s2 14 20fr>>
 <<at start sibling_front s1>>
 하린: 겹칠 때 누가 앞에 설지도 정할 수 있어. #line:ln_hdksazhc
 
@@ -190,7 +190,7 @@ test #line:ln_155oxtz7
 <<at start stage_mask daze_close stage00 18fr>>
 <<at start bg_sprite bg_main studio_evening>>
 <<at start place s3 0u 1.092u 0fr>>
-<<at start size s3 mid 0fr>>
+<<at start depth s3 14 0fr>>
 <<at start fade_in s3 0fr>>
 <<at start stage_mask daze_open stage00 20fr>>
 카스미: …장면이 넘어갔네. 해 질 녘 작업실이야. #line:ln_z94y5hi1
@@ -199,9 +199,9 @@ test #line:ln_155oxtz7
 
 // ── 컷인 (docs/PLAN_cutin.md) — 덮는 무대(stage01)를 판 모양으로 띄운다 ──
 // 내용은 열기 전에 세운다. 판 중심은 인물 얼굴 아래 — 머리가 판 위로 튀어나오게.
-<<at start slot c1 stage01 mid>>
+<<at start slot c1 stage01 14>>
 <<at start cast c1 sigure a 1>>
-<<at start size c1 mid 0fr>>
+<<at start depth c1 14 0fr>>
 <<at start place c1 -11.52u -1.671u 0fr>>
 <<at start fade_in c1 0fr>>
 <<at start cutin_open stage01 pink_stars -11.5u -3.25u>>
@@ -215,9 +215,9 @@ rrr #line:ln_bh3cbhhh
 시구레: 닫을 때는 살짝 커졌다가 쏙 들어가요. #line:ln_pwdmnu4q
 
 <<at start fade_out c1 0fr>>
-<<at start slot c2 stage01 mid>>
+<<at start slot c2 stage01 14>>
 <<at start cast c2 kasmi a 1>>
-<<at start size c2 close 0fr>>
+<<at start depth c2 20 0fr>>
 <<at start place c2 11.52u -2.423u 0fr>>
 <<at start fade_in c2 0fr>>
 <<at start cutin_open stage01 blue_question 11.5u -3.25u>>
@@ -229,9 +229,8 @@ rrr #line:ln_bh3cbhhh
 // 창 안의 인물은 닫힌 뒤(다음 줄)에 치운다 — 같은 줄이면 판이 닫히기 전에 사라진다.
 <<at start fade_out c2 0fr>>
 
-// ── 그림 팝업 (docs/PLAN_stage-visibility.md §3.3) — 덮는 무대의 close 층에 그림 하나를 띄운다 ──
-// 팝업은 그림 하나다. 뒤를 어둡게 까는 것은 대본이 stage_dim으로 한다 — 그림 바로 뒤인 front 층의 판(그 무대의 far ~ front와 아래 무대를 덮는다).
-<<at start stage_dim front 0.47 0.45s Linear stage02>>
+// ── 그림 팝업 — stage02의 그림은 밝게 두고 뒤의 본 무대(stage00)를 어둡게 한다 ──
+<<at start stage_dim 0.47 0.45s Linear stage00>>
 <<at start popup stage02 sample_letter>>
 하린: 그림 팝업이야. 뒤는 stage_dim으로 깔았고, 그림은 가운데에 떠. #line:ln_ii87698y
 
@@ -239,7 +238,7 @@ rrr #line:ln_bh3cbhhh
 하린: 열린 채로 다시 쓰면 그림을 새로 세워 — 새 그림이 페이드 인해. #line:ln_tzrb5clp
 
 <<at start popup_close stage02>>
-<<at start stage_dim front 0 0.3s Linear stage02>>
+<<at start stage_dim 0 0.3s Linear stage00>>
 하린: 닫을 때 깔아 둔 뒤도 같이 걷어. #line:ln_h32ur7ln
 
 // ── 이모지 (docs/emoji-rig.md · docs/emoji-format.md) — 슬롯에 딸려 서는 작은 연출. 정의와 움직임은 emojis.json ──
@@ -328,9 +327,9 @@ rrr #line:ln_bh3cbhhh
 하린: [beat=in/]다시 하얗게 — 지금으로 돌아왔어. #line:ln_lihenkzl
 
 // ⑤ 컷인도 덮인다 — 열린 컷인 위로 덮었다 걷는다. 덮인 동안 컷인 판도 보이면 안 된다.
-<<at start slot c3 stage01 mid>>
+<<at start slot c3 stage01 14>>
 <<at start cast c3 sigure a 1>>
-<<at start size c3 mid 0fr>>
+<<at start depth c3 14 0fr>>
 <<at start place c3 -11.52u -1.671u 0fr>>
 <<at start fade_in c3 0fr>>
 <<at start cutin_open stage01 pink_stars -11.5u -3.25u>>
@@ -356,9 +355,8 @@ rrr #line:ln_bh3cbhhh
 <<at in screen_cover_clear 0.4s>>
 하린: [beat=in/]검은 동안 카메라를 기울이고 넓히고 흔들었어. 덮개는 끝까지 화면 전체였어? #line:ln_eszsjqdf
 
-// ── 어둡게 (docs/PLAN_screen-cover.md §3.2) — 무대 리그의 층마다 선 검은 판. 캐릭터는 그대로이고, 판이 위에서 가린다 ──
-// <<stage_dim 층|all 세기 [길이] [이징] [무대]>> — all = 그 무대의 가장 앞 층의 판(무대 전체), far = 먼 층의 판(배경만 — 배경은 far,
-// 인물은 mid · front에 선다). 세기 0이면 걷는다.
+// ── 어둡게 — 무대 전체에는 stage_dim, 배경만 가라앉힐 때는 dim bg_main을 쓴다 ──
+// 세기 0이면 걷는다. stage_dim_reset은 무대와 슬롯에 걸린 효과를 함께 걷는다.
 // 기다리지 않고 줄을 넘는다. 이 절도 보통 · Ctrl · 빠른 클릭 · R로 한 번씩 지나가 본다.
 <<at start place s1 -11.52u 1.092u 0fr>>
 <<at start place s2 11.52u 1.092u 0fr>>
@@ -366,24 +364,24 @@ rrr #line:ln_bh3cbhhh
 시구레: 다시 나왔어요. #line:ln_bcwxugd9
 
 // ① 속말 — 무대 전체(배경 + 인물)를 어둡게, 두 줄 이어서. 줄이 바뀌어도 끊기지 않아야 한다.
-<<at start stage_dim all 0.45 0.27s>>
+<<at start stage_dim 0.45 0.27s>>
 (정말 괜찮을까……) #line:ln_5sqk24ib
 (티 내지 말자.) #line:ln_ftl895vw
-<<at start stage_dim all 0 0.23s>>
+<<at start stage_dim 0 0.23s>>
 하린: 응, 괜찮아. #line:ln_sq4b0hia
 
 // ② 판정 — 배경만 가라앉고 두 사람은 밝다.
-<<at start stage_dim far 0.6 0.3s>>
+<<at start dim bg_main 0.6 0.3s>>
 시구레: 합격이에요. #line:ln_xqk6ps6p
 
-// 판은 곱해진다 — 배경만 어두운 위에 무대 전체를 더하면 배경은 더 어둡다.
-<<at start stage_dim all 0.45 0.3s>>
+// 슬롯과 무대의 밝기는 곱해진다 — 배경만 어두운 위에 무대 전체를 더하면 배경은 더 어둡다.
+<<at start stage_dim 0.45 0.3s>>
 (합격……? 정말로?) #line:ln_fx3xpl2m
 <<at start stage_dim_reset 0.3s>>
 하린: 정말? #line:ln_rk3tioy2
 
 // ③ 어두운 동안 들어온 인물 · 이모지 · 바뀐 배경도 같이 어둡다.
-<<at start stage_dim all 0.45 0.3s>>
+<<at start stage_dim 0.45 0.3s>>
 시구레: 어두운 동안에… #line:ln_v4xeb32c
 <<at start place s3 0u 1.092u 0fr>>
 <<at start fade_in s3 0.4s>>
@@ -391,21 +389,21 @@ rrr #line:ln_bh3cbhhh
 카스미: 들어와도 같이 어두워. 이모지도. #line:ln_hu3ukixz
 <<at start bg_sprite bg_main class_day>>
 카스미: 배경을 바꿔도. #line:ln_tzirokkz
-<<at start stage_dim all 0 0.3s>>
+<<at start stage_dim 0 0.3s>>
 카스미: 걷었어. #line:ln_pav7nb6i
 
 // ④ 컷인은 그 무대에 걸 때만 어둡다 — 본 무대 배경만 가라앉히고, 다음 줄에서 컷인 창 안만 어둡게.
-<<at start slot c4 stage01 mid>>
+<<at start slot c4 stage01 14>>
 <<at start cast c4 sigure a 1>>
-<<at start size c4 mid 0fr>>
+<<at start depth c4 14 0fr>>
 <<at start place c4 -11.52u -1.671u 0fr>>
 <<at start fade_in c4 0fr>>
 <<at start cutin_open stage01 pink_stars -11.5u -3.25u>>
-<<at start stage_dim far 0.6 0.3s>>
+<<at start dim bg_main 0.6 0.3s>>
 시구레: 컷인은 밝고, 본 무대 배경만 가라앉았어요. #line:ln_g7ij4fwe
 
-<<at start stage_dim far 0 0.3s>>
-<<at start stage_dim all 0.45 0.3s Linear stage01>>
+<<at start dim bg_main 0 0.3s>>
+<<at start stage_dim 0.45 0.3s Linear stage01>>
 시구레: 이번엔 컷인 창 안만 어두워요. #line:ln_ceptafbv
 
 <<at start stage_dim_reset 0.2s>>
@@ -417,7 +415,7 @@ rrr #line:ln_bh3cbhhh
 // ⑤ 회상 — 흰 화면으로 들어가 한 톤 낮추고, 흰 화면으로 돌아온다.
 <<at in screen_cover white 0.5s>>
 <<at in bg_sprite bg_main studio_evening>>
-<<at in stage_dim all 0.2 0fr>>
+<<at in stage_dim 0.2 0fr>>
 <<at in screen_cover_clear 0.6s>>
 하린: [beat=in/]회상 안은 한 톤 낮춰. #line:ln_n5curm8d
 
@@ -428,7 +426,7 @@ rrr #line:ln_bh3cbhhh
 하린: [beat=in/]돌아왔어. #line:ln_jhts4vbx
 
 // ⑥ 어두운 채 넓히고 기울인다 — 판은 층과 함께 움직이지만 넉넉히 커서, 무대 창 안에 판의 가장자리가 드러나면 안 된다.
-<<at start stage_dim all 0.5 0.3s>>
+<<at start stage_dim 0.5 0.3s>>
 <<at start shot_zoom -4 0.6s>>
 <<at start shot_roll 6 0.6s>>
 하린: 어두운 채 넓히고 기울여도 고르게 어두워? #line:ln_44lx76mk
@@ -442,9 +440,9 @@ rrr #line:ln_bh3cbhhh
 
 // ① 정상 순서 — 컷인을 닫으면 창은 항등으로 돌아오고 그 무대는 마스크가 숨긴다. 같은 무대를 stage_mask로 다시 열면 그대로 보인다 — 되돌릴 것이 없어 경고도 없다.
 //    컷인 판은 무대 안의 리그라 닫아도 남는다(마스크가 숨긴다) — 같은 무대를 인서트로 쓰기 전에 인물처럼 치운다(stage01_cutin_panel).
-<<at start slot c5 stage01 mid>>
+<<at start slot c5 stage01 14>>
 <<at start cast c5 kasmi a 1>>
-<<at start size c5 mid 0fr>>
+<<at start depth c5 14 0fr>>
 <<at start place c5 -11.52u -1.671u 0fr>>
 <<at start fade_in c5 0fr>>
 <<at start cutin_open stage01 pink_stars -11.5u -3.25u>>

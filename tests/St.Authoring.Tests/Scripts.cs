@@ -4,7 +4,7 @@ namespace St.Authoring.Tests;
 
 /// <summary>
 /// 시험의 대본 — 지어낸 글뿐이다(대사 원문이 든 대본은 이 저장소에 넣지 않는다).
-/// 런타임의 데모 대본은 <c>Fixtures/</c>에 그대로 있다.
+/// 런타임의 데모를 새 연출 표기로 옮긴 견본은 <c>Fixtures/</c>에 있다.
 /// </summary>
 internal static class Scripts
 {

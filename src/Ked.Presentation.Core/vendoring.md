@@ -11,7 +11,7 @@
 | 범위 | `Core/` 전부 — `Ease/` · `Emoji/` · `Motion/` · `Primitives/` · `Reduce/` · `State/` · `Tokens/` · `Transforms/` · `Tuning/` 소스와 `Documentation~/`(`Read/` · `Spec/`은 2026-11-29부터 저쪽에 없다 — 이 저장소의 `src/St.Spec`) |
 | 제외 | `Tests/` · `*.meta` · `*.asmdef` |
 | 테스트 | 순수 테스트(코어의 타입만 쓰는 것) 30개를(2026-12-03 — `CutInTests`의 폴드 몫. 2026-12-02 — `EpisodeScriptReaderTests`와 시험의 견본 곡선 `FiveLayerSamples`가 들어왔다) `tests/Ked.Presentation.Core.Tests/EditMode/`로. 저쪽에 남는 것 — 파서 표의 원문을 읽는 `StageCommandSpecTableParserTests`, 코어 밖의 타입을 쓰는 `CastRegistrySlotOnlyTests` · `CharacterRigRegistryOutsideFoldTests`(`using`에는 드러나지 않는다 — 이름공간 없이 다른 어셈블리의 타입을 쓴다) |
-| 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 런타임 `effa4c58`의 `Assets/Dialogue/ChapterProgression/` 그대로다 — 런타임은 `59333f2f`(2026-11-29)에 공개 대본을 걷었고, 이 견본은 그 마지막 판이다(줄 끝 문자는 LF — 작업 트리가 아니라 `git show effa4c58:<경로>`로 꺼낸다. Windows 체크아웃은 CRLF다). 새 표기이고 대사 줄 116개 모두 LineId가 있다 |
+| 견본 | `tests/St.Authoring.Tests/Fixtures/presentation_demo_Demo_Presentation.yarn`은 런타임 `effa4c58`의 마지막 공개 데모를 바탕으로 2026-12-14에 연출 표기를 옮긴 것이다. `st upgrade`로 30곳, 층 지정 암전 5곳은 장면별로 정했다. 대사 116줄과 LineId는 그대로다. |
 | 이쪽 살림 | `Ked.Presentation.Core.csproj` · `vendoring.md` (동기화 때 유지) |
 
 선반영(이쪽에서 먼저 고친 것)은 없다. 리그 덤프는 2026-12-03부터 들인다(docs/PLAN.md §2.7 K10 — 줄마다 살아 있는 슬롯을 코어의 폴드로 세는데, 폴드가 슬롯을 세울 때 리그 스키마를 읽는다). 자리는 `src/St.Authoring/Defaults/ExportedTuning/`(`rig-schemas.json` · `base-resolution.json` · `export-report.json`)이고 손으로 고치지 않는다 — 코어를 들일 때 저쪽 `ExportedTuning/`의 것으로 통째 바꾼다. 지금 사본은 런타임 `7847bf63`의 것이다(`f2b579d9`와 같다 — 2026-12-11에 견줬다. `git show 7847bf63:ExportedTuning/<파일>` — 12-03에 화면 덮개 리그에 띠 노드 `Bars_Graphic`이 생겼다. 12-04에는 `export-report.json`의 날짜만 바뀌었다 — 리그 스키마는 `79f6f187`(2026-11-23 · character 22노드) 뒤로 바뀌지 않았다).
@@ -40,7 +40,7 @@
 1. **감사** — `diff -r`로 세 갈래를 가른다: ⓐ 저쪽에만 있는 파일(가져온다) ⓑ 내용이 다른
    파일(저쪽 본으로 교체) ⓒ 이쪽에만 있는 코드 멤버 — 그건 로컬 수정이다. 있어서는 안 된다.
 2. **이식** — 저쪽 트리에서 `Tests/` · `*.meta` · `*.asmdef` 제외 전부 복사. 테스트는
-   `Tests/EditMode/*.cs` 중 순수한 것만 `tests/Ked.Presentation.Core.Tests/EditMode/`로.
+   `Assets/Ked.Presentation/Tests/EditMode/*.cs` 중 순수한 것만 `tests/Ked.Presentation.Core.Tests/EditMode/`로.
    기준: `UnityEngine` · `UnityEditor` · `DG.` · `Ked.Presentation.Runtime/Editor/Stage/Playback` ·
    `Ked.CommandExecutor` · `Newtonsoft` · `LogAssert`를 참조하거나 저쪽 소스 파일을 읽으면 제외.
    `using`만으로는 가려지지 않는다 — 들인 뒤 빌드해서 코어에 없는 타입을 쓰는 것을 마저 뺀다.

@@ -460,6 +460,7 @@ public class LineEditorTests
         YarnFileRead file = YarnLineReader.ReadFile(text);
 
         Assert.Equal(116, file.Lines.Count);
+        Assert.Empty(LegacyNotation.Scan(file));
 
         foreach (LineRead line in file.Lines)
         {

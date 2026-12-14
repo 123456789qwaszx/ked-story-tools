@@ -16,6 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../St.Authoring.Tests/Fixtures/*.yarn" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\St.Spec\St.Spec.csproj" />
   </ItemGroup>
 

@@ -405,10 +405,7 @@ namespace Ked.Presentation.Tests
         public void 예제_대본을_추출기와_같은_차례로_읽는다()
         {
             // 선형인 대본에서는 추출기(접힘)와 줄 읽기가 같은 커맨드 열을 낸다.
-            string dir = Path.Combine("Assets", "Dialogue", "ChapterProgression");
-
-            if (!Directory.Exists(dir))
-                Assert.Ignore("예제 대본이 없는 저장소다(분리본)");
+            string dir = Path.Combine(System.AppContext.BaseDirectory, "Fixtures");
 
             int lines = 0;
 

@@ -22,8 +22,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 견본: presentation_demo_Demo_Presentation.yarn은 런타임의 데모 대본 그대로(원본 커밋은 코어 사본의 vendoring.md).
-         바이트 비교 대상이므로 손대지 않는다. 대사 원문이 든 대본은 이 저장소에 넣지 않는다. -->
+    <!-- 런타임의 공개 데모를 새 표기로 옮긴 견본이다(vendoring.md). 대사 원문이 든 작업 대본은 넣지 않는다. -->
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
