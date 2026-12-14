@@ -72,7 +72,12 @@ public partial class MainWindow
         MenuItem clear = new() { Header = "재생 시작점 해제", IsEnabled = _marker is not null };
         mark.Click += (_, _) => SetMarker(line);
         clear.Click += (_, _) => SetMarker(null);
-        control.ContextMenu = new ContextMenu { Items = { mark, clear } };
+        ContextMenu menu = new();
+        AddMarkActions(menu, line);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(mark);
+        menu.Items.Add(clear);
+        control.ContextMenu = menu;
     }
 
     internal PlayResult? Play(PlaybackStart start = PlaybackStart.Current)

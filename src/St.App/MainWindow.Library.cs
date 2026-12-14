@@ -125,11 +125,11 @@ public partial class MainWindow
     internal ToggleButton KindButton(CommandKind kind) => _kindButtons[kind];
 
     /// <summary>거르기가 켜져 있는가 — 고른 종류가 있는 줄만 · 점검 · 할 일. 켜면 Space · R · 찾기가 걸린 줄만 밟는다.</summary>
-    internal bool FilterOn => _onlyWithKind.IsChecked == true || CheckFilterOn || TodoFilterOn;
+    internal bool FilterOn => _onlyWithKind.IsChecked == true || CheckFilterOn || TodoFilterOn || MarkFilterCount > 0;
 
     // 거르기에 걸리는 줄인가 — 켠 것 모두에.
     private bool Passes(LibraryLine line)
-        => (_onlyWithKind.IsChecked != true || Kinds.Any(k => line.Count(k) > 0)) && PassesChecks(line) && PassesTodo(line);
+        => (_onlyWithKind.IsChecked != true || Kinds.Any(k => line.Count(k) > 0)) && PassesChecks(line) && PassesTodo(line) && PassesMark(line);
 
     private static ComboBox Picker(string what)
     {
@@ -197,12 +197,13 @@ public partial class MainWindow
                 {
                     new TextBlock { Text = "켜면 Space · R · 찾기가 걸린 줄만 밟는다", FontSize = 11, Foreground = Palette.Faint, TextWrapping = TextWrapping.Wrap },
                     _onlyWithKind,
+                    BuildMarkFilter(),
                     BuildCheckFilter(),
                     BuildTodoControls(),
                 },
             },
         };
-        ToolTip.SetTip(_filterButton, "거르기 — 고른 종류가 있는 줄만 · 점검에 걸린 줄 · 할 일. 수는 이 챕터의 것");
+        ToolTip.SetTip(_filterButton, "거르기 — 북마크 · 작업 상태 · 고른 종류가 있는 줄만 · 점검에 걸린 줄 · 할 일. 수는 이 챕터의 것");
 
         BuildSearch();
 
@@ -494,7 +495,7 @@ public partial class MainWindow
         }
 
         IReadOnlySet<CommandKind>? kinds = _onlyWithKind.IsChecked == true ? Kinds : null;
-        SearchResults = [.. Library.Find(text, _scope, Chapter?.Id, Scene?.Id, Episode?.Id, kinds).Where(p => PassesChecks(p.Line) && PassesTodo(p.Line))];
+        SearchResults = [.. Library.Find(text, _scope, Chapter?.Id, Scene?.Id, Episode?.Id, kinds).Where(p => PassesChecks(p.Line) && PassesTodo(p.Line) && PassesMark(p.Line))];
         _results.ItemsSource = SearchResults.Take(MaxResults).ToList();
         _resultCount.Text = SearchResults.Count == 0 ? "찾은 줄이 없다"
             : SearchResults.Count > MaxResults ? $"{SearchResults.Count}줄 — 앞의 {MaxResults}줄만 보인다(범위를 좁히거나 더 적는다)"
@@ -681,7 +682,7 @@ public partial class MainWindow
             RefreshTodo(range);
             RefreshChecks(range);
 
-            int on = (_onlyWithKind.IsChecked == true ? 1 : 0) + (CheckFilterOn ? 1 : 0) + (TodoFilterOn ? Todos.Count : 0);
+            int on = (_onlyWithKind.IsChecked == true ? 1 : 0) + (CheckFilterOn ? 1 : 0) + (TodoFilterOn ? Todos.Count : 0) + MarkFilterCount;
             _filterButton.Content = on > 0 ? $"거르기 {on} ▾" : "거르기 ▾";
 
             // 꺼져 있으면 물려받은 색 그대로 — Foreground에 null을 넣으면 글이 보이지 않는다.
@@ -773,6 +774,7 @@ public partial class MainWindow
             second.Children.Add(badge);
         }
 
+        AddMarkBadge(second, line);
         AddTodoBadges(second, line);
         AddCheckBadge(second, line);
 

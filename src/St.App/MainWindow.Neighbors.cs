@@ -178,6 +178,12 @@ public partial class MainWindow
 
         if (!_settings.ShowLineNumbers)
         {
+            if (MarkFor(place.Line) != default)
+            {
+                StackPanel marks = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
+                AddMarkBadge(marks, place.Line);
+                body.Children.Insert(0, marks);
+            }
             AttachMarkerMenu(body, place.Line);
             return body;
         }
@@ -192,10 +198,9 @@ public partial class MainWindow
             Margin = new Thickness(0, 2, 10, 0),
             VerticalAlignment = VerticalAlignment.Top,
         };
-        AttachMarkerMenu(number, place.Line);
-        ToolTip.SetTip(number, $"{place.Episode.Title} · {place.Index + 1}/{place.Episode.Lines.Count}줄 · 우클릭으로 재생 시작점 지정");
+        var gutter = MarkGutter(place, number, current);
         Grid.SetColumn(body, 1);
-        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { number, body } };
+        return new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), Children = { gutter, body } };
     }
 
     private WrapPanel? DirectionSummary(LibraryLine line)

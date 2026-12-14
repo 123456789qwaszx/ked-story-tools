@@ -40,6 +40,11 @@ public sealed class ToolSettings
     /// <summary>카드의 위키 주소 틀(<see cref="Settings.CardWiki"/>) — 설정 창의 "기타". 비어 있으면 링크가 서지 않는다.</summary>
     public string? CardWiki { get; set; }
 
+    /// <summary>연출가 개인용 표시. 대본 파일 경로와 LineId에 묶어 줄 삽입과 재정렬에도 유지한다.</summary>
+    public Dictionary<string, LineMark> LineMarks { get; set; } = [];
+
+    public bool StageSummaryOpen { get; set; }
+
     // 대사 본문 옆의 표시 항목. 찾기 목록의 ShowSpeaker와 트랙 필터는 독립이다.
     public bool ShowLineNumbers { get; set; } = true;
     public bool ShowDialogueSpeaker { get; set; } = true;
@@ -148,3 +153,9 @@ public sealed class WindowLayout
     /// <summary>카탈로그 칸의 "카드" 묶음을 접어 두었는가.</summary>
     public bool CardsFolded { get; set; }
 }
+
+public enum WorkState { None, Editing, Review, Done }
+
+public readonly record struct LineMark(bool Starred,
+    [property: System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<WorkState>))]
+    WorkState State);

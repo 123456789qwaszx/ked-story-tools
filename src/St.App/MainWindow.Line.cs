@@ -104,6 +104,7 @@ public partial class MainWindow
         _editingHeader = null;
         _lineHost.Children.Clear();
         ShownOutline = null;
+        ShownStage = [];
         ShownChanges = [];
         ShownReview = null;
         ShownBeats = null;
@@ -224,7 +225,15 @@ public partial class MainWindow
         // 앵커별 상세 목록 — 처음은 접혀 있다(§2.22 ⑤). 접힌 커맨드 · 세우기 · 카드로 보기처럼 목록에만 있는 것은 펴서 본다.
         if (!ContinuousView)
         {
-            _lineHost.Children.Add(BuildStepListToggle(outline));
+            _lineHost.Children.Add(new WrapPanel
+            {
+                ItemSpacing = 6,
+                Children = { BuildStepListToggle(outline), StageToggle() },
+            });
+        }
+        if (_settings.StageSummaryOpen)
+        {
+            _lineHost.Children.Add(StagePanel(line));
         }
         ShownStepRows = 0;
 
@@ -369,7 +378,7 @@ public partial class MainWindow
             details.Content = StepListOpen ? "▾ 상세" : "▸ 상세";
             details.Margin = default;
             ToolTip.SetTip(details, StepListLabel);
-            header.Children.Add(new WrapPanel { ItemSpacing = 8, Children = { _bodyAddLink, details } });
+            header.Children.Add(new WrapPanel { ItemSpacing = 8, Children = { _bodyAddLink, details, StageToggle() } });
         }
         else
         {
