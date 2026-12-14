@@ -90,9 +90,9 @@ public class SizeTests
             NarrowTests.Settle(window);
             RenderShots.Save(window, $"w-size-{width}x{height}");
 
-            // Esc — 고른 것을 놓아도 속성 창은 그대로이고 비어 있다.
+            // Esc — 고른 것을 놓고 고정하지 않은 속성 창을 숨긴다.
             Assert.True(window.PressKey(Key.Escape));
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.True(window.ConsoleEmpty);
 
             // 재생 — 켜진 플레이어에 고른 줄을 보낸다.

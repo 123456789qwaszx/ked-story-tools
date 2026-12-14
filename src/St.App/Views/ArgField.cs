@@ -77,6 +77,10 @@ internal static partial class ArgField
 
         caption.PointerPressed += (_, e) =>
         {
+            if (!e.GetCurrentPoint(caption).Properties.IsLeftButtonPressed)
+            {
+                return;
+            }
             from = e.GetPosition(caption).X;
             start = box.Text ?? string.Empty;
             e.Pointer.Capture(caption);
@@ -452,7 +456,7 @@ internal static partial class ArgField
 
             if (who is not null)
             {
-                TextBlock name = new() { Text = who, FontSize = 12 };
+                TextBlock name = new() { Text = who, FontSize = 13, FontWeight = FontWeight.SemiBold };
 
                 if (faint)
                 {
@@ -464,6 +468,7 @@ internal static partial class ArgField
 
             content.Children.Add(new TextBlock
             {
+                IsVisible = who != key,
                 Text = key,
                 FontSize = who is null ? 12 : 11,
                 FontFamily = Palette.Mono,

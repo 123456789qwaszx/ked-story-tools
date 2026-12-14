@@ -184,4 +184,26 @@ public class PlayTests
             Assert.Equal("플레이어를 켰다 — 이야기 eunseol의 처음부터 튼다", window.StatusLine);
         });
     }
+    [Fact]
+    public void Workflow_두_줄_앞과_지정점_재생은_편집_줄을_유지한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            string four = Dialogue.Replace("===", "가람: 셋 #line:ln_a3\n가람: 넷 #line:ln_a4\n===");
+            MainWindow window = Open(out Story story, out FakeOutside outside, script: four);
+            outside.Running = true;
+            Assert.Equal(PlayOutcome.NoTarget, window.Play(MainWindow.PlaybackStart.Marker)!.Outcome);
+            Assert.False(File.Exists(story.RequestFile));
+            window.SetMarker(window.SelectedLine);
+            Assert.True(window.SelectLine("ln_a4"));
+            Assert.True(window.PressKey(Key.F6, KeyModifiers.Shift));
+            Assert.Equal("line:ln_a2", story.RequestedLine());
+            Assert.True(window.PressKey(Key.F6, KeyModifiers.Control));
+            Assert.Equal("line:ln_a1", story.RequestedLine());
+            Assert.Equal("ln_a4", window.SelectedLine!.Id);
+            Assert.True(window.PressKey(Key.F6));
+            Assert.Equal("line:ln_a4", story.RequestedLine());
+            window.Close();
+        });
+    }
 }

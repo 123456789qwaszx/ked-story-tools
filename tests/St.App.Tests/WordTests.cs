@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -404,6 +405,108 @@ public class WordTests
             Settle(window);
             Assert.False(window.CompactNavigation);
             Assert.True(window.KindButton(Ked.Presentation.Core.CommandKind.Camera).IsEffectivelyVisible);
+            window.Close();
+        });
+    }
+    [Fact]
+    public void Workflow_붙여넣기는_선택한_낱말에_앵커까지_만들고_Shift면_원래_위치에_둔다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            window.SelectCommand("t1/start/expression/0");
+            Assert.Equal(1, window.CopyPicked());
+            window.ClickWord(Word(window, "물으면"));
+            Assert.True(window.PressKey(Key.V, KeyModifiers.Control));
+            Assert.Null(window.EditMessage);
+            Assert.Contains("[beat=c/]물으면", File.ReadAllText(path));
+            Assert.Contains("<<at c face s1 04>>", File.ReadAllText(path));
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.ClickWord(Word(window, "손님이"));
+            Assert.True(window.PressKey(Key.V, KeyModifiers.Control | KeyModifiers.Shift));
+            Assert.Equal(2, window.ShownTimeline!.Bars.Count(b => b.Name == "face" && b.Anchor == "start"));
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Workflow_복제와_프레임_이동은_원본과_클립보드를_지킨다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            window.SelectCommand("t1/a/expression/0");
+            Assert.True(window.PressKey(Key.D, KeyModifiers.Control));
+            Assert.Equal(0, window.ClipboardCount);
+            Assert.Equal("t1/a/expression/1", window.PickedCommand?.ToString());
+            window.KeyPress(Key.Right, RawInputModifiers.None, PhysicalKey.ArrowRight, null);
+            Settle(window);
+            Assert.Equal(1f / 30, window.ShownTimeline!.Bars.Last(b => b.Anchor == "a").Delay, 3);
+            Assert.False(window.PressKey(Key.Left, inText: true));
+            Assert.True(window.PressKey(Key.Left));
+            Assert.True(window.Undo());
+            Assert.True(window.Undo());
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Workflow_연속_보기에서_보이는_줄은_굴리지_않고_다른_줄_요약으로_편집한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            string dir = Directory.CreateTempSubdirectory("st-flow-").FullName;
+            string lines = string.Concat(Enumerable.Range(2, 26).Select(i => $"다인: 대사 {i} #line:t{i}\n"));
+            File.WriteAllText(Path.Combine(dir, "a.yarn"), Script.Replace("===", lines + "==="));
+            MainWindow window = new(Path.Combine(dir, "settings.json")) { Width = 420, Height = 870 };
+            window.Show();
+            window.OpenPath(dir);
+            window.SetContinuousView(true);
+            Settle(window);
+            Assert.Equal(27, window.ShownNeighbors.Count);
+            var chip = window.LineScroll.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "dain 표정 05");
+            Click(window, chip);
+            Assert.Equal("t1/a/expression/0", window.PickedCommand?.ToString());
+            Assert.True(window.ConsoleOpen);
+            Assert.Equal(0, window.LineScroll.Offset.Y);
+            window.PressKey(Key.Space);
+            Settle(window);
+            Assert.Equal("t2", window.SelectedLine?.Id);
+            Assert.Equal(0, window.LineScroll.Offset.Y);
+            window.GoToNeighbor("t24");
+            Settle(window);
+            Assert.True(window.LineScroll.Offset.Y > 0);
+            RenderShots.Save(window, "flow-scroll");
+            window.Close();
+        });
+    }
+    [Fact]
+    public void Workflow_더보기를_펼치고_뒤쪽_커맨드를_선택하면_타임라인도_따라온다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            string dir = Directory.CreateTempSubdirectory("st-summary-").FullName;
+            string content = Script.Replace("<<at a face", "<<at start face s1 06>>\n<<at start face s1 07>>\n<<at a face");
+            File.WriteAllText(Path.Combine(dir, "a.yarn"), content);
+            MainWindow window = new(Path.Combine(dir, "settings.json")) { Width = 420, Height = 850 };
+            window.Show();
+            window.OpenPath(dir);
+            window.SetContinuousView(true);
+            window.SelectLine("t1");
+            Settle(window);
+            TextBlock Chip(string text) => window.LineScroll.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text);
+            Click(window, Chip("+1"));
+            window.ZoomTimelineAt(10, TimelineLayout.LabelWidth);
+            Click(window, Chip("dain 표정 05"));
+            Assert.Equal("t1/a/expression/0", window.PickedCommand?.ToString());
+            Assert.Equal("a", window.TimelineAnchorShown);
+            Assert.True(window.TimelineViewStart > 0);
+            Assert.Equal(content, File.ReadAllText(Path.Combine(dir, "a.yarn")));
             window.Close();
         });
     }

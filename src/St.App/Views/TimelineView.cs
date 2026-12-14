@@ -58,6 +58,13 @@ internal sealed class TimelineView : Control
     private double _dragFrom;
     private double _dragTo;
     private bool _dragTogether;
+    private bool _bypassSnap;
+    private bool DragCopy => _pressedWith.HasFlag(KeyModifiers.Alt);
+
+    public enum RulerUnit { Seconds, Frames, Both }
+    public RulerUnit Unit { get; set; }
+    public bool SnapToEdges { get; set; } = true;
+    public event Action<CommandAddress, float>? DuplicateRequested;
 
     /// <summary>막대를 눌렀다 — 그 커맨드를 고른다(Ctrl · Shift면 여럿).</summary>
     public event Action<CommandAddress, KeyModifiers>? BarPicked;
@@ -179,6 +186,11 @@ internal sealed class TimelineView : Control
         _drag = layout.HitTest(point);
         _dragFrom = _dragTo = point.X;
         _dragTogether = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        _bypassSnap = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && _drag.Kind == TimelineHitKind.BarEnd)
+        {
+            _drag = new TimelineHit(TimelineHitKind.Bar, _drag.Index);
+        }
         _pressedWith = e.KeyModifiers;
 
         if (_drag.Kind != TimelineHitKind.None)
@@ -206,6 +218,7 @@ internal sealed class TimelineView : Control
         if (_drag.Kind != TimelineHitKind.None)
         {
             _dragTo = point.X;
+            _bypassSnap = e.KeyModifiers.HasFlag(KeyModifiers.Control);
             InvalidateVisual();
             return;
         }
@@ -298,7 +311,7 @@ internal sealed class TimelineView : Control
 
         float seconds = TimelineEdits.Snap(layout.Seconds(point.X));
         int frame = (int)Math.Round(seconds * DurationToken.FramesPerSecond);
-        return $"{frame}프레임 · {seconds.ToString("0.##", CultureInfo.InvariantCulture)}초 — 눈금은 프레임(초당 {DurationToken.FramesPerSecond:0})";
+        return $"{frame}프레임 · {seconds.ToString("0.##", CultureInfo.InvariantCulture)}초 — 초당 {DurationToken.FramesPerSecond:0}프레임";
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -337,7 +350,15 @@ internal sealed class TimelineView : Control
             return;
         }
 
-        IReadOnlyList<LineEdit> edits = Drag(drag, _dragFrom, _dragTo, _dragTogether);
+        if (drag.Kind == TimelineHitKind.Bar && DragCopy && Layout is { } layout)
+        {
+            TimelineBar original = _timeline.Bars[drag.Index];
+            DuplicateRequested?.Invoke(original.Address, original.Delay + DragDelta(layout, drag, _dragTo - _dragFrom, true, _bypassSnap));
+            InvalidateVisual();
+            return;
+        }
+
+        IReadOnlyList<LineEdit> edits = Drag(drag, _dragFrom, _dragTo, _dragTogether, _bypassSnap);
 
         if (edits.Count > 0)
         {
@@ -362,14 +383,14 @@ internal sealed class TimelineView : Control
     /// 잡은 것을 가로로 끌었을 때의 조작 — 놓을 때 이것이 고쳐진다. 바뀌는 것이 없으면 빈 목록.
     /// <paramref name="together"/>이면 막대를 옮길 때 뒤의 커맨드가 함께 움직인다(Shift).
     /// </summary>
-    internal IReadOnlyList<LineEdit> Drag(TimelineHit hit, double fromX, double toX, bool together)
+    internal IReadOnlyList<LineEdit> Drag(TimelineHit hit, double fromX, double toX, bool together, bool bypass = true)
     {
         if (_timeline is not { } timeline || Layout is not { } layout)
         {
             return [];
         }
 
-        float delta = (float)((toX - fromX) / layout.PixelsPerSecond);
+        float delta = DragDelta(layout, hit, toX - fromX, false, bypass);
 
         switch (hit.Kind)
         {
@@ -388,6 +409,80 @@ internal sealed class TimelineView : Control
             default:
                 return [];
         }
+    }
+
+    // 그리는 값과 놓을 때 기록할 값은 같은 계산을 쓴다. 근접 판정은 확대와 관계없이 6 DIP.
+    internal float DragDelta(TimelineLayout layout, TimelineHit hit, double dx, bool duplicate, bool bypass)
+    {
+        if (hit.Kind is not (TimelineHitKind.Bar or TimelineHitKind.BarEnd) || dx == 0)
+        {
+            return 0;
+        }
+
+        TimelineBar bar = layout.Timeline.Bars[hit.Index];
+        bool resize = hit.Kind == TimelineHitKind.BarEnd;
+        float length = bar.Duration ?? 0;
+        float basis = resize ? length : bar.Delay;
+        float floor = resize || duplicate ? 0 : bar.Floor;
+        float raw = (float)(dx / layout.PixelsPerSecond);
+        float delta = raw;
+        if (SnapToEdges && !bypass)
+        {
+            double nearest = 6 / layout.PixelsPerSecond;
+            void Consider(float time)
+            {
+                void Match(float edge)
+                {
+                    float shift = time - edge;
+                    float distance = Math.Abs(shift - raw);
+                    if (distance < nearest && basis + shift >= floor - 0.0001f)
+                    {
+                        nearest = distance;
+                        delta = shift;
+                    }
+                }
+
+                if (!resize)
+                {
+                    Match(bar.Start);
+                }
+                Match(bar.Start + length);
+            }
+
+            foreach (var anchor in layout.Timeline.Anchors)
+            {
+                Consider(anchor.Open);
+            }
+            foreach (var other in layout.Timeline.Bars)
+            {
+                if (other.Address != bar.Address && _tracks.Contains(other.Kind))
+                {
+                    Consider(other.Start);
+                    Consider(other.Start + (other.Duration ?? 0));
+                }
+            }
+        }
+        return TimelineEdits.Snap(Math.Max(floor, basis + delta)) - basis;
+    }
+
+    private void DrawDragTime(DrawingContext context, TimelineLayout layout, float delta)
+    {
+        if (_drag.Kind is not (TimelineHitKind.Bar or TimelineHitKind.BarEnd) || Math.Abs(_dragTo - _dragFrom) < ClickSlop)
+        {
+            return;
+        }
+        var bar = layout.Timeline.Bars[_drag.Index];
+        float start = bar.Start + (_drag.Kind == TimelineHitKind.Bar ? delta : 0);
+        string label = (DragCopy ? "복제 · " : "") + TimeText.Format(start);
+        if (bar.Duration is { } duration)
+        {
+            label += $" → {TimeText.Format(bar.Start + duration + delta)}";
+        }
+        FormattedText text = new(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, Face, 12, Palette.OnAccent);
+        double x = Math.Clamp(_dragTo - text.Width / 2, TimelineLayout.LabelWidth, Math.Max(TimelineLayout.LabelWidth, Bounds.Width - text.Width - 12));
+        double y = Math.Max(0, layout.BarRect(_drag.Index).Top - 22);
+        context.DrawRectangle(Palette.PickedEdge, null, new Rect(x, y, text.Width + 12, 21), 3, 3);
+        context.DrawText(text, new Point(x + 6, y + 2));
     }
 
     // ── 그리기 ──────────────────────────────────────────────────────────────
@@ -445,7 +540,7 @@ internal sealed class TimelineView : Control
             double ready = layout.X(timeline.Ready);
             context.DrawLine(new Pen(Palette.Warning, 1.5), new Point(ready, 0), new Point(ready, layout.Height));
 
-            float dragDelta = (float)((_dragTo - _dragFrom) / layout.PixelsPerSecond);
+            float dragDelta = DragDelta(layout, _drag, _dragTo - _dragFrom, DragCopy, _bypassSnap);
 
             for (int i = 0; i < timeline.Bars.Count; i++)
             {
@@ -453,6 +548,7 @@ internal sealed class TimelineView : Control
             }
 
             DrawPlayhead(context, layout);
+            DrawDragTime(context, layout, dragDelta);
         }
     }
 
@@ -500,7 +596,15 @@ internal sealed class TimelineView : Control
     {
         // 숫자의 간격 — 글자가 겹치지 않을 만큼 넓은 것 가운데 가장 촘촘한 것(프레임). 넓힐수록 촘촘해져 끝내 한 프레임마다 선다.
         double framePixels = layout.PixelsPerSecond / DurationToken.FramesPerSecond;
-        int step = RulerStep(framePixels);
+        int step = RulerStep(Unit == RulerUnit.Both ? framePixels / 2.2 : framePixels);
+        if (Unit != RulerUnit.Frames && step is 5 or 10)
+        {
+            step = step == 5 ? 6 : 15;
+        }
+        while (step * framePixels < (Unit == RulerUnit.Both ? 100 : 44) && step < 10000000)
+        {
+            step *= 2;
+        }
         int first = (int)Math.Floor(layout.ViewStart * DurationToken.FramesPerSecond);
         int last = (int)Math.Ceiling(layout.Seconds(Bounds.Width) * DurationToken.FramesPerSecond);
 
@@ -515,7 +619,14 @@ internal sealed class TimelineView : Control
 
             if (major)
             {
-                FormattedText number = new(frame.ToString(CultureInfo.InvariantCulture), CultureInfo.CurrentCulture,
+                string seconds = (frame / DurationToken.FramesPerSecond).ToString("0.##", CultureInfo.InvariantCulture);
+                string label = Unit switch
+                {
+                    RulerUnit.Frames => frame.ToString(CultureInfo.InvariantCulture),
+                    RulerUnit.Both => $"{seconds}s ({frame}f)",
+                    _ => $"{seconds}s",
+                };
+                FormattedText number = new(label, CultureInfo.CurrentCulture,
                     FlowDirection.LeftToRight, MonoFace, 10, Palette.Faint);
                 if (x >= TimelineLayout.LabelWidth && x + 2 + number.Width <= Bounds.Width)
                 {
@@ -577,7 +688,11 @@ internal sealed class TimelineView : Control
         // 끄는 동안 — 몸을 끌면 통째로, 끝을 끌면 폭만 따라온다. 더 앞선 기다림보다 앞으로는 가지 않는다.
         if (_drag.Index == index && _drag.Kind == TimelineHitKind.Bar)
         {
-            double shift = Math.Max(dragDelta, bar.Floor - bar.Delay) * layout.PixelsPerSecond;
+            if (DragCopy)
+            {
+                context.DrawRectangle(Palette.Fill(bar.Kind), new Pen(Palette.Of(bar.Kind), 1), rect, 3, 3);
+            }
+            double shift = dragDelta * layout.PixelsPerSecond;
             rect = rect.Translate(new Vector(shift, 0));
         }
         else if (_drag.Index == index && _drag.Kind == TimelineHitKind.BarEnd)

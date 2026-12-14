@@ -41,8 +41,8 @@ public class UxTests
             Assert.True(window.SelectCommand("t1/a/expression/0", KeyModifiers.Control));
             Assert.Equal(2, window.PickedCommands.Count);
 
-            // 여럿을 고르면 칸은 옮길 앵커 하나뿐이다(앵커가 달라 비어 있다 — K12 N-3).
-            Assert.Equal(new[] { "앵커" }, window.InspectorFields);
+            // 선택한 두 커맨드에 공통된 칸을 함께 고칠 수 있다.
+            Assert.Equal(new[] { "앵커", "슬롯", "길이" }, window.InspectorFields);
             RenderShots.Save(window, "k4-5-many");
 
             // Ctrl로 다시 누르면 빠진다.
@@ -77,10 +77,10 @@ public class UxTests
             Assert.Equal(4, window.PickedCommands.Count);
             Assert.Equal("t1/start/acting/0", window.PickedCommand?.ToString());
 
-            // Esc — 고른 것을 놓는다. 속성 창은 닫지 않고 비어 있다(§2.28 C8).
+            // Esc — 고른 것을 놓는다. 고정하지 않은 속성 창도 닫는다.
             Assert.True(window.PressKey(Key.Escape));
             Assert.Empty(window.PickedCommands);
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.True(window.ConsoleEmpty);
             Assert.False(window.PressKey(Key.Escape));
             window.Close();

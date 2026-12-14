@@ -209,7 +209,7 @@ public class NarrowTests
             // 누르면 그 줄로 — 고치는 대상은 목록의 고른 줄이다.
             Assert.True(window.GoToNeighbor("t3"));
             Assert.Equal("line:t3", window.ShownOutline!.Line.LineId);
-            Assert.Equal(new[] { "t1", "t2" }, window.ShownNeighbors.Select(n => n.Line.Id));
+            Assert.Equal(new[] { "t0", "t1", "t2" }, window.ShownNeighbors.Select(n => n.Line.Id));
             window.Close();
 
             Assert.True(ToolSettings.Load(settings).ContinuousView);

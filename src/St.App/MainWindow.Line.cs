@@ -118,6 +118,7 @@ public partial class MainWindow
             _picked.Clear();
             PickedAnchor = null;
             ShownNeighbors = [];
+            RefreshCounts();
             RefreshTimeline(null);
             RefreshAddLink();
 
@@ -209,9 +210,6 @@ public partial class MainWindow
         _editingHeader = header;
         _lineHost.Children.Add(header);
 
-        // 연속 보기면 머리 앞뒤에 앞뒤 대사(§2.21 W4).
-        AddNeighbors(line, header);
-
         if (BuildReview(line) is { } review)
         {
             _lineHost.Children.Add(review);
@@ -224,7 +222,10 @@ public partial class MainWindow
         }
 
         // 앵커별 상세 목록 — 처음은 접혀 있다(§2.22 ⑤). 접힌 커맨드 · 세우기 · 카드로 보기처럼 목록에만 있는 것은 펴서 본다.
-        _lineHost.Children.Add(BuildStepListToggle(outline));
+        if (!ContinuousView)
+        {
+            _lineHost.Children.Add(BuildStepListToggle(outline));
+        }
         ShownStepRows = 0;
 
         if (StepListOpen)
@@ -244,11 +245,14 @@ public partial class MainWindow
         }
 
         AddShownChecks(line);
+        RefreshCounts();
 
         if (BuildShelf() is { } shelf)
         {
             _lineHost.Children.Add(shelf);
         }
+
+        AddNeighbors();
 
         // 고르기 · 필터 · 접힘을 다 정리한 뒤에 타임라인을 갈아 넣는다.
         RefreshTimeline(line);
@@ -279,7 +283,7 @@ public partial class MainWindow
     }
 
     // 「▸ 상세 목록 · 앵커 4 · 커맨드 7 · 접어 둔 것 2」 — 누르면 펴고 접는다.
-    private Control BuildStepListToggle(LineOutline outline)
+    private Button BuildStepListToggle(LineOutline outline)
     {
         int commands = outline.Steps.SelectMany(s => s.Commands.Concat(s.Folded)).Select(c => c.Address).Distinct().Count();
         int folded = outline.Steps.Sum(s => s.Folded.Count);
@@ -332,7 +336,9 @@ public partial class MainWindow
             }
         }
 
-        double shift = (start + end - height) / 2;
+        double shift = ContinuousView
+            ? start < 0 ? start : Math.Max(0, end - height)
+            : (start + end - height) / 2;
         if (Math.Abs(shift) > 1)
         {
             LineScroll.Offset = new Vector(0, Math.Max(0, LineScroll.Offset.Y + shift));
@@ -357,7 +363,18 @@ public partial class MainWindow
 
         RefreshBodyAddLink();
         (_bodyAddLink.Parent as Panel)?.Children.Remove(_bodyAddLink);
-        header.Children.Add(_bodyAddLink);
+        if (ContinuousView)
+        {
+            Button details = BuildStepListToggle(outline);
+            details.Content = StepListOpen ? "▾ 상세" : "▸ 상세";
+            details.Margin = default;
+            ToolTip.SetTip(details, StepListLabel);
+            header.Children.Add(new WrapPanel { ItemSpacing = 8, Children = { _bodyAddLink, details } });
+        }
+        else
+        {
+            header.Children.Add(_bodyAddLink);
+        }
 
         WrapPanel meta = new() { ItemSpacing = 8, LineSpacing = 4 };
         if (_settings.ShowLineSource)
@@ -645,8 +662,12 @@ public partial class MainWindow
         _editMessage = null;
         _replacingCard = null;
         ShowSelectedLine();
-        if (PickedCommand is not null)
+        if (PickedCommand is { } picked)
         {
+            if (ShownTimeline?.Bars.FirstOrDefault(b => b.Address == picked) is { } selected)
+            {
+                RevealTime(selected.Start);
+            }
             SetConsoleOpen(true);
         }
         else

@@ -241,7 +241,7 @@ public class ConsoleTests
             Assert.True(window.TypePending(0, "슬롯", "s1"));
 
             Assert.True(window.PressKey(Key.Escape));
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.Empty(window.Pending);
             Assert.Contains("<<at a face s1 06>>", File.ReadAllText(path));
 
@@ -300,10 +300,10 @@ public class ConsoleTests
             Assert.Equal("「곧」 앞", window.ConsoleTitle);
             Assert.Equal(original, File.ReadAllText(path));
 
-            // 더하지 않고 Esc — 새 박자는 되돌린다(§2.22 R5). 창은 그대로다.
+            // 더하지 않고 Esc — 새 박자는 되돌린다(§2.22 R5). 고정하지 않은 창도 닫는다.
             Assert.True(window.PressKey(Key.Escape));
             Assert.Null(window.FreshBeat);
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.Null(window.PickedAnchor);
             Assert.Equal(original, File.ReadAllText(path));
             window.Close();
@@ -447,7 +447,7 @@ public class ConsoleTests
             Assert.True(window.ClickWord(window.ShownWords.First(w => w.Label == "물으면").Index));
             Assert.True(window.QuickAdd("E04"));
             Assert.True(window.PressKey(Key.Escape));
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.Null(window.FreshBeat);
             Assert.Empty(window.Pending);
             Assert.Equal(Script, File.ReadAllText(path));

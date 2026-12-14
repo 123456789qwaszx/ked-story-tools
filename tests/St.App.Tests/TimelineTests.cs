@@ -1,3 +1,5 @@
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia;
 using Ked.Presentation.Core;
 using St.App.Views;
@@ -280,5 +282,66 @@ public class TimelineTests
             Assert.Equal(face, layout.HitTest(layout.PointLabelRect(face).Center).Index);
             Assert.Equal(CommandKind.Expression, layout.GroupAt(new Point(20, dot.Center.Y)));
         }
+    }
+    [Fact]
+    public void Workflow_공통_길이를_한꺼번에_고치고_한번에_되돌린다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            Assert.True(window.SelectCommand("t1/start/placement/1"));
+            Assert.True(window.SelectCommand("t1/start/camera/0", KeyModifiers.Control));
+            Assert.True(window.EditField("길이", "1.2s"));
+            Assert.Null(window.EditMessage);
+            Assert.Equal(2, window.PickedCommands.Count);
+            Assert.Equal(2, window.ShownTimeline!.Bars.Count(b => b.Duration == 1.2f));
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Workflow_Alt_복제는_뒤의_표정을_밀지_않는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, string path) = Open();
+            NarrowTests.Settle(window);
+            var canvas = (TimelineView)window.TimelineCanvas;
+            var layout = canvas.Layout!;
+            int index = layout.Timeline.Bars.ToList().FindIndex(b => b.Name == "fade_out");
+            Point from = canvas.TranslatePoint(layout.BarRect(index).Center, window)!.Value;
+            Point to = new(from.X + layout.PixelsPerSecond * 0.2, from.Y);
+            window.MouseDown(from, MouseButton.Left, RawInputModifiers.Alt);
+            window.MouseMove(to, RawInputModifiers.Alt | RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left, RawInputModifiers.Alt);
+            NarrowTests.Settle(window);
+            Assert.Null(window.EditMessage);
+            var bars = window.ShownTimeline!.Bars;
+            Assert.Equal(new[] { 0f, 0.2f }, bars.Where(b => b.Name == "fade_out").Select(b => b.Delay));
+            Assert.Equal(0.5f, bars.Single(b => b.Name == "face").Delay);
+            Assert.True(window.Undo());
+            Assert.Equal(Script, File.ReadAllText(path));
+            window.Close();
+        });
+    }
+
+    [Fact]
+    public void Workflow_맞춤을_끄면_프레임_단위로만_맞춘다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _) = Open();
+            NarrowTests.Settle(window);
+            var canvas = (TimelineView)window.TimelineCanvas;
+            var layout = new TimelineLayout(Timeline(), Tracks, 340);
+            int i = layout.Timeline.Bars.ToList().FindIndex(b => b.Name == "shot_zoom");
+            var hit = new TimelineHit(TimelineHitKind.BarEnd, i);
+            double dx = layout.PixelsPerSecond * (0.1 - 1d / 30);
+            Assert.Equal(0.1f, canvas.DragDelta(layout, hit, dx, false, false), 3);
+            Assert.Equal(2f / 30, canvas.DragDelta(layout, hit, dx, false, true), 3);
+            window.Close();
+        });
     }
 }

@@ -121,7 +121,7 @@ public partial class MainWindow
     }
     private double _timelineHeight = DefaultTimelineHeight;
 
-    private const string TimelineHelp = "왼쪽 트랙 이름을 누르면 종류별로 묶거나 동작별로 펼친다 · 막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 속성 창에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
+    private const string TimelineHelp = "Alt+끌기 복제 · Ctrl을 누르는 동안 자동 맞춤 해제 · ←/→ 한 프레임 이동 · 왼쪽 트랙 이름을 누르면 종류별로 묶거나 동작별로 펼친다 · 막대를 옆으로 끌면 지연(그 막대만 — Shift를 누르면 뒤의 커맨드도 함께) · 오른쪽 끝을 끌면 길이 · 간격(세로줄 · 노란 줄)은 끌지 않는다 — 앵커를 골라 속성 창에서 · −/＋/맞춤 또는 Ctrl+굴리기로 넓히고 좁힌다(마우스 자리를 기준으로) · Shift+굴리기와 아래 막대로 가로로 · 그냥 굴리면 위아래로";
 
     /// <summary>타임라인을 접어 두었는가 — 머리(이름 · 펼치기)만 남는다.</summary>
     internal bool TimelineCollapsed { get; private set; }
@@ -231,6 +231,7 @@ public partial class MainWindow
     private Control BuildTimelinePanel()
     {
         _timeline.BarPicked += PickCommand;
+        _timeline.DuplicateRequested += (address, delay) => DuplicatePicked(address, delay);
         _timeline.AnchorPicked += OpenStep;
         _timeline.Edited += OnTimelineEdited;
         BuildPlayhead();
@@ -326,8 +327,8 @@ public partial class MainWindow
         };
         ToolTip.SetTip(_speed, "타자기의 기준 속도(초당 글자 수) — 글이 쳐지는 구간의 어림에 쓴다. 적고 Enter. 이 대본에 기억해 둔다");
 
-        TextBlock help = new() { Text = "?", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
-        ToolTip.SetTip(help, TimelineHelp);
+        Button help = BuildTimingOptions();
+        ToolTip.SetTip(help, "눈금 단위 · 스냅 설정\n" + TimelineHelp);
         // 좁은 창에서도 넘치지 않게 짧게 — 「[20] 자/초」. 뜻은 칸의 툴팁에(§2.21 W3).
         _speedRow.Children.Add(_speed);
         _speedRow.Children.Add(new TextBlock { Text = "자/초", FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center });
@@ -369,6 +370,66 @@ public partial class MainWindow
             Background = Palette.Panel,
             Child = new DockPanel { Children = { head, _motionCaption, _timelinePan, _timelineScroll } },
         };
+    }
+
+    private Button BuildTimingOptions()
+    {
+        Button button = new() { Classes = { "small" }, Margin = new Thickness(4, 0, 0, 0) };
+        _timeline.SnapToEdges = _settings.SnapToEdges;
+        void Choose(TimelineView.RulerUnit unit)
+        {
+            _timeline.Unit = unit;
+            button.Content = unit switch
+            {
+                TimelineView.RulerUnit.Frames => "f ▾",
+                TimelineView.RulerUnit.Both => "s/f ▾",
+                _ => "초 ▾",
+            };
+            _timeline.InvalidateVisual();
+        }
+
+        Choose(Enum.TryParse<TimelineView.RulerUnit>(_settings.TimelineUnit, out var initial) ? initial : default);
+        MenuFlyout menu = new();
+        foreach (var unit in Enum.GetValues<TimelineView.RulerUnit>())
+        {
+            MenuItem item = new() { Header = unit switch
+            {
+                TimelineView.RulerUnit.Frames => "프레임",
+                TimelineView.RulerUnit.Both => "초 + 프레임",
+                _ => "초",
+            } };
+            item.Click += (_, _) =>
+            {
+                Choose(unit);
+                _settings.TimelineUnit = unit.ToString();
+                _settings.Save(_settingsPath);
+            };
+            menu.Items.Add(item);
+        }
+        MenuItem snap = new()
+        {
+            Header = "앵커와 막대에 맞추기",
+            ToggleType = MenuItemToggleType.CheckBox, IsChecked = _settings.SnapToEdges,
+        };
+        snap.Click += (_, _) =>
+        {
+            _settings.SnapToEdges = _timeline.SnapToEdges = snap.IsChecked;
+            _settings.Save(_settingsPath);
+        };
+        menu.Items.Add(snap);
+        button.Flyout = menu;
+        return button;
+    }
+
+    internal bool NudgeBar(int direction)
+    {
+        if (_picked.Count != 1 || ShownOutline is not { Editable: true } ||
+            ShownTimeline is not { } timeline || timeline.Bars.FirstOrDefault(b => b.Address == _picked[0]) is not { } bar)
+        {
+            return false;
+        }
+        var edits = TimelineEdits.MoveBar(timeline.Line, bar.Address, bar.Delay + direction / DurationToken.FramesPerSecond, alone: true);
+        return edits.Count > 0 && ApplyEdits(edits, keepStep: false, pick: bar.Address)?.Ok == true;
     }
 
     // 끌어서 고쳤다 — 놓을 때 한 번 온다. 이음이 둘이면 여기가 두 번 불린다(시험이 센다).

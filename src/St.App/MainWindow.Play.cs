@@ -16,14 +16,14 @@ namespace St.App;
 /// </summary>
 public partial class MainWindow
 {
-    private const string PlayTipInProject = "F6 — 고른 줄을 플레이어에서 튼다(고른 줄이 없으면 지금 에피소드의 첫 줄). 플레이어가 꺼져 있으면 켠다";
+    private const string PlayTipInProject = "F6 현재 줄 · Shift+F6 두 줄 앞 · Ctrl+F6 지정한 시작점 · 줄 번호 우클릭으로 지정";
     private const string PlayTipOutside = "프로젝트(ked-project.json이 있는 폴더) 안의 대본을 열면 켜진다 — 플레이어는 프로젝트의 game/을 읽는다";
 
-    private readonly Button _playButton = new() { Classes = { "primary" }, Content = "▶ 재생" };
+    private readonly Button _playButton = new() { Classes = { "primary" }, Content = "▶ 무대 재생" };
 
     private PlayerLink _player = new(new PlayerOutside());
 
-    /// <summary>「재생」 단추가 켜져 있는가 — 프로젝트 안의 대본을 열었을 때만.</summary>
+    /// <summary>프로젝트 안의 대본에서만 재생할 수 있다.</summary>
     internal bool PlayEnabled => _playButton.IsEnabled;
 
     /// <summary>「재생」 단추의 풍선 글 — 꺼져 있을 때는 그 까닭.</summary>
@@ -48,8 +48,34 @@ public partial class MainWindow
         ToolTip.SetTip(_playButton, inProject ? PlayTipInProject : PlayTipOutside);
     }
 
-    /// <summary>「재생」 — 고른 줄(없으면 지금 에피소드의 첫 줄)을 플레이어에서 튼다. 한 일을 돌려주고 상태 줄에 적는다. 연 대본이 없으면 null.</summary>
-    internal PlayResult? Play()
+    /// <summary>편집 줄은 유지하고 플레이어에 보낼 시작 위치만 바꾼다.</summary>
+    internal enum PlaybackStart { Current, LeadIn, Marker }
+
+    // 줄을 바꿔도 편집 위치와 별개로 유지한다. 다시 읽은 뒤에는 줄 ID로 찾는다.
+    private (string Root, string Path, string Id)? _marker;
+
+    private bool IsMarker(LibraryLine line) => _marker is { } marker && marker.Root == _session?.Root
+        && marker.Path == line.File.Script.Path && marker.Id == line.Read.LineId;
+
+    internal void SetMarker(LibraryLine? line)
+    {
+        _marker = line?.Read.LineId is { } id && _session is { } session
+            ? (session.Root, line.File.Script.Path, id) : null;
+        _rowEpisode = null;
+        ShowSelectedLine();
+        _status.Text = _marker is { } m ? $"재생 시작점 · {m.Id} · Ctrl+F6" : "재생 시작점 해제";
+    }
+
+    private void AttachMarkerMenu(Control control, LibraryLine line)
+    {
+        MenuItem mark = new() { Header = "재생 시작점 지정", IsEnabled = line.Read.LineId is not null };
+        MenuItem clear = new() { Header = "재생 시작점 해제", IsEnabled = _marker is not null };
+        mark.Click += (_, _) => SetMarker(line);
+        clear.Click += (_, _) => SetMarker(null);
+        control.ContextMenu = new ContextMenu { Items = { mark, clear } };
+    }
+
+    internal PlayResult? Play(PlaybackStart start = PlaybackStart.Current)
     {
         if (_session is null)
         {
@@ -65,7 +91,22 @@ public partial class MainWindow
         // 고친 것은 이미 game/에 있다 — 바깥에서 바뀐 것(작가가 방금 저장한 대사)만 들인다.
         RefreshFromDisk();
 
-        PlayResult result = PlayTarget() switch
+        LibraryLine? target = PlayTarget();
+        if (start == PlaybackStart.LeadIn && CurrentPlace is { } place)
+        {
+            target = place.Episode.Lines[Math.Max(0, place.Index - 2)];
+        }
+        else if (start == PlaybackStart.Marker)
+        {
+            target = Library?.StoryLines.Select(p => p.Line).FirstOrDefault(IsMarker);
+            if (target is null)
+            {
+                _status.Text = "줄 번호를 우클릭해 재생 시작점을 지정해 주세요";
+                return new PlayResult(PlayOutcome.NoTarget, _status.Text);
+            }
+        }
+
+        PlayResult result = target switch
         {
             { Read.LineId: { } lineId } => _player.PlayLine(_session.Root, lineId),
             { } => new PlayResult(PlayOutcome.NoTarget, "이 줄에는 줄 ID(#line:)가 없어 플레이어가 찾지 못한다"),

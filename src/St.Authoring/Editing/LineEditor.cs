@@ -558,7 +558,11 @@ public static partial class LineEditor
 
         int at;
 
-        if (edit.KindIndex is int kindIndex)
+        if (edit.Before is { } before && before.Anchor == edit.Anchor)
+        {
+            at = Find(line, before).Line;
+        }
+        else if (edit.KindIndex is int kindIndex)
         {
             if (kindIndex < 0 || kindIndex > sameKind.Count)
             {

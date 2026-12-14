@@ -17,7 +17,7 @@ internal sealed class FormGrid : Grid
     }
 
     /// <summary>칸 하나를 더한다. <paramref name="spec"/>을 주면 이름을 끌어 값을 바꿀 수 있다(수로 읽히는 칸).</summary>
-    public void Add(string label, Control editor, string? note = null, CommandArgSpec? spec = null)
+    public void Add(string label, Control editor, string? note = null, CommandArgSpec? spec = null, bool? written = null, Action? reset = null)
     {
         int row = RowDefinitions.Count;
         RowDefinitions.Add(new RowDefinition(GridLength.Auto));
@@ -42,6 +42,20 @@ internal sealed class FormGrid : Grid
         {
             _specs[label] = spec;
             ArgField.AttachScrub(caption, spec, editor);
+        }
+
+        if (written.HasValue)
+        {
+            caption.Foreground = written.Value ? Palette.Strong : Palette.Faint;
+            caption.FontWeight = written.Value ? FontWeight.SemiBold : FontWeight.Normal;
+        }
+
+        if (reset is not null)
+        {
+            MenuItem item = new() { Header = "기본값으로 복원" };
+            item.Click += (_, _) => reset();
+            caption.ContextMenu = new ContextMenu { Items = { item } };
+            ToolTip.SetTip(caption, $"{ToolTip.GetTip(caption)} · 우클릭으로 기본값 복원");
         }
 
         SetRow(caption, row);

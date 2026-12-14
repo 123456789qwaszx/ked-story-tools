@@ -49,9 +49,10 @@ public partial class MainWindow
             StopTimelinePlayback();
             ShowPlayhead(seconds);
         };
+        _timeline.SizeChanged += (_, _) => RefreshTimingPlay();
         _playTimer.Tick += (_, _) => TickPlayback();
         _timingPlay.Click += (_, _) => ToggleTimelinePlayback();
-        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(툴 안의 미리 보기 · 기준 속도의 어림). 눈금을 끌면 그 자리를 본다. Unity로 보내는 재생은 위의 「▶ 재생」(F6)");
+        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(툴 안의 미리 보기 · 기준 속도의 어림). 눈금을 끌면 그 자리를 본다. Unity로 보내는 재생은 위의 「▶ 무대 재생」(F6)");
     }
 
     /// <summary>바늘을 그 때에 놓는다(null이면 걷는다) — 본문의 밝힘과 머리의 글이 따른다.</summary>
@@ -117,7 +118,9 @@ public partial class MainWindow
 
     private void RefreshTimingPlay()
     {
-        _timingPlay.Content = TimelinePlaying ? "■" : "▶";
+        _timingPlay.Content = _timeline.Bounds.Width >= 510
+            ? TimelinePlaying ? "■ 타이밍 정지" : "▶ 타이밍 재생"
+            : TimelinePlaying ? "■" : "▶";
         Avalonia.Automation.AutomationProperties.SetName(_timingPlay, TimelinePlaying ? "타이밍 정지" : "타이밍 재생");
         _timingPlay.IsEnabled = ShownTimeline is not null;
     }

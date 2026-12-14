@@ -30,6 +30,23 @@ public partial class MainWindow : Window
 
     private readonly string _settingsPath;
     private readonly ToolSettings _settings;
+    private readonly TextBlock _counts = new() { FontSize = 11, Foreground = Palette.PickedEdge, Margin = new Thickness(6, 0, 0, 0) };
+
+    private void RefreshCounts()
+    {
+        List<string> items = [];
+        if (PickedCommands.Count > 0)
+        {
+            items.Add($"선택 {PickedCommands.Count}");
+        }
+        if (ShownProblems.Count > 0 || ShownChecks.Count > 0)
+        {
+            items.Add($"문제 {ShownProblems.Count} · 점검 {ShownChecks.Count}");
+        }
+        _counts.Text = string.Join(" · ", items);
+        _counts.Foreground = ShownProblems.Count + ShownChecks.Count > 0 ? Palette.Warning : Palette.PickedEdge;
+    }
+
     private readonly TextBlock _status = new() { FontSize = 11, Foreground = Palette.Dim, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
 
     private const double MinWindow = 400;
@@ -68,7 +85,8 @@ public partial class MainWindow : Window
         DockPanel.SetDock(location, Dock.Top);
         shell.Children.Add(location);
 
-        Border bottom = new() { Background = Palette.TopBar, Padding = new Thickness(8, 4), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Palette.Line, Child = _status };
+        DockPanel.SetDock(_counts, Dock.Right);
+        Border bottom = new() { Background = Palette.TopBar, Padding = new Thickness(8, 4), BorderThickness = new Thickness(0, 1, 0, 0), BorderBrush = Palette.Line, Child = new DockPanel { Children = { _counts, _status } } };
         _status.Bind(ToolTip.TipProperty, _status.GetObservable(TextBlock.TextProperty));
         DockPanel.SetDock(bottom, Dock.Bottom);
         shell.Children.Add(bottom);

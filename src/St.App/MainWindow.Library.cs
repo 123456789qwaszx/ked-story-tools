@@ -713,7 +713,7 @@ public partial class MainWindow
             {
                 null => "대본 폴더를 연다(☰) — 위에서 챕터 · 장면 · 에피소드를 고르고 Space로 줄을 넘긴다",
                 { Problems.Count: > 0 } => $"문제 {Library.Problems.Count}개 — {Library.Problems[0]}",
-                _ => $"{Library.Root} — 챕터 {Library.Chapters.Count}개 · 대사 줄 {Library.LineCount}개",
+                _ => _session?.ComposeProblem ?? $"챕터 {Library.Chapters.Count}개 · 대사 {Library.LineCount}줄",
             };
             RefreshUndoButtons();
             RefreshSearch(open: false);

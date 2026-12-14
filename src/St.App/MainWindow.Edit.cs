@@ -120,7 +120,9 @@ public partial class MainWindow
                     Book: BookFor(command.Name, arg.Spec, name => command.Args.FirstOrDefault(a => a.Name == name) is { Written: true } a ? a.Value : null, command.Source)),
                 value => Commit(build, new SetValue(command.Address, arg.Name, value)));
 
-            fields.Add(arg.Label, editor, arg.Spec.Note, arg.Spec);
+            fields.Add(arg.Label, editor, arg.Spec.Note, arg.Spec, arg.Written,
+                editable && arg.Spec.Optional && arg.Written
+                    ? () => Commit(build, new SetValue(command.Address, arg.Name, null)) : null);
         }
 
         fields.Add("앵커", AnchorField(command.Address.Anchor, editable), "다른 앵커를 고르면 그리로 옮긴다(Alt+← · Alt+→) — 그 앵커의 맨 뒤에 선다");
@@ -141,7 +143,7 @@ public partial class MainWindow
 
         Button copy = new() { Content = "복사" };
         copy.Click += (_, _) => CopyPicked();
-        ToolTip.SetTip(copy, "Ctrl+C — 다른 줄에서 Ctrl+V로 붙인다");
+        ToolTip.SetTip(copy, "Ctrl+C 복사 · Ctrl+V 선택 위치에 붙이기 · Ctrl+D 복제");
 
         actions.Children.Add(remove);
         actions.Children.Add(copy);
@@ -162,6 +164,7 @@ public partial class MainWindow
         FormGrid move = new() { Margin = new Thickness(0, 6, 0, 0) };
         string? shared = _picked.Select(a => a.Anchor).Distinct().Count() == 1 ? _picked[0].Anchor : null;
         move.Add("앵커", AnchorField(shared, editable), "다른 앵커를 고르면 모두 그리로 옮긴다(Alt+← · Alt+→) — 줄에 쓴 차례로 그 앵커의 맨 뒤에 선다");
+        AddCommonFields(move, editable);
         _inspector.Children.Add(move);
 
         StackPanel actions = new() { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 8, 0, 0) };
@@ -172,12 +175,63 @@ public partial class MainWindow
 
         Button copy = new() { Content = "복사" };
         copy.Click += (_, _) => CopyPicked();
-        ToolTip.SetTip(copy, "Ctrl+C — 다른 줄에서 Ctrl+V로 붙인다");
+        ToolTip.SetTip(copy, "Ctrl+C 복사 · Ctrl+V 선택 위치에 붙이기 · Ctrl+D 복제");
 
         actions.Children.Add(remove);
         actions.Children.Add(copy);
         actions.Children.Add(FoldButton(editable));
         _inspector.Children.Add(actions);
+    }
+
+    // 이름과 자료형, 선택지가 일치하는 칸만 노출하고 한 번에 검증·저장한다.
+    private void AddCommonFields(FormGrid grid, bool editable)
+    {
+        var commands = ShownOutline!.Steps.SelectMany(s => s.Commands).Where(c => _picked.Contains(c.Address)).ToArray();
+        if (commands.Length != _picked.Count || commands.Length == 0)
+        {
+            return;
+        }
+
+        int build = _inspectorBuild;
+        foreach (OutlineArg arg in commands[0].Args)
+        {
+            var matches = commands.SelectMany(c => c.Args.Where(a =>
+                a.Name == arg.Name && a.Kind == arg.Kind && a.Spec.Catalog == arg.Spec.Catalog &&
+                a.Spec.Choices.SequenceEqual(arg.Spec.Choices) && a.Spec.Flag == arg.Spec.Flag &&
+                a.Spec.Min == arg.Spec.Min && a.Spec.Max == arg.Spec.Max)).ToArray();
+            if (matches.Length != commands.Length)
+            {
+                continue;
+            }
+
+            bool mixed = matches.Any(a => a.Written != arg.Written || a.Value != arg.Value);
+            bool optional = matches.All(a => a.Spec.Optional);
+            void CommitAll(string? value)
+            {
+                if (build == _inspectorBuild && editable)
+                {
+                    ApplyEdits(commands.Select(c => new SetValue(c.Address, arg.Name, value)).ToList(),
+                        keepStep: false, retainSelection: true);
+                }
+            }
+
+            Control field = ArgField.Create(arg.Spec, mixed || !arg.Written ? "" : arg.Value,
+                new ArgFieldOptions(editable, Candidates: Candidates(arg.Spec)), CommitAll);
+            if (mixed)
+            {
+                TextBlock hint = FormGrid.Hint("서로 다른 값", Palette.PickedEdge);
+                if (field is StackPanel panel)
+                {
+                    panel.Children.Insert(0, hint);
+                }
+                else
+                {
+                    field = new StackPanel { Children = { hint, field } };
+                }
+            }
+            grid.Add(arg.Label, field, arg.Spec.Note, arg.Spec, !mixed && arg.Written,
+                editable && optional && matches.Any(a => a.Written) ? () => CommitAll(null) : null);
+        }
     }
 
     private void BuildStepInspector(OutlineStep step, bool editable)
@@ -225,7 +279,7 @@ public partial class MainWindow
     {
         Button paste = new() { Content = $"붙이기 — 복사한 {_clipboard.Count}개" };
         paste.Click += (_, _) => PastePicked();
-        ToolTip.SetTip(paste, "Ctrl+V — 같은 이름의 앵커가 있으면 거기에, 없으면 고른 앵커(없으면 start)에 붙는다");
+        ToolTip.SetTip(paste, "Ctrl+V 현재 위치에 붙이기 · Ctrl+Shift+V 원래 앵커에 붙이기");
         return paste;
     }
 
@@ -287,7 +341,7 @@ public partial class MainWindow
     /// <paramref name="keepStep"/>이면 고친 뒤에도 앵커를 고른 채로 둔다(이어서 더할 수 있게).
     /// <paramref name="pick"/>을 주면 고친 뒤에 그 커맨드를 고른다.
     /// </summary>
-    internal EditOutcome? ApplyEdits(IReadOnlyList<LineEdit> edits, bool keepStep, CommandAddress? pick = null)
+    internal EditOutcome? ApplyEdits(IReadOnlyList<LineEdit> edits, bool keepStep, CommandAddress? pick = null, bool retainSelection = false)
     {
         if (_session is null || SelectedLine is not { } line)
         {
@@ -299,6 +353,7 @@ public partial class MainWindow
         if (!outcome.Ok)
         {
             _editMessage = $"고치지 않았다 — {DirectorText.Clean(outcome.Error)}";
+            _status.Text = _editMessage;
             RefreshInspector();
             return outcome;
         }
@@ -312,9 +367,12 @@ public partial class MainWindow
 
         // 고친 커맨드를 그대로 쥔다 — 지연을 바꾸면 주소의 순번이 달라질 수 있어 결과가 알려 준 주소로 옮긴다.
         // 타임라인에서 끈 막대는 그 주소를 그대로 쥔다(조작이 여럿이면 마지막 것의 주소는 다른 커맨드다).
-        _picked.Clear();
+        if (!retainSelection)
+        {
+            _picked.Clear();
+        }
 
-        if (!keepStep && (pick ?? outcome.Target) is { } target)
+        if (!retainSelection && !keepStep && (pick ?? outcome.Target) is { } target)
         {
             _picked.Add(target);
         }
@@ -324,7 +382,7 @@ public partial class MainWindow
             ? $"연출 층에 썼다 — {held}"
             : outcome.Warnings.Count > 0
                 ? $"고쳐서 파일에 썼다 — 알림: {DirectorText.Clean(outcome.Warnings[0])}"
-                : "고쳐서 파일에 썼다 — Unity에서 되감으면 보인다 · 되돌리기 Ctrl+Z";
+                : _session?.Layers is not null ? "자동 저장 완료 · 게임 대본 반영 완료" : "자동 저장 완료";
         return outcome;
     }
 
@@ -470,20 +528,61 @@ public partial class MainWindow
         return _clipboard.Count;
     }
 
-    /// <summary>
-    /// 복사해 둔 커맨드를 고른 줄에 붙인다 — 같은 이름의 앵커가 있으면 거기에, 없으면 고른 앵커(없으면 start)에.
-    /// 지연과 간격은 따라오지 않는다.
-    /// </summary>
-    internal EditOutcome? PastePicked()
+    internal EditOutcome? PastePicked(bool original = false)
     {
-        if (_clipboard.Count == 0 || ShownOutline is not { Editable: true } outline)
+        if (_clipboard.Count == 0 || ShownOutline is not { Editable: true } outline || SelectedLine is not { } line)
         {
             return null;
         }
 
-        IReadOnlyList<string> anchors = outline.Steps.Select(s => s.Anchor).ToList();
-        string fallback = PickedAnchor ?? LineBeatSchedule.StartBeat;
-        return ApplyEdits(CommandClips.Paste(outline.Line.LineId, anchors, _clipboard, fallback), keepStep: PickedAnchor is not null);
+        string target = CurrentAnchor ?? LineBeatSchedule.StartBeat;
+        List<LineEdit> edits = [];
+        if (original)
+        {
+            edits.AddRange(CommandClips.Paste(outline.Line.LineId, outline.Steps.Select(s => s.Anchor).ToList(), _clipboard, target));
+        }
+        else
+        {
+            if (_pickedWord is { } i)
+            {
+                if (_session?.PrepareBeat(line, ShownWords[i].Position) is not { } beat)
+                {
+                    _status.Text = "선택한 낱말에 앵커를 만들 수 없습니다";
+                    return null;
+                }
+                edits.Add(beat.Edit);
+                target = beat.Name;
+            }
+            edits.AddRange(_clipboard.Select(c => new AddCommand(outline.Line.LineId, target, c.Name, c.Args, Card: c.Card)));
+        }
+        return ApplyEdits(edits, keepStep: false);
+    }
+
+    internal EditOutcome? DuplicatePicked(CommandAddress? dragged = null, float? delay = null)
+    {
+        if (SelectedLine is not { } line || ShownOutline is not { Editable: true } ||
+            (dragged is null && _picked.Count == 0))
+        {
+            return null;
+        }
+
+        // 한 앵커에서 뒤쪽부터 끼워 앞선 명령의 주소를 지킨다.
+        var targets = dragged is { } address ? new[] { address } : _picked.ToArray();
+        List<LineEdit> edits = [];
+        CommandAddress? last = null;
+        foreach (var command in line.Read.Steps.SelectMany(s => s.Commands).Reverse())
+        {
+            if (CommandAddress.Of(line.Read, command) is { } source && targets.Contains(source))
+            {
+                edits.AddRange(CommandClips.Duplicate(line.File.Script.Text, line.Read, source, delay, out var copy));
+                last = copy;
+            }
+        }
+        if (edits.Count == 0)
+        {
+            return null;
+        }
+        return ApplyEdits(edits, keepStep: false, pick: last);
     }
 
     internal bool Undo() => Moved(_session?.Undo() == true, "되돌려서 파일에 썼다");

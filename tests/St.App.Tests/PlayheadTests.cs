@@ -121,7 +121,7 @@ public class PlayheadTests
             window.TimelinePlayButton.RaiseEvent(new RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
             Assert.True(window.TimelinePlaying);
             Assert.Equal(0f, window.TimelinePlayhead);
-            Assert.Equal("■", window.TimelinePlayButton.Content);
+            Assert.StartsWith("■", window.TimelinePlayButton.Content as string);
 
             now += TimeSpan.FromSeconds(0.5);
             window.TickPlayback();
@@ -132,7 +132,7 @@ public class PlayheadTests
             window.TickPlayback();
             Assert.False(window.TimelinePlaying);
             Assert.Equal(end, window.TimelinePlayhead!.Value, 3);
-            Assert.Equal("▶", window.TimelinePlayButton.Content);
+            Assert.StartsWith("▶", window.TimelinePlayButton.Content as string);
 
             // 끝에서 다시 누르면 처음부터, 중간에 두었으면 거기서부터.
             window.ToggleTimelinePlayback();
@@ -166,7 +166,7 @@ public class PlayheadTests
             Assert.Equal(0.6f, window.TimelinePlayhead!.Value, 3);
             Assert.Equal(window.ShownTimeline!.VisibleAt(0.6f), window.BodyReveal.Lit.Length);
 
-            // Esc — 채우던 더하기가 있으면 그것이 먼저, 그다음 바늘. 속성 창은 닫지 않는다.
+            // Esc — 채우던 더하기가 있으면 그것이 먼저, 그다음 바늘. 고정하지 않은 속성 창은 함께 닫는다.
             window.OpenAdd();
             Assert.True(window.QuickAdd("face"));
             Settle(window);
@@ -174,7 +174,7 @@ public class PlayheadTests
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Settle(window);
             Assert.Empty(window.Pending);
-            Assert.True(window.ConsoleOpen);
+            Assert.False(window.ConsoleOpen);
             Assert.NotNull(window.TimelinePlayhead);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Settle(window);

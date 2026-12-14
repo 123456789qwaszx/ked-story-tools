@@ -50,7 +50,11 @@ public sealed class ToolSettings
     /// <summary>속성 창을 바깥 클릭에도 열어 둔다. 처음은 필요할 때만 연다.</summary>
     public bool ConsolePinned { get; set; }
 
-    /// <summary>연속 보기 — 고른 줄의 앞뒤 대사를 함께 본다(docs/PLAN.md §2.21 W4). 처음은 한 줄 보기.</summary>
+    /// <summary>눈금 단위와 막대 끌기 맞춤. 시간 데이터는 바꾸지 않는다.</summary>
+    public string TimelineUnit { get; set; } = "Seconds";
+    public bool SnapToEdges { get; set; } = true;
+
+    /// <summary>에피소드 전체를 이어서 표시한다. 처음은 한 줄 보기.</summary>
     public bool ContinuousView { get; set; }
 
     /// <summary>앵커별 상세 목록(스텝 · 커맨드)을 펴 두었는가(docs/PLAN.md §2.22 ⑤). 처음은 접혀 있다 — 대사의 낱말 · 타임라인 · 속성 창으로 고친다.</summary>

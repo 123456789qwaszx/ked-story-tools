@@ -15,6 +15,44 @@ public sealed record CommandClip(string Anchor, LineAnchorKind AnchorKind, strin
 /// </summary>
 public static class CommandClips
 {
+    // 복제는 클립보드와 독립적이다. 같은 앵커 안에서 목표 시각 뒤의 첫 커맨드 앞에
+    // 끼우고, 그 커맨드의 기다림을 나눠 원본과 뒤쪽 커맨드의 시각을 보존한다.
+    public static IReadOnlyList<LineEdit> Duplicate(string text, LineRead line, CommandAddress source,
+        float? delay, out CommandAddress copy)
+    {
+        copy = source;
+        if (line.Step(source.Anchor) is not { } step ||
+            step.Commands.FirstOrDefault(c => CommandAddress.Of(line, c) == source) is not { } command)
+        {
+            return [];
+        }
+
+        float target = delay is { } seconds ? TimelineEdits.Snap(seconds) : command.Delay;
+        var commands = step.Commands.Where(c => c.Name != YarnCommandTextExtractor.PauseCommand && CommandAddress.Of(line, c) is not null).ToList();
+        var next = delay is null
+            ? commands.SkipWhile(c => c != command).Skip(1).FirstOrDefault()
+            : commands.FirstOrDefault(c => c.Delay > target + 0.0001f);
+        CommandAddress? before = next is null ? null : CommandAddress.Of(line, next);
+        int index = commands.TakeWhile(c => c != next).Count(c => c.Spec?.Kind == source.Kind);
+        copy = source with { Index = index };
+        List<LineEdit> edits = [
+            new AddCommand(line.LineId, source.Anchor, command.Name, [.. command.Args],
+                Card: LineEditor.CardTags(text, line).GetValueOrDefault(command.Line),
+                Mark: LineEditor.FoldMarks(text, line).GetValueOrDefault(command.Line)) { Before = before }
+        ];
+        float inherited = next?.Delay ?? step.Commands.LastOrDefault()?.Delay ?? 0;
+        if (MathF.Abs(target - inherited) > 0.0001f)
+        {
+            edits.Add(new SetDelay(copy, TimeText.Token(target)));
+            if (before is { } following)
+            {
+                var shifted = following.Kind == source.Kind ? following with { Index = following.Index + 1 } : following;
+                edits.Add(new SetDelay(shifted, TimeText.Token(inherited)));
+            }
+        }
+        return edits;
+    }
+
     /// <summary>그 줄에서 고른 커맨드를 복사한다 — 줄에 쓴 차례로.</summary>
     public static IReadOnlyList<CommandClip> Copy(string text, LineRead line, IReadOnlySet<CommandAddress> picked)
     {

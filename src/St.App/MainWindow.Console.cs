@@ -92,6 +92,12 @@ public partial class MainWindow
     internal bool AddLinkEnabled => _addLink.IsVisible && _addLink.IsEnabled;
 
     // 속성 창을 짓는다 — 한 번. 닫기는 숨기기다(본창이 닫히는 중이 아니면).
+    private readonly TextBlock _consoleHeading = new()
+    {
+        VerticalAlignment = VerticalAlignment.Center, FontWeight = FontWeight.SemiBold,
+        TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(8, 0),
+    };
+
     private Window BuildConsole()
     {
         _consoleScroll.Content = _inspector;
@@ -105,11 +111,13 @@ public partial class MainWindow
         Button hide = new() { Content = "숨기기  F4", Classes = { "small" } };
         hide.Click += (_, _) => SetConsoleOpen(false);
         DockPanel.SetDock(hide, Dock.Right);
+        DockPanel.SetDock(pin, Dock.Left);
+        _consoleHeading.Text = ConsoleTitle;
         Border bar = new()
         {
             Padding = new Thickness(12, 4), Background = Palette.TopBar,
             BorderBrush = Palette.Line, BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = new DockPanel { Children = { hide, pin } },
+            Child = new DockPanel { Children = { hide, pin, _consoleHeading } },
         };
         DockPanel.SetDock(bar, Dock.Top);
 
@@ -241,7 +249,7 @@ public partial class MainWindow
         return true;
     }
 
-    // Esc — 좁은 창의 겹친 칸 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 창은 닫지 않는다.
+    // Esc — 좁은 창의 겹친 칸 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 고정하지 않은 창도 닫는다.
     private bool CloseOrRelease()
     {
         if (CloseDrawer())
@@ -249,6 +257,8 @@ public partial class MainWindow
             return true;
         }
 
+        bool hidden = ConsoleOpen && !_settings.ConsolePinned;
+        HideTransientConsole();
         if (_replaceWith is not null)
         {
             CancelReplace();
@@ -271,7 +281,7 @@ public partial class MainWindow
             return true;
         }
 
-        return ReleasePicks();
+        return ReleasePicks() || hidden;
     }
 
     // 채우던 더하기 · 카드 바꾸기가 있는가 — 고른 것(새 낱말 · 커맨드 · 카드)이나 찾는 말. 앵커만 고른 것은 채우던 것이 아니다.
@@ -305,6 +315,7 @@ public partial class MainWindow
 
         if (_console is not null)
         {
+            _consoleHeading.Text = ConsoleTitle;
             _console.Title = ConsoleTitle;
         }
     }

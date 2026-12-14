@@ -22,7 +22,11 @@ public sealed record SetValue(CommandAddress Target, string Arg, string? Value) 
 /// </summary>
 public sealed record AddCommand(
     string LineId, string Anchor, string Name, IReadOnlyList<string> Args, int? KindIndex = null, string? Card = null, FoldMark Mark = FoldMark.None)
-    : LineEdit(LineId);
+    : LineEdit(LineId)
+{
+    // 다른 종류의 커맨드보다 앞에 끼울 때도 순서를 명시할 수 있다.
+    internal CommandAddress? Before { get; init; }
+}
 
 /// <summary>커맨드 빼기 — 그 <c>&lt;&lt;at&gt;&gt;</c> 한 줄.</summary>
 public sealed record RemoveCommand(CommandAddress Target) : LineEdit(Target.LineId);
