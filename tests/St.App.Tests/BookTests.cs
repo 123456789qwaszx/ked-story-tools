@@ -110,6 +110,9 @@ public class BookTests
             Assert.Equal(6, shown.Count);
             Assert.Equal(("Dune_Day", false), shown[0]);
             Assert.Equal(("old_well", true), shown[1]);
+            var menu = Assert.IsType<ContextMenu>(window.FieldBookMenu("배경", "Dune_Day"));
+            Assert.Equal("Story Assets에서 보기", Assert.Single(menu.Items.OfType<MenuItem>()).Header);
+            Assert.Null(window.FieldBookMenu("배경", "old_well"));
 
             Assert.True(window.ToggleFieldCandidates("배경"));
             Assert.Equal(1 + Backgrounds.Length, window.FieldBook("배경").Count);   // Dune_Day와 dune_day는 하나다

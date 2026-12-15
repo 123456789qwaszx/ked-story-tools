@@ -67,7 +67,8 @@ public partial class MainWindow : Window
 
     /// <param name="settingsPath">설정 파일 자리 — 테스트가 임시 경로를 준다.</param>
     /// <param name="startPath">켤 때 받은 열 것(명령줄의 경로) — 있으면 마지막에 연 것 대신 이것을 연다(<see cref="OpenStartPath"/>).</param>
-    internal MainWindow(string settingsPath, string? startPath = null)
+    /// <param name="startLine">Story Assets에서 선택한 줄의 ID.</param>
+    internal MainWindow(string settingsPath, string? startPath = null, string? startLine = null)
     {
         _settingsPath = settingsPath;
         _settings = ToolSettings.Load(settingsPath);
@@ -118,6 +119,8 @@ public partial class MainWindow : Window
         if (startPath is { Length: > 0 })
         {
             OpenStartPath(startPath);
+            if (Library != null && startLine is { Length: > 0 } && !SelectLine(startLine))
+                _status.Text = $"이 대본에서 줄 {startLine}을 찾지 못했습니다.";
         }
         else if (_settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
         {

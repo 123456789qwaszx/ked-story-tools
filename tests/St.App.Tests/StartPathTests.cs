@@ -8,6 +8,35 @@ namespace St.App.Tests;
 /// </summary>
 public class StartPathTests
 {
+    [Fact]
+    public void 에셋에서_받은_줄로_이동한다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            string story = MakeStory(true);
+            string[] args = [story, "--line", "ln_a2"];
+            string settings = Path.Combine(Path.GetDirectoryName(story)!, "settings.json");
+            var window = new MainWindow(settings, App.StartPath(args), App.StartLine(args));
+            window.Show();
+            try { Assert.Equal("ln_a2", window.SelectedLine?.Id); }
+            finally { window.Close(); }
+            var missing = new MainWindow(settings, story, "gone");
+            missing.Show();
+            try { Assert.Contains("gone", missing.StatusLine); }
+            finally { missing.Close(); }
+        });
+    }
+
+    [Fact]
+    public void 그림_파일과_프로젝트_경로를_각각_전달한다()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "공백 포함");
+        string image = Path.Combine(path, "assets", "portraits", "mina", "a", "01.png");
+        var info = AssetLink.StartInfo("KedStoryAssets.exe", path, image);
+        Assert.False(info.UseShellExecute);
+        Assert.Equal(new[] { path, "--asset", image }, info.ArgumentList);
+    }
+
     private const string Scene = "ch01_s01.yarn";
 
     private const string Dialogue = "// 장면: 작업실 (s01)\n\n// 에피소드: 첫 출근\ntitle: ch01_s01_ep01\n---\n" +

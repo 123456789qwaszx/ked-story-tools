@@ -22,6 +22,7 @@ internal sealed class BookChoices(BookShape shape, Func<string, IReadOnlyList<Bo
 
     /// <summary>다시 세울 때.</summary>
     public event Action? Changed;
+    public Action<string>? OpenAsset { get; set; }
 
     /// <summary>보이는 칸들을 다시 세운다 — 이 칸이 기대는 다른 칸이 바뀌었다.</summary>
     public void Refresh() => Changed?.Invoke();
@@ -80,6 +81,9 @@ internal static partial class ArgField
     /// <summary>그 칸에 마우스를 올리면 뜨는 것 — 큰 그림과 글, 또는 글(테스트 손잡이 — 그림으로 뽑아 본다). 보이지 않는 칸이면 null.</summary>
     public static object? BookTip(Control cell, string key)
         => BookOf(cell)?.Chips.GetValueOrDefault(key) is { } chip ? ToolTip.GetTip(chip) : null;
+
+    internal static ContextMenu? BookMenu(Control cell, string key)
+        => BookOf(cell)?.Chips.GetValueOrDefault(key)?.ContextMenu;
 
     private static BookPanel? BookOf(Control cell) => (cell as Panel)?.Children.OfType<BookPanel>().FirstOrDefault();
 
@@ -152,7 +156,16 @@ internal static partial class ArgField
                     send();
                 }
 
-                chip.PointerPressed += (_, _) => Pick();
+                if (item.File is { } file && book.OpenAsset is { } open)
+                {
+                    var inspect = new MenuItem { Header = "Story Assets에서 보기" };
+                    inspect.Click += (_, _) => open(file);
+                    chip.ContextMenu = new ContextMenu { Items = { inspect } };
+                }
+                chip.PointerPressed += (_, e) =>
+                {
+                    if (e.GetCurrentPoint(chip).Properties.PointerUpdateKind == PointerUpdateKind.LeftButtonPressed) Pick();
+                };
                 panel.Picks[item.Key] = Pick;
                 panel.Chips[item.Key] = chip;
                 panel.Shown.Add((item.Key, item.Missing));

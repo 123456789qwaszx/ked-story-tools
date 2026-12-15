@@ -37,7 +37,7 @@ public partial class MainWindow
                 : (null, null);
         }
 
-        return spec.Catalog switch
+        BookChoices? choices = spec.Catalog switch
         {
             "face" => new BookChoices(BookShape.Face, current =>
             {
@@ -48,6 +48,8 @@ public partial class MainWindow
             _ when book.ShapeOf(spec.Catalog) is { } shape => new BookChoices(shape, _ => book.Items(spec.Catalog, Candidates(spec))),
             _ => null,
         };
+        if (choices != null) choices.OpenAsset = file => _status.Text = AssetLink.Open(book.Project!, file);
+        return choices;
     }
 
     /// <summary>고른 커맨드의 그 이름의 칸이 도감으로 섰으면 그 꼴(테스트 손잡이). 이름 딱지 · 도감 밖이면 null.</summary>
@@ -68,6 +70,9 @@ public partial class MainWindow
     /// <summary>넣기 전에 채우는 칸(더하기의 command번째 커맨드)의 그 이름의 칸에 보이는 도감의 칸(테스트 손잡이).</summary>
     internal IReadOnlyList<(string Key, bool Missing)> PendingBook(int command, string label)
         => command < _pendingFields.Count && _pendingFields[command].Cell(label) is { } cell ? ArgField.BookItems(cell) : [];
+
+    internal Avalonia.Controls.ContextMenu? FieldBookMenu(string label, string key)
+        => InspectorCell(label) is { } cell ? ArgField.BookMenu(cell, key) : null;
 
     private Avalonia.Controls.Control? InspectorCell(string label)
         => _inspector.Children.OfType<FormGrid>().Select(g => g.Cell(label)).FirstOrDefault(c => c is not null);

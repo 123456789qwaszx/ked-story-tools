@@ -19,7 +19,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 켤 때 받은 경로가 있으면 그것을 연 채 뜬다(런처가 이야기를 골라 열 때 — docs/PLAN.md §2.13). 없으면 마지막에 연 것.
-            desktop.MainWindow = new MainWindow(ToolSettings.DefaultPath(), StartPath(desktop.Args));
+            desktop.MainWindow = new MainWindow(ToolSettings.DefaultPath(), StartPath(desktop.Args), StartLine(desktop.Args));
         }
 
         base.OnFrameworkInitializationCompleted();
@@ -27,5 +27,20 @@ public partial class App : Application
 
     /// <summary>명령줄에서 열 것을 고른다 — 이름 없는 첫 인자(<c>St.App.exe &lt;경로&gt;</c>). 없으면 null.</summary>
     internal static string? StartPath(IReadOnlyList<string>? arguments)
-        => arguments?.FirstOrDefault(argument => !string.IsNullOrWhiteSpace(argument) && !argument.StartsWith("--", StringComparison.Ordinal));
+    {
+        for (int i = 0; i < arguments?.Count; i++)
+        {
+            string arg = arguments[i];
+            if (arg == "--line") { i++; continue; }
+            if (!string.IsNullOrWhiteSpace(arg) && !arg.StartsWith("--", StringComparison.Ordinal)) return arg;
+        }
+        return null;
+    }
+
+    internal static string? StartLine(IReadOnlyList<string>? args)
+    {
+        for (int i = 1; i < args?.Count; i++)
+            if (args[i - 1] == "--line") return args[i];
+        return null;
+    }
 }
