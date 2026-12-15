@@ -51,8 +51,10 @@ public partial class MainWindow
         };
         _timeline.SizeChanged += (_, _) => RefreshTimingPlay();
         _playTimer.Tick += (_, _) => TickPlayback();
+        _liveButton.Click += (_, _) => ToggleLivePreview();
+        ToolTip.SetShowOnDisabled(_liveButton, true);
         _timingPlay.Click += (_, _) => ToggleTimelinePlayback();
-        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(툴 안의 미리 보기 · 기준 속도의 어림). 눈금을 끌면 그 자리를 본다. Unity로 보내는 재생은 위의 「▶ 무대 재생」(F6)");
+        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(기준 속도의 어림). 실시간 연결을 켜면 Player도 바늘을 따른다. 일반 재생은 「▶ 무대 재생」(F6)");
     }
 
     /// <summary>바늘을 그 때에 놓는다(null이면 걷는다) — 본문의 밝힘과 머리의 글이 따른다.</summary>
@@ -61,6 +63,7 @@ public partial class MainWindow
         _timeline.SetPlayhead(ShownTimeline is null ? null : seconds);
         ApplyBodyReveal();
         RefreshTimelineHead();
+        SendLivePlayhead();
     }
 
     /// <summary>타이밍 재생을 켜고 끈다 — 바늘이 줄의 끝에 있거나 없으면 처음부터.</summary>
@@ -123,6 +126,7 @@ public partial class MainWindow
             : TimelinePlaying ? "■" : "▶";
         Avalonia.Automation.AutomationProperties.SetName(_timingPlay, TimelinePlaying ? "타이밍 정지" : "타이밍 재생");
         _timingPlay.IsEnabled = ShownTimeline is not null;
+        RefreshLiveButton();
     }
 
     // 바늘이 있으면 그 때까지 쳐진 글자만 밝게 — 없으면 본문 그대로. 다시 볼 줄(새 글)처럼 타임라인의 글과 다르면 밝히지 않는다.
@@ -151,5 +155,6 @@ public partial class MainWindow
     {
         StopTimelinePlayback();
         _timeline.SetPlayhead(null);
+        SendLivePlayhead();
     }
 }

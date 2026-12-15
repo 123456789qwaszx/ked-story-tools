@@ -45,6 +45,7 @@ public partial class MainWindow
     {
         bool inProject = _session is not null && ProjectFolder.Find(_session.Root) is not null;
         _playButton.IsEnabled = inProject;
+        RefreshLiveButton();
         ToolTip.SetTip(_playButton, inProject ? PlayTipInProject : PlayTipOutside);
     }
 
@@ -93,6 +94,7 @@ public partial class MainWindow
             return new PlayResult(PlayOutcome.NotInProject, PlayerLink.NotInProjectMessage);
         }
 
+        DisconnectLivePreview();
         // 고친 것은 이미 game/에 있다 — 바깥에서 바뀐 것(작가가 방금 저장한 대사)만 들인다.
         RefreshFromDisk();
 

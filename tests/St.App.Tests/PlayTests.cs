@@ -9,7 +9,7 @@ namespace St.App.Tests;
 /// 「재생」(docs/PLAN.md §2.12 P-3) — 위의 「▶ 재생」과 F6이 고른 줄을 플레이어에서 튼다. 진짜 플레이어와 진짜 프로젝트는 쓰지 않는다 —
 /// 프로젝트는 지어낸 폴더, 바깥(잠금 · 자리 · 프로세스)은 가짜다. 대본은 지어낸 것이다.
 /// </summary>
-public class PlayTests
+public partial class PlayTests
 {
     private const string Scene = "ch01_s01.yarn";
 

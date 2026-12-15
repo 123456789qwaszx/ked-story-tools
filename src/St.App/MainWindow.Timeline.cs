@@ -339,6 +339,7 @@ public partial class MainWindow
 
         DockPanel head = new() { LastChildFill = true, Margin = new Thickness(0, 0, 0, 4) };
         DockPanel.SetDock(_timingPlay, Dock.Left);
+        DockPanel.SetDock(_liveButton, Dock.Left);
         DockPanel.SetDock(_addLink, Dock.Left);
         DockPanel.SetDock(_speedRow, Dock.Right);
         _timelineCaption.Margin = new Thickness(8, 0, 0, 0);
@@ -347,6 +348,7 @@ public partial class MainWindow
         _addLink.Click += (_, _) => OpenAdd();
         _bodyAddLink.Click += (_, _) => OpenAdd();
         head.Children.Add(_timingPlay);
+        head.Children.Add(_liveButton);
         // 고른 낱말이 길어도 속도 입력 칸의 폭을 먼저 확보한다.
         head.Children.Add(_speedRow);
         head.Children.Add(_addLink);
@@ -504,6 +506,7 @@ public partial class MainWindow
         ApplyBodyReveal();
         RefreshTimelineHead();
         RefreshTimingPlay();
+        SendLivePlayhead();
     }
 
     /// <summary>

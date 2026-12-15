@@ -170,6 +170,7 @@ public partial class MainWindow
         try
         {
             _session = EditSession.Open(path);
+            DisconnectLivePreview();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

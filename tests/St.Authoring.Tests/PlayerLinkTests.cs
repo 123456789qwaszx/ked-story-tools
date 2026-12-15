@@ -89,6 +89,31 @@ public class PlayerLinkTests
     }
 
     [Fact]
+    public void 실시간_미리_보기는_프로젝트만_열고_일반_재생_요청을_쓰지_않는다()
+    {
+        Project project = new();
+        FakeOutside outside = new();
+        PlayerLink player = new(outside);
+        Assert.Equal(PlayOutcome.Started, player.PreparePreview(project.Staging).Outcome);
+        Assert.Equal(new[] { "--project", project.Root }, Assert.Single(outside.Started).Arguments);
+        Assert.Equal(PlayOutcome.Starting, player.PreparePreview(project.Staging).Outcome);
+        outside.Running = true;
+        Assert.Equal(PlayOutcome.Requested, player.PreparePreview(project.Staging).Outcome);
+        Assert.False(File.Exists(project.RequestFile));
+        Assert.Single(outside.Started);
+    }
+
+    [Fact]
+    public async Task 구버전_Player에_연결되지_않아도_재생_요청은_쓰지_않는다()
+    {
+        Project project = new();
+        using LivePreviewClient client = new();
+        client.Seek(Line, 0, 0);
+        await Assert.ThrowsAsync<TimeoutException>(() => client.RunAsync(project.Root, TimeSpan.FromMilliseconds(200)));
+        Assert.False(File.Exists(project.RequestFile));
+    }
+
+    [Fact]
     public void 켜져_있으면_요청_파일을_쓰고_켜지_않는다()
     {
         Project project = new();

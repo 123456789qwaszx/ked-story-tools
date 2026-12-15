@@ -326,6 +326,12 @@ internal sealed class TimelineView : Control
         if (_scrubbing)
         {
             _scrubbing = false;
+            // 마지막 이동 이벤트가 생략되어도 버튼을 놓은 자리가 최종 시각이다.
+            if (Layout is { } releaseLayout)
+            {
+                Scrub(releaseLayout, e.GetPosition(this).X);
+            }
+
             return;
         }
 

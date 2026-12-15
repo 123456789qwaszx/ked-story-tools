@@ -31,7 +31,7 @@ public interface IPlayerOutside
 /// <summary>「재생」이 한 일.</summary>
 public enum PlayOutcome
 {
-    /// <summary>켜져 있어 요청 파일을 썼다.</summary>
+    /// <summary>이미 켜져 있다. 일반 재생일 때만 요청 파일을 쓴다.</summary>
     Requested,
 
     /// <summary>꺼져 있어 켰다.</summary>
@@ -117,7 +117,10 @@ public sealed class PlayerLink
         return Play(folder, StoryKey, story, $"이야기 {story}의 처음");
     }
 
-    private PlayResult Play(string folder, string key, string value, string where)
+    /// <summary>연결할 Player만 준비한다. 구버전에서도 일반 회차를 시작하거나 요청 파일을 쓰지 않는다.</summary>
+    public PlayResult PreparePreview(string folder) => Play(folder, null, "", "");
+
+    private PlayResult Play(string folder, string? key, string value, string where)
     {
         ArgumentNullException.ThrowIfNull(folder);
 
@@ -128,6 +131,11 @@ public sealed class PlayerLink
 
         if (_outside.IsRunning(project))
         {
+            if (key is null)
+            {
+                return new PlayResult(PlayOutcome.Requested, "실행 중인 Player에 연결합니다");
+            }
+
             try
             {
                 AtomicFile.WriteAllText(
@@ -158,12 +166,18 @@ public sealed class PlayerLink
 
         try
         {
-            _started = _outside.Start(executable, ["--project", project, "--" + key, value]);
+            _started = _outside.Start(executable, key is null
+                ? ["--project", project] : ["--project", project, "--" + key, value]);
             _startedProject = project;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)
         {
             return new PlayResult(PlayOutcome.Failed, $"플레이어를 켜지 못했다 — {executable}: {exception.Message}");
+        }
+
+        if (key is null)
+        {
+            return new PlayResult(PlayOutcome.Started, "Player를 시작합니다");
         }
 
         return new PlayResult(PlayOutcome.Started, key == LineKey ? $"플레이어를 켰다 — {value}에서 시작한다" : $"플레이어를 켰다 — {where}부터 튼다");
