@@ -15,6 +15,8 @@ st set   대본폴더 ln_abc/start/expression/0 face 05
 - 설계: [`docs/PLAN.md`](docs/PLAN.md)
 - 세션마다 넘겨받을 일: [`docs/handoff/`](docs/handoff/)
 
+- [Windows Player 실시간 시크 검사](tests/LivePreviewCheck/README.md)에서 검증용 빌드와 화면 비교를 한 번에 실행할 수 있다.
+
 ## 받기
 
 [Releases](https://github.com/123456789qwaszx/ked-story-tools/releases)의 zip을 풀고 `St.App.exe`를 연다 — 또는 [ked-launcher](https://github.com/123456789qwaszx/ked-launcher)에서. 명령줄 `st`는 저장소에서 쓴다(`st.cmd`).

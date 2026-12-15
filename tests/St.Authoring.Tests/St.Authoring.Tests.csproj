@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\St.Authoring\St.Authoring.csproj" />
     <ProjectReference Include="..\..\src\St.Cli\St.Cli.csproj" />
+    <ProjectReference Include="../LivePreviewCheck/LivePreviewCheck.csproj" />
   </ItemGroup>
 
   <ItemGroup>
