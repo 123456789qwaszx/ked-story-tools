@@ -18,6 +18,23 @@ public class LivePreviewCheckTests
     }
 
     [Fact]
+    public void 반복_지연에서_시작과_예열과_드래그를_제외하고_빠진_응답을_잡는다()
+    {
+        var (_, samples) = Fixture();
+        for (int i = 0; i < samples.Length; i++)
+            samples[i] = samples[i] with { AckMs = i < SeekWorkload.BeforeMeasurement || i == samples.Length - 1
+                ? 9999 : i - SeekWorkload.BeforeMeasurement + 1 };
+        Assert.Equal(new Latency(50.5, 95), SeekWorkload.RepeatLatency(samples));
+        Assert.Throws<InvalidDataException>(() => SeekWorkload.RepeatLatency(samples[..^1]));
+        int start = SeekWorkload.BeforeMeasurement;
+        var first = samples[start];
+        samples[start] = first with { Revision = 4 };
+        Assert.Throws<InvalidDataException>(() => SeekWorkload.RepeatLatency(samples));
+        samples[start] = first with { Id = first.Id + 1 };
+        Assert.Throws<InvalidDataException>(() => SeekWorkload.RepeatLatency(samples));
+    }
+
+    [Fact]
     public void CaptureAndRoundTripUseTheSameIdAndTime()
     {
         var (report, samples) = Fixture();

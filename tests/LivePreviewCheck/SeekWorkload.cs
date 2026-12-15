@@ -32,6 +32,21 @@ internal static class SeekWorkload
     public static int FinalId => BeforeMeasurement + Measured + Burst;
     public static int[] CaptureIds => [.. Enumerable.Range(1, Positions.Length), FinalId];
 
+    // 첫 요청, 판 변경, 예열, 마지막 드래그 응답은 반복 측정에 섞지 않는다.
+    public static Latency RepeatLatency(IReadOnlyList<Sample> samples)
+    {
+        if (samples.Count != BeforeMeasurement + Measured + 1 || samples[^1].Id != FinalId)
+            throw new InvalidDataException("반복 측정 또는 마지막 응답이 빠졌습니다.");
+
+        var repeated = samples.Skip(BeforeMeasurement).Take(Measured).ToArray();
+        for (int i = 0; i < repeated.Length; i++)
+        {
+            if (repeated[i].Id != BeforeMeasurement + i + 1 || repeated[i].Revision != 3)
+                throw new InvalidDataException("반복 측정 중 요청 순서나 판 번호가 달라졌습니다.");
+        }
+        return Latency.Measure(repeated.Select(sample => sample.AckMs));
+    }
+
     public static async Task<List<Sample>> RunAsync(string project, string line, CancellationToken stop)
     {
         using LivePreviewClient client = new();
