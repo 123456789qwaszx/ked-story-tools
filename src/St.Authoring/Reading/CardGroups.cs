@@ -125,7 +125,10 @@ public static class CardGroups
                 return b;
             }
 
-            List<List<string>> parts = card.Parts.Select(p => p.Commands.Select(c => c.Name).ToList()).ToList();
+            // 대본 쪽은 시간 명령에 카드 주소를 주지 않는다. 본보기에서도 지연을 빼고 같은 기준으로 센다.
+            List<List<string>> parts = card.Parts.Select(p => p.Commands
+                .Where(c => c.Name != YarnCommandTextExtractor.PauseCommand)
+                .Select(c => c.Name).ToList()).ToList();
             int whole = parts.FindIndex(p => SameBag(b.Names, p));
 
             if (whole >= 0)

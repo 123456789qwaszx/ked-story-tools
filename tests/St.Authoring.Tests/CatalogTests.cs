@@ -355,6 +355,39 @@ public class CatalogTests
     }
 
     [Fact]
+    public void 카드_비교는_양쪽에서_시간을_빼고_실제_연출_누락만_표시한다()
+    {
+        string dir = CatalogFolder();
+        try
+        {
+            string path = Path.Combine(dir, CardCatalog.CardsFile);
+            File.WriteAllText(path, """
+                {"cards":[{"id":"C01","name":"교대","class":"등장 · 퇴장",
+                  "command":"<<at start fade_out s1 0.7s>>\n<<at start pause 0.44s>>\n<<at start fade_in s2 0.55s>>"}]}
+                """);
+            var catalog = CardCatalog.Load(dir);
+            Assert.Equal(3, Assert.Single(Assert.Single(catalog.Cards).Parts).Commands.Count);
+            const string text = """
+                title: Swap
+                ---
+                <<at start fade_out s1 0.7s>> // card:C01
+                <<at start pause 0.44s>>
+                <<at start fade_in s2 0.55s>> // card:C01
+                가: 교대 #line:whole
+                <<at start fade_out s1 0.7s>> // card:C01
+                <<at start pause 0.44s>>
+                나: 일부 #line:partial
+                ===
+                """;
+            var file = YarnLineReader.ReadFile(text, "yarn", StageCommandSpecTable.Default);
+            var groups = file.Lines.Select(l => Assert.Single(CardGroups.Read(text, file, l, catalog))).ToList();
+            Assert.Equal(new bool?[] { true, false }, groups.Select(g => g.Whole));
+            Assert.Equal(2, groups[0].Commands.Count);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [Fact]
     public void 이웃_줄에_같은_카드의_다른_묶음이_있으면_알린다()
     {
         CardCatalog catalog = CardCatalog.Load(CatalogFolder());
