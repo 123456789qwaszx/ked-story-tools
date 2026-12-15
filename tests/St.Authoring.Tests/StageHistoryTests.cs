@@ -5,6 +5,32 @@ namespace St.Authoring.Tests;
 
 public class StageHistoryTests
 {
+    [Fact]
+    public void MotionCueStopsAtCommandAndResolvesAlias()
+    {
+        const string script = """
+            title: Test
+            ---
+            <<at start slot a>>
+            <<at start cast a maru b 01>>
+            <<at start actor lead a>>
+            <<at start mirror lead left>>
+            <<at start depth lead 16>>
+            첫 줄 #line:one
+            <<at start face lead 02>>
+            <<at start motion lead bow relative flip 1.2 0.7>>
+            <<at start face lead 05>>
+            둘째 줄 #line:two
+            ===
+            """;
+        var file = YarnLineReader.ReadFile(script, "motion.yarn", StageCommandSpecTable.Default);
+        var line = file.Lines[1];
+        var command = line.Steps.SelectMany(s => s.Commands).Single(c => c.Name == "motion");
+        var address = St.Authoring.Editing.CommandAddress.Of(line, command)!.Value;
+        Assert.Equal(new MotionCue(1, "bow", "a", "maru", "b", "02", 16, true, false, true, 1.2f, 0.7f),
+            StageHistory.CueAt(file, address));
+    }
+
     private const string Script = """
         title: First
         ---

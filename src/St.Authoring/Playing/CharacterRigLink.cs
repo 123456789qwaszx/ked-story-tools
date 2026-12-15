@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using St.Authoring.Composing;
+using St.Authoring.Reading;
 
 namespace St.Authoring.Playing;
 
@@ -58,17 +59,20 @@ public static class CharacterRigLink
         };
     }
 
-    public static ProcessStartInfo Prepare(string gameFile, string motionName, string programsFolder)
+    public static ProcessStartInfo Prepare(string gameFile, string motionName, string programsFolder, MotionCue? cue = null)
     {
         string document = Resolve(gameFile, motionName);
         string location = Path.Combine(programsFolder, "rigger.txt");
         string exe = File.Exists(location) ? File.ReadAllText(location).Trim() : "";
         if (!Path.IsPathFullyQualified(exe) || !string.Equals(Path.GetFileName(exe), "Mt.App.exe", StringComparison.OrdinalIgnoreCase)
             || !File.Exists(exe)) throw new InvalidOperationException("런처에서 Character Rig 설치 및 선택 상태를 확인하세요.");
-        return new ProcessStartInfo(exe)
+        var start = new ProcessStartInfo(exe)
         {
             UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)!,
             ArgumentList = { document, "--motion=" + motionName },
         };
+        if (cue != null && cue.Motion == motionName)
+            start.ArgumentList.Add("--preview=" + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(cue)));
+        return start;
     }
 }

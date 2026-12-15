@@ -46,11 +46,14 @@ public partial class MainWindow
             "이 줄에서는 길이 배율 · 세기 배율 · 좌우 반대만 고친다. 곡선은 모션 툴에서 고쳐 저장하면 이 모션을 부른 모든 줄이 함께 바뀐다.", Palette.Faint));
 
         var open = new Button { Content = "Character Rig에서 원본 열기", Margin = new Thickness(0, 6, 0, 4) };
+        ToolTip.SetTip(open, "선택한 명령 직전의 인물, 포즈, 표정, 깊이와 모션 재생 조건을 함께 보냅니다. 대본 순서 기준입니다.");
         open.Click += (_, _) =>
         {
             try
             {
-                var start = CharacterRigLink.Prepare(motion.Path, motion.Clip.Name, PlayerOutside.DefaultProgramsFolder());
+                MotionCue? cue = SelectedLine is { } line && _motionAddress is { } address
+                    ? StageHistory.CueAt(line.File.Read, address) : null;
+                var start = CharacterRigLink.Prepare(motion.Path, motion.Clip.Name, PlayerOutside.DefaultProgramsFolder(), cue);
                 using var process = Process.Start(start);
                 _status.Text = process == null ? "Character Rig를 시작하지 못했습니다." : $"Character Rig 열기 · {motion.Clip.Name}";
             }

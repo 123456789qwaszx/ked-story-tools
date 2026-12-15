@@ -36,7 +36,7 @@ public sealed record StageSnapshot(IReadOnlyList<StageRow> Before, IReadOnlyList
 }
 
 /// <summary>같은 파일의 줄을 앵커 순서로 접는다. 줄 사이에는 달라진 슬롯만 새로 만든다.</summary>
-public sealed class StageHistory
+public sealed partial class StageHistory
 {
     private readonly Dictionary<LineRead, StageSnapshot> _lines = [];
     public StageSnapshot At(LineRead line) => _lines.GetValueOrDefault(line) ?? StageSnapshot.Empty;
@@ -77,9 +77,31 @@ public sealed class StageHistory
         public Dictionary<string, StageRow> Rows { get; } = [];
         public List<StageRow> Removed { get; } = [];
 
+        private readonly Dictionary<string, bool> _left = [];
+
+        public MotionCue? Cue(LineReadCommand c)
+        {
+            if (c.Args.Count < 2 || !MotionPlayToken.TryParse(c.Args, 2, out var play, out _, out _)) return null;
+            var slot = _state.TryResolveSlot(c.Args[0], out string id) ? id : c.Args[0];
+            string? character = _cast.GetValueOrDefault(slot);
+            return new MotionCue(1, c.Args[1], slot, character, character == null ? null : _state.GetVariant(slot),
+                _faces.GetValueOrDefault(slot), _depth.TryGetValue(slot, out float depth) ? depth : null,
+                _left.TryGetValue(slot, out bool left) ? left : null, play.Mode == MotionChannelMode.Absolute,
+                play.Flip, play.Length, play.Strength);
+        }
+
         public void Apply(LineRead line, LineReadCommand c)
         {
             string name = c.Name;
+            if (name == "mirror")
+            {
+                if (c.Args.Count > 0 && _state.TryResolveSlot(c.Args[0], out var slot))
+                    _left[slot] = c.Args.ElementAtOrDefault(1) switch
+                    {
+                        "left" => true, "right" => false, _ => !_left.GetValueOrDefault(slot)
+                    };
+                return;
+            }
             bool camera = name is "shot_zoom" or "shot_pan" or "shot_focus" or "shot_track" or "shot_dolly"
                 or "shot_roll" or "shot_reset" or "shot_reset_all";
             bool overlay = name is "cutin_open" or "cutin_close" or "popup" or "popup_close" or "insert_close"
@@ -123,6 +145,7 @@ public sealed class StageHistory
                 {
                     _depth.Remove(gone);
                     _cast.Remove(gone);
+                    _left.Remove(gone);
                     _faces.Remove(gone);
                     _backgrounds.Remove(gone);
                     Remove(gone, line, c);
@@ -135,6 +158,7 @@ public sealed class StageHistory
             {
                 case "slot":
                 case "bg_spawn":
+                    _left.Remove(key);
                     bool bg = name == "bg_spawn";
                     _depth[key] = NumberToken.TryParseFloat(cmd.Arg(bg ? 3 : 2), out float start)
                         ? start : bg ? DepthLevelLabels.Far : DepthLevelLabels.Mid;
