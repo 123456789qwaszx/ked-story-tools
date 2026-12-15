@@ -10,17 +10,25 @@ try
         Console.WriteLine("""
             dotnet run --project tests/LivePreviewCheck -c Release -- [런타임 폴더] [--unity Unity.exe]
             dotnet run --project tests/LivePreviewCheck -c Release -- --player 검증용_KedPlayer.exe
-            dotnet run --project tests/LivePreviewCheck -c Release -- --transport 실행중인_견본_폴더 줄ID
+            dotnet run --project tests/LivePreviewCheck -c Release -- --transport 실행중인_프로젝트_폴더 줄ID [비교할_줄ID ...]
             """);
         return 0;
     }
 
-    if (args is ["--transport", string project, string line])
+    if (args is ["--transport", string project, _, ..])
     {
-        using CancellationTokenSource limit = new(TimeSpan.FromMinutes(2));
-        var samples = await SeekWorkload.RunAsync(Path.GetFullPath(project), line, limit.Token);
-        Console.WriteLine("통신만 측정했습니다. 화면은 검사하지 않았습니다.");
-        PrintTiming(samples);
+        string[] lines = args[2..];
+        if (lines.Any(line => string.IsNullOrWhiteSpace(line) || line.StartsWith("--", StringComparison.Ordinal)))
+            throw new ArgumentException("검사할 줄 ID를 확인하세요.");
+
+        Console.WriteLine("줄별로 통신만 측정합니다. 화면 표시와 캐시 사용 여부는 검사하지 않습니다.");
+        foreach (string line in lines)
+        {
+            Console.WriteLine($"대상 줄 · {line}");
+            using CancellationTokenSource limit = new(TimeSpan.FromMinutes(2));
+            var samples = await SeekWorkload.RunAsync(Path.GetFullPath(project), line, limit.Token);
+            PrintTiming(samples);
+        }
         return 0;
     }
 
@@ -84,8 +92,9 @@ static async Task<string> Build(string path, string? unity)
 
 static Latency PrintTiming(List<Sample> samples)
 {
-    Latency latency = Latency.Measure(samples.Skip(SeekWorkload.BeforeMeasurement).Take(SeekWorkload.Measured).Select(s => s.AckMs));
-    Console.WriteLine($"요청부터 상태 적용 응답까지 {SeekWorkload.Measured}회 · 중앙값 {latency.MedianMs:F2} ms · 95백분위 {latency.P95Ms:F2} ms");
+    Latency latency = SeekWorkload.RepeatLatency(samples);
+    Console.WriteLine($"최초 요청 {samples[0].AckMs:F2} ms · 판 번호 변경 후 {samples[1].AckMs:F2} / {samples[2].AckMs:F2} ms");
+    Console.WriteLine($"같은 줄과 판에서 상태 적용 응답까지 {SeekWorkload.Measured}회 · 중앙값 {latency.MedianMs:F2} ms · 95백분위 {latency.P95Ms:F2} ms");
     Console.WriteLine($"연속 {SeekWorkload.Burst}회 · 마지막 시각 {samples[^1].AtUs} µs · 마지막 요청 응답 {samples[^1].AckMs:F2} ms");
     return latency;
 }
