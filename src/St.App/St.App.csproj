@@ -1,4 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../artifacts/k05/Module.targets" Condition="'$(K05Module)' == 'true'" />
   <!-- 그리기와 입력뿐이다. 읽기와 고치기는 St.Authoring의 것을 부른다 — 화면이 yarn을 직접 쓰지 않는다. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

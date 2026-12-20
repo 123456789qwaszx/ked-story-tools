@@ -11,10 +11,19 @@ namespace St.App.Views;
 internal static class Palette
 {
     private static readonly Dictionary<string, SolidColorBrush> ThemeBrushes = new();
+#if K05_MODULE
+    // 호스트의 테마와 독립적으로 도구의 기존 트랙 색을 쓴다.
+    private static readonly ResourceDictionary Tokens = (ResourceDictionary)Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(
+        new Uri("avares://St.App/Themes/Dark/Tokens.axaml"));
+    private static T Resource<T>(string key) where T : class
+        => Tokens.TryGetValue(key, out object? value) && value is T item
+            ? item : throw new InvalidOperationException($"타임라인 리소스가 없다 — {key}");
+#else
     private static T Resource<T>(string key) where T : class
         => Application.Current!.Resources.TryGetResource(key, Application.Current.ActualThemeVariant, out object? value) && value is T item
             ? item : throw new InvalidOperationException($"화면 리소스가 없다 — {key}");
 
+#endif
     // 코드로 만든 칸과 직접 그리는 트랙은 브러시를 계속 들고 있다.
     // 같은 브러시의 색만 바꿔 속성 창에서 입력 중인 값과 포커스를 보존한다.
     private static IBrush ThemeBrush(string key)
@@ -33,7 +42,11 @@ internal static class Palette
         }
     }
 
+#if K05_MODULE
+    public static readonly FontFamily UiFont = new("avares://St.App/Themes/ClearSky/Fonts#Pretendard");
+#else
     public static readonly FontFamily UiFont = Resource<FontFamily>("UiFont");
+#endif
     public static readonly IBrush Panel = ThemeBrush("StageSurface");
     public static readonly IBrush Raised = ThemeBrush("StageRaised");
     public static readonly IBrush Line = ThemeBrush("StageDivider");

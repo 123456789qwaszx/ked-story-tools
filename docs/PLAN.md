@@ -1520,3 +1520,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 - ~~카드 층을 읽는 일 — 기록만 남긴다(P5).~~ D16(2026-11-23)이 풀었다 — K7(§2.4).
 - 대사 글 · 화자 · 분기를 고치기 — ked-story-director의 일이다. K8의 합치기는 대사를 고치지 않고 디렉터의 것을 들인다(§2.5).
 - 모션을 새로 짓기 · 프리셋을 고치기 · 이모지 — ked-motion-tool-characterRig의 일이다. 이 툴은 줄에서 `motion`의 길이 · 세기 · 좌우만 고친다(K9 — §2.6).
+
+## K05-2 타임라인 결합 실험
+
+별도의 `-p:K05Module=true` 빌드에서만 `artifacts/k05/`에 공급된 Ked.Studio.Contract.dll과 Module.targets를 쓴다. St.App의 StudioModule은 선택한 이야기의 staging을 ScriptLibrary로 읽고 기존 TimelineView에 그린다. 줄 ID가 유일할 때만 이동한다. 이 화면에서는 편집, 합치기와 재생을 시작하지 않는다. 타임라인용 색은 도구 자체 리소스에서 읽는다. 독립 앱과 st의 진입점 및 릴리스는 그대로 유지한다.
