@@ -13,13 +13,13 @@ namespace St.App;
 public sealed class StudioModule : IModule<Control>
 {
     public Tool Tool => Tool.Tools;
-    public IView<Control> Open(Project project, Action<Change> notify)
+    public IView<Control> Open(Project project, Action<Change> notify, PlayerPort player)
     {
         var folder = Path.Combine(project.StoryFolder, "staging");
         if (!Directory.Exists(folder)) throw new InvalidDataException("독립판에서 연출 층을 먼저 확인하세요.");
         var library = ScriptLibrary.Open(folder);
         if (library.Problems.Count != 0) throw new InvalidDataException(library.Problems[0]);
-        return new Timeline(library.StoryLines.Select(place => place.Line).ToArray());
+        return new Timeline(library.StoryLines.Select(place => place.Line).ToArray(), player);
     }
 
     private sealed class Timeline : IView<Control>
@@ -30,7 +30,7 @@ public sealed class StudioModule : IModule<Control>
         public Control Body { get; }
         public bool ReadOnly => true;
 
-        public Timeline(LibraryLine[] lines)
+        public Timeline(LibraryLine[] lines, PlayerPort player)
         {
             if (lines.Length == 0) throw new InvalidDataException("표시할 연출 줄이 없습니다.");
             _source = lines;
@@ -42,7 +42,25 @@ public sealed class StudioModule : IModule<Control>
             _lines.SelectionChanged += (_, _) => Show();
             _lines.SelectedIndex = 0;
             DockPanel.SetDock(_lines, Dock.Top);
-            Body = new DockPanel { Children = { _lines, new ScrollViewer { Content = _timeline } } };
+            var preview = new Button { Content = "이 줄 미리보기" };
+            var state = new TextBlock { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(10, 0) };
+            var bar = new DockPanel { Margin = new Thickness(8, 0, 8, 8), Children = { preview, state } };
+            DockPanel.SetDock(bar, Dock.Top);
+            preview.Loaded += (_, _) =>
+            {
+                var info = player.Inspect();
+                preview.IsEnabled = info.Problem == null;
+                state.Text = info.Problem ?? $"{info.Label} · 기존 재생이 끝납니다. 이어하기는 바뀌지 않습니다.";
+            };
+            preview.Click += (_, _) =>
+            {
+                int index = _lines.SelectedIndex;
+                state.Text = index >= 0 && _source[index].Id is { Length: > 0 } id
+                    ? player.Send(new PreviewLine(id)).Message
+                    : "줄 ID를 확인한 뒤 미리보기를 실행하세요.";
+            };
+            Body = new DockPanel { Children = { _lines, bar, new ScrollViewer { Content = _timeline } } };
         }
 
         private void Show()

@@ -1524,3 +1524,7 @@ yarn 원문과 LineId를 받아 그 줄을 돌려준다.
 ## K05-2 타임라인 결합 실험
 
 별도의 `-p:K05Module=true` 빌드에서만 `artifacts/k05/`에 공급된 Ked.Studio.Contract.dll과 Module.targets를 쓴다. St.App의 StudioModule은 선택한 이야기의 staging을 ScriptLibrary로 읽고 기존 TimelineView에 그린다. 줄 ID가 유일할 때만 이동한다. 이 화면에서는 편집, 합치기와 재생을 시작하지 않는다. 타임라인용 색은 도구 자체 리소스에서 읽는다. 독립 앱과 st의 진입점 및 릴리스는 그대로 유지한다.
+
+## K06-1 Studio 줄 미리보기
+
+계약 2에서 타임라인이 선택한 줄의 ID를 호스트에 전달한다. 호스트가 현재 작품의 Player와 지원 여부를 검사한다. 미지원·미확인 시 이유를 표시하고 일반 재생을 시작하지 않는다. 독립 앱의 F6, 실시간 연결, st 명령은 기존대로 사용한다.
