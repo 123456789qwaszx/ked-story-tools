@@ -592,6 +592,7 @@ public partial class MainWindow
     /// <summary>디스크의 대본을 다시 읽는다 — 바깥에서 바뀐 것이 있으면 화면이 따라온다.</summary>
     internal bool RefreshFromDisk()
     {
+        if (_workspaceLease != null) return false;
         ForgetMotions();
 
         // 프로젝트의 그림 · 소리가 바뀌었으면(탐색기 · Story Assets로 넣고 뺐다) 도감을 다시 훑는다 — 칸은 아래에서 다시 선다.
