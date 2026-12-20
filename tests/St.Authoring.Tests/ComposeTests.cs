@@ -167,6 +167,12 @@ public class ComposeTests
         Assert.Equal(new LineNote(LineNoteKind.Retired, "line:ln_a2", Scene, "ch01_s01_ep01"), Assert.Single(result.Notes));
         AssertSettled(One(dialogue), result);
 
+        // 문구가 같아도 새 ID로 다시 쓰면 옛 연출은 보관소에 남는다.
+        var rewrite = Compose(Dialogue.Replace("ln_a2", "ln_new"), result.Staging[Scene]!, Kept(result.Retired));
+        Assert.Equal(result.Retired[shelf], rewrite.Retired[shelf]);
+        Assert.DoesNotContain(LeadA2, rewrite.Game[Scene]!);
+        Assert.Equal(LineNoteKind.NoStaging, Assert.Single(rewrite.Notes).Kind);
+
         // 작가가 줄을 되살렸다 — 줄 ID가 같으면 보관한 연출이 돌아오고 보관소는 빈다(C3).
         ComposeResult back = Compose(Dialogue, result.Staging[Scene]!, Kept(result.Retired));
         Assert.Equal(Staging, back.Game[Scene]);

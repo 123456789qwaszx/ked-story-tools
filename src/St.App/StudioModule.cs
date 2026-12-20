@@ -5,12 +5,13 @@ using Ked.Presentation.Core;
 using Ked.Studio.Contract;
 using St.App.Views;
 using St.Authoring.Editing;
+using St.Authoring.Composing;
 using St.Authoring.Reading;
 using St.Authoring.Settings;
 
 namespace St.App;
 
-public sealed class StudioModule : IModule<Control>
+public sealed class StudioModule : IModule<Control>, IStagingComposer
 {
     public Tool Tool => Tool.Tools;
     public IView<Control> Open(Project project, Action<Change> notify, PlayerPort player)
@@ -20,6 +21,54 @@ public sealed class StudioModule : IModule<Control>
         var library = ScriptLibrary.Open(folder);
         if (library.Problems.Count != 0) throw new InvalidDataException(library.Problems[0]);
         return new Timeline(library.StoryLines.Select(place => place.Line).ToArray(), player);
+    }
+
+    public Composition Compose(Project draft)
+    {
+        string staging = Path.Combine(draft.StoryFolder, "staging");
+        var settings = ComposeSettings.Load(staging);
+        string game = Path.Combine(draft.Root, "game", "story", draft.Story!);
+        if (settings == null || settings.GameFolder(staging) != game ||
+            settings.DialogueFolder(staging) != Path.Combine(draft.StoryFolder, "exported", "yarn"))
+            throw new InvalidDataException("작품 안의 표준 합성 경로를 확인하세요.");
+
+        var plan = ComposeFolder.Run(staging, settings, dryRun: true, specs: StageCommandSpecTable.Default);
+        if (!plan.Result.Ok) throw new InvalidDataException(plan.Result.Errors.First());
+        if (plan.Result.Notes.FirstOrDefault(n => n.BeatsMoved) is { } lost)
+            throw new InvalidDataException($"{lost.LineId} · 말 도중 박자의 위치를 연출 도구에서 검토하세요.");
+
+        var held = plan.Files.Where(f => f.Change == FileChange.Held).Select(f => f.Name).ToArray();
+        if (held.Length > 0)
+        {
+            var differences = held.Select(name => Compare(name, File.ReadAllText(Path.Combine(game, name)),
+                plan.Result.Game[name] ?? ""));
+            return new(held, string.Join("\n", differences), []);
+        }
+
+        var run = ComposeFolder.Run(staging, settings, specs: StageCommandSpecTable.Default);
+        if (!run.Result.Ok || run.Held) throw new InvalidDataException("합성 결과가 바뀌었습니다. 다시 확인하세요.");
+        return new([], null, run.Result.Notes.Where(n => n.Kind == LineNoteKind.Review)
+            .Select(n => n.LineId).ToArray());
+    }
+
+    private static string Compare(string name, string old, string next)
+    {
+        string[] left = old.ReplaceLineEndings("\n").Split('\n');
+        string[] right = next.ReplaceLineEndings("\n").Split('\n');
+        var changes = new List<string>();
+        for (int i = 0; i < Math.Max(left.Length, right.Length); i++)
+        {
+            var current = left.ElementAtOrDefault(i);
+            var composed = right.ElementAtOrDefault(i);
+            if (current == composed) continue;
+            if (changes.Count == 12)
+            {
+                changes.Add("이후에도 차이가 있습니다. 전체 파일을 독립판에서 확인하세요.");
+                break;
+            }
+            changes.Add($"{i + 1}행 · 현재  {current ?? "(없음)"}\n합성  {composed ?? "(없음)"}");
+        }
+        return name + " · " + (changes.Count == 0 ? "줄바꿈 또는 인코딩 차이" : string.Join("\n", changes));
     }
 
     private sealed class Timeline : IView<Control>
@@ -51,7 +100,7 @@ public sealed class StudioModule : IModule<Control>
             {
                 var info = player.Inspect();
                 preview.IsEnabled = info.Problem == null;
-                state.Text = info.Problem ?? $"{info.Label} · 기존 재생이 끝납니다. 이어하기는 바뀌지 않습니다.";
+                state.Text = info.Problem ?? $"{info.Label} · 목록은 연출 기준 문구입니다. 미리보기는 합성본을 사용하며 이어하기는 바뀌지 않습니다.";
             };
             preview.Click += (_, _) =>
             {
