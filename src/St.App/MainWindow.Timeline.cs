@@ -67,7 +67,6 @@ public partial class MainWindow
     private readonly Dictionary<string, MotionLibrary> _motions = new(StringComparer.Ordinal);
 
     /// <summary>타임라인 아래에 커브를 펴 보인 모션 — 고른 커맨드가 아는 모션을 가리킬 때. 아니면 null.</summary>
-    private CommandAddress? _motionAddress;
     internal MotionEntry? ShownMotion { get; private set; }
 
     /// <summary>가운데에 펴 보인 줄의 타임라인. 고른 줄이 없으면 null.</summary>
@@ -455,7 +454,6 @@ public partial class MainWindow
             }
 
             ShownTimeline = null;
-            _motionAddress = null;
             ShownMotion = null;
             _timeline.Show(null, [], new HashSet<CommandAddress>());
             SyncAnchorPicker();
@@ -494,10 +492,9 @@ public partial class MainWindow
         // 고른 것이 모션 하나면 그 커브를 막대 아래에 편다 — 같은 시간의 눈금으로.
         TimelineBar? bar = _picked.Count == 1 ? ShownTimeline.Bars.FirstOrDefault(b => b.Address == _picked[0]) : null;
         OutlineCommand? picked = bar is null ? null : ShownOutline?.Steps.SelectMany(s => s.Commands).FirstOrDefault(c => c.Address == bar.Address);
-        _motionAddress = picked?.Address;
         ShownMotion = picked is null ? null : clips.Find(picked);
 
-        // 읽기만 하는 커브 — 곡선은 모션 툴에서 고친다(K9).
+        // 공유 모션의 커브는 읽기 전용이다.
         _curves.Show(ShownMotion, bar?.Start ?? 0f, () => _timeline.Layout);
         SyncTimelinePan();
 

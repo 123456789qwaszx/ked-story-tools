@@ -1,3 +1,5 @@
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Headless;
 using Avalonia;
@@ -250,10 +252,18 @@ public class TimelineTests
             window.SelectLine("t1");
             Assert.Null(window.ShownMotion);
 
+            var path = Path.Combine(dir, "motions.json");
+            byte[] original = File.ReadAllBytes(path);
             Assert.True(window.SelectCommand("t1/start/acting/0"));
 
             Assert.Equal("hop", window.ShownMotion!.Clip.Name);
             Assert.Equal(2, window.ShownMotion.Curves.Count);
+            window.SetConsoleOpen(true);
+            var inspector = window.ConsoleWindow!;
+            inspector.UpdateLayout();
+            Assert.Contains(inspector.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("모션 원본은 그대로") == true);
+            Assert.DoesNotContain(inspector.GetVisualDescendants().OfType<Button>(), b => b.Content?.ToString()?.Contains("Character Rig") == true);
+            Assert.Equal(original, File.ReadAllBytes(path));
             RenderShots.Save(window, "k6-1-motion");
 
             // 모션이 아닌 것을 고르면 걷힌다.
