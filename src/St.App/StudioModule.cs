@@ -71,13 +71,14 @@ public sealed class StudioModule : IModule<Control>, IStagingComposer
         return name + " · " + (changes.Count == 0 ? "줄바꿈 또는 인코딩 차이" : string.Join("\n", changes));
     }
 
-    private sealed class Timeline : IView<Control>
+    private sealed class Timeline : IView<Control>, ILinePosition
     {
         private readonly TimelineView _timeline = new() { IsHitTestVisible = false };
         private readonly ComboBox _lines;
         private readonly LibraryLine[] _source;
         public Control Body { get; }
         public bool ReadOnly => true;
+        public string? CurrentLine => _lines.SelectedIndex >= 0 ? _source[_lines.SelectedIndex].Id : null;
 
         public Timeline(LibraryLine[] lines, PlayerPort player)
         {
