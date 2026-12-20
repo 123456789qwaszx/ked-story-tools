@@ -7,6 +7,7 @@ namespace St.App;
 
 public partial class MainWindow
 {
+    private readonly TextBlock _liveNote = new() { FontSize = 11, IsVisible = false };
     private readonly Button _liveButton = new()
     {
         Content = "실시간 연결", Classes = { "small" }, Margin = new Avalonia.Thickness(4, 0, 0, 0),
@@ -21,6 +22,8 @@ public partial class MainWindow
     {
         _liveButton.Content = _live is null ? "실시간 연결" : _liveReady ? "연결 해제" : "연결 중…";
         _liveButton.IsEnabled = _live != null || (PlayEnabled && ShownTimeline?.Line.LineId is not null);
+        _liveNote.IsVisible = _liveButton.IsEnabled;
+        _liveNote.Text = _live == null ? "연결 시 현재 게임 재생 종료 · 무음 미리보기 · 진행 미저장" : "실시간 미리보기 · 무음 · 게임 진행 미저장";
         ToolTip.SetTip(_liveButton, _live != null ? "실시간 미리 보기를 끝냅니다. 연결 중에도 취소할 수 있습니다."
             : !PlayEnabled ? PlayTipOutside
             : ShownTimeline?.Line.LineId is null ? "줄 ID(#line:)가 있는 줄을 고르세요."

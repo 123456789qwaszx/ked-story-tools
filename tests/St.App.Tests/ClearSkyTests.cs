@@ -54,6 +54,9 @@ public class ClearSkyTests
                 Assert.True(window.SelectLine("t2"));
                 Assert.True(window.SelectCommand("t2/a/expression/0"));
                 NarrowTests.Settle(window);
+                Assert.True(window.InlineOpen);
+                window.DockFields(false);
+                NarrowTests.Settle(window);
                 Window inspector = Assert.IsType<Window>(window.ConsoleWindow);
                 Assert.Equal(ThemeVariant.Light, window.ActualThemeVariant);
                 Assert.Equal(window.ActualThemeVariant, inspector.ActualThemeVariant);

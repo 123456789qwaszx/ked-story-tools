@@ -41,7 +41,7 @@ public partial class MainWindow
     // 본창에서 속성 창으로 넘어가는 순간에 닫히지 않게 활성 창이 정해진 뒤 확인한다.
     private void OnEditorDeactivated(object? sender, EventArgs args)
     {
-        if (ConsoleOpen && !_settings.ConsolePinned)
+        if (!InlineOpen && ConsoleOpen && !_settings.ConsolePinned)
         {
             int revision = _consoleRevision;
             Dispatcher.UIThread.Post(() =>
@@ -74,7 +74,7 @@ public partial class MainWindow
     private TextBox? _addSearchBox;
 
     /// <summary>속성 창이 떠 있는가.</summary>
-    internal bool ConsoleOpen => _console?.IsVisible == true;
+    internal bool ConsoleOpen => InlineOpen || _console?.IsVisible == true;
 
     /// <summary>속성 창(시험이 그림을 뽑고 키를 보낸다). 아직 띄운 적이 없으면 null.</summary>
     internal Window? ConsoleWindow => _console;
@@ -110,6 +110,9 @@ public partial class MainWindow
         };
         Button hide = new() { Content = "숨기기  F4", Classes = { "small" } };
         hide.Click += (_, _) => SetConsoleOpen(false);
+        Button dock = new() { Content = "본문에", Classes = { "small" } };
+        dock.Click += (_, _) => DockFields(true);
+        DockPanel.SetDock(dock, Dock.Right);
         DockPanel.SetDock(hide, Dock.Right);
         DockPanel.SetDock(pin, Dock.Left);
         _consoleHeading.Text = ConsoleTitle;
@@ -117,7 +120,7 @@ public partial class MainWindow
         {
             Padding = new Thickness(12, 4), Background = Palette.TopBar,
             BorderBrush = Palette.Line, BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = new DockPanel { Children = { hide, pin, _consoleHeading } },
+            Child = new DockPanel { Children = { hide, dock, pin, _consoleHeading } },
         };
         DockPanel.SetDock(bar, Dock.Top);
 
@@ -170,12 +173,20 @@ public partial class MainWindow
 
         if (!open)
         {
+            ShowInline(false);
             if (_console is { IsVisible: true } shown)
             {
                 RememberConsole(shown);
                 shown.Hide();
             }
 
+            return;
+        }
+
+        if (InlineOpen || (_console?.IsVisible != true &&
+            (_preferInline ?? (Bounds.Width <= 520 && !_settings.ConsolePinned))))
+        {
+            ShowInline(true);
             return;
         }
 
@@ -312,6 +323,7 @@ public partial class MainWindow
             : PickedWord is { } word ? $"「{word}」 앞"
             : step is not null ? WhereOf(step)
             : "속성";
+        RefreshAnchorHint();
 
         if (_console is not null)
         {

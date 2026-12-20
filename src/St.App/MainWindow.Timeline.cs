@@ -204,13 +204,14 @@ public partial class MainWindow
         Grid grid = new() { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto") };
         grid.RowDefinitions[1].MinHeight = ScriptMin;
         Grid.SetRow(bar, 0);
-        Grid.SetRow(LineScroll, 1);
+        var fields = BuildLineAndFields();
+        Grid.SetRow(fields, 1);
         Grid.SetRow(_timelineSplitter, 2);
 
         Control panel = BuildBottomDock(BuildTimelinePanel());
         Grid.SetRow(panel, 3);
         grid.Children.Add(bar);
-        grid.Children.Add(LineScroll);
+        grid.Children.Add(fields);
         grid.Children.Add(_timelineSplitter);
         grid.Children.Add(panel);
 
@@ -272,6 +273,8 @@ public partial class MainWindow
         foreach (Button button in new[] { _zoomOut, _zoomIn, _zoomFit })
         {
             button.Classes.Add("zoom");
+            button.MinWidth = 28;
+            button.MinHeight = 26;
             zoomBar.Children.Add(button);
         }
 
@@ -357,6 +360,7 @@ public partial class MainWindow
         captionSlot.SizeChanged += (_, e) => _timelineCaption.IsVisible = e.NewSize.Width >= 110;
         head.Children.Add(captionSlot);
         DockPanel.SetDock(head, Dock.Top);
+        DockPanel.SetDock(_liveNote, Dock.Top);
         DockPanel.SetDock(_motionCaption, Dock.Bottom);
         DockPanel.SetDock(_timelinePan, Dock.Bottom);
 
@@ -366,7 +370,7 @@ public partial class MainWindow
         {
             Padding = new Thickness(16, 2, 16, 6),
             Background = Palette.Panel,
-            Child = new DockPanel { Children = { head, _motionCaption, _timelinePan, _timelineScroll } },
+            Child = new DockPanel { Children = { head, _liveNote, _motionCaption, _timelinePan, _timelineScroll } },
         };
     }
 
@@ -689,7 +693,7 @@ public partial class MainWindow
         }
 
         double total = grid.Bounds.Height;
-        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - ScriptMin : double.PositiveInfinity;
+        double room = total > 0 ? total - grid.RowDefinitions[0].ActualHeight - _timelineSplitter.Height - (InlineOpen ? 280 : ScriptMin) : double.PositiveInfinity;
         row.MinHeight = TimelineMin;
         row.Height = new GridLength(Math.Max(TimelineMin, Math.Min(_timelineHeight, room)));
     }

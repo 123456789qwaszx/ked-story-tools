@@ -103,7 +103,10 @@ public partial class MainWindow
             return $"{title} · {CommandKinds.Label(command.Kind)}";
         }
 
-        string actor = CastBefore(command.Source).TryGetValue(slot, out CastInfo? cast) ? cast.Character : slot;
+        var castBySlot = CastBefore(command.Source);
+        string actor = castBySlot.TryGetValue(slot, out CastInfo? cast) ? cast.Character : slot;
+        if (cast != null && castBySlot.Values.Count(c => c.Character == actor) > 1)
+            return $"{title} · {actor} · {slot}";
         return $"{title} · {actor}";
     }
 

@@ -125,7 +125,7 @@ public partial class MainWindow
 
         _catalogQuery.TextChanged += (_, _) => RefreshCatalogColumn();
 
-        StackPanel head = new() { Spacing = 6, Margin = new Thickness(10, 8, 10, 6), Children = { title, kinds, _catalogQuery } };
+        StackPanel head = new() { Spacing = 6, Margin = new Thickness(10, 8, 10, 6), Children = { title, _anchorHint, kinds, _catalogQuery } };
         DockPanel.SetDock(head, Dock.Top);
 
 
@@ -436,7 +436,7 @@ public partial class MainWindow
         List<CatalogEntry> commands = _catalogShown.Where(e => !e.IsCard).ToList();
         List<CatalogEntry> cards = _catalogShown.Where(e => e.IsCard).ToList();
 
-        _catalogList.Children.Add(FormGrid.Hint("누르면 고른 줄에 넣을 칸이 속성 창에 선다 — 고른 커맨드의 앵커, 고른 앵커, 없으면 start에.", Palette.Faint));
+        _catalogList.Children.Add(FormGrid.Hint("속성을 채운 뒤 넣으면 파일에 기록됩니다. Ctrl+Z로 되돌립니다.", Palette.Faint));
 
         OutlineCommand? replaceable = ReplaceableCommand;
         CardGroup? replaceableCard = ShownOutline is { Editable: true } ? PickedCardGroup : null;
@@ -550,7 +550,7 @@ public partial class MainWindow
             head.Children.Add(Palette.Dot(entry.Kind));
         }
 
-        head.Children.Add(new TextBlock { Text = entry.Name, FontFamily = Palette.Mono, FontSize = 12, FontWeight = FontWeight.SemiBold });
+        head.Children.Add(new TextBlock { Text = entry.Name switch { "face" => "표정 바꾸기 · face", "face_swap" => "표정 전환 · face_swap", _ => entry.Name }, FontFamily = Palette.Mono, FontSize = 12, FontWeight = FontWeight.SemiBold });
 
         StackPanel body = new() { Spacing = 1, Children = { head } };
 

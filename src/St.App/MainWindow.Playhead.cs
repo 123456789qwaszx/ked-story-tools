@@ -54,7 +54,7 @@ public partial class MainWindow
         _liveButton.Click += (_, _) => ToggleLivePreview();
         ToolTip.SetShowOnDisabled(_liveButton, true);
         _timingPlay.Click += (_, _) => ToggleTimelinePlayback();
-        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(기준 속도의 어림). 실시간 연결을 켜면 Player도 바늘을 따른다. 일반 재생은 「▶ 무대 재생」(F6)");
+        ToolTip.SetTip(_timingPlay, "타이밍 재생 — 바늘이 줄의 끝까지 흐르고 대사가 그 때까지 쳐진다(기준 속도의 어림). 실시간 연결을 켜면 Player도 바늘을 따른다. 일반 재생은 「▶ 게임 재생」(F6)");
     }
 
     /// <summary>바늘을 그 때에 놓는다(null이면 걷는다) — 본문의 밝힘과 머리의 글이 따른다.</summary>
@@ -123,7 +123,7 @@ public partial class MainWindow
     {
         _timingPlay.Content = _timeline.Bounds.Width >= 510
             ? TimelinePlaying ? "■ 타이밍 정지" : "▶ 타이밍 재생"
-            : TimelinePlaying ? "■" : "▶";
+            : TimelinePlaying ? "■ 정지" : "▶ 타이밍";
         Avalonia.Automation.AutomationProperties.SetName(_timingPlay, TimelinePlaying ? "타이밍 정지" : "타이밍 재생");
         _timingPlay.IsEnabled = ShownTimeline is not null;
         RefreshLiveButton();

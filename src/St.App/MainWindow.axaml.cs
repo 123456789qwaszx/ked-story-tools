@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Ked.Presentation.Core;
@@ -134,7 +135,11 @@ public partial class MainWindow : Window
         RestoreLayout();
 
         // 원래 누른 곳의 클릭도 그대로 처리한다. 커맨드를 누르면 새 대상의 속성이 다시 열린다.
-        AddHandler(PointerPressedEvent, (_, _) => HideTransientConsole(),
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.Source is Visual source && (source == _inline || _inline.IsVisualAncestorOf(source))) return;
+            HideTransientConsole();
+        },
             Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         Deactivated += OnEditorDeactivated;
         Opened += (_, _) => SetConsoleOpen(_consoleWanted);

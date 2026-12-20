@@ -179,7 +179,7 @@ public class NarrowTests
             Assert.True(center + catalog <= 420 + 0.5, $"{center} + {catalog}");
             Assert.True(center >= 320);
 
-            // 커맨드를 골라도 속성은 별도의 창이라 대사 칸 · 타임라인이 저마다 최소를 지킨다.
+            // 커맨드를 골라도 속성을 본문에 붙여도 대사 칸 · 타임라인이 저마다 최소를 지킨다.
             Assert.True(window.SelectCommand("t1/a/expression/0"));
             Settle(window);
             Assert.True(window.ConsoleOpen);
