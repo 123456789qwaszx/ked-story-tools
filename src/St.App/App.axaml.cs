@@ -19,7 +19,11 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // 켤 때 받은 경로가 있으면 그것을 연 채 뜬다(런처가 이야기를 골라 열 때 — docs/PLAN.md §2.13). 없으면 마지막에 연 것.
-            desktop.MainWindow = new MainWindow(ToolSettings.DefaultPath(), StartPath(desktop.Args), StartLine(desktop.Args));
+            var session = Ked.Workspace.WorkspaceWire.Take();
+            var path = StartPath(desktop.Args);
+            var window = new MainWindow(ToolSettings.DefaultPath(), path, StartLine(desktop.Args));
+            window.ConnectWorkspace(session, path);
+            desktop.MainWindow = window;
         }
 
         base.OnFrameworkInitializationCompleted();
