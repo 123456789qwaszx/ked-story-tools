@@ -27,7 +27,7 @@ public partial class MainWindow
 
     private readonly StackPanel _catalogList = new() { Spacing = 2 };
     private readonly TextBox _catalogQuery = new() { PlaceholderText = "커맨드 · 카드 찾기 — 이름 · 설명", FontSize = 12 };
-    private readonly ComboBox _catalogKinds = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
+    private readonly Dictionary<CommandKind, ToggleButton> _catalogKindButtons = [];
     private (string Id, bool Card)? _catalogSelection;
     internal Border? HighlightedCatalogRow { get; private set; }
     private CommandKind _catalogKind = CommandKind.Acting;
@@ -90,18 +90,29 @@ public partial class MainWindow
 
     private Control BuildCatalogPanel()
     {
-        _catalogKinds.ItemsSource = AddKinds.Select(CommandKinds.Label).ToArray();
-        _catalogKinds.SelectedIndex = Array.IndexOf(AddKinds, _catalogKind);
-        _catalogKinds.SelectionChanged += (_, _) =>
+        WrapPanel kinds = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
+        foreach (CommandKind kind in AddKinds)
         {
-            int index = _catalogKinds.SelectedIndex;
-            if (index >= 0 && AddKinds[index] != _catalogKind)
+            ToggleButton button = new()
+            {
+                IsChecked = kind == _catalogKind,
+                Classes = { "compact" },
+                Content = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    Spacing = 5,
+                    Children = { Palette.Dot(kind), new TextBlock { Text = CommandKinds.Label(kind), FontSize = 12 } },
+                },
+            };
+            button.Click += (_, _) =>
             {
                 _catalogQuery.Clear();
-                ChooseCatalogKind(AddKinds[index]);
-            }
-        };
-        Avalonia.Automation.AutomationProperties.SetName(_catalogKinds, "카탈로그 종류");
+                ChooseCatalogKind(kind);
+            };
+            _catalogKindButtons.Add(kind, button);
+            kinds.Children.Add(button);
+        }
+
         _catalogQuery.PlaceholderText = "커맨드 · 카드 찾기";
         _catalogQuery.KeyDown += (_, e) =>
         {
@@ -112,7 +123,7 @@ public partial class MainWindow
         StackPanel head = new()
         {
             Spacing = 4, Margin = new Thickness(8, 6),
-            Children = { _catalogKinds, _catalogQuery },
+            Children = { kinds, _catalogQuery },
         };
         DockPanel.SetDock(head, Dock.Top);
 
@@ -138,7 +149,11 @@ public partial class MainWindow
     {
         _catalogKind = kind;
 
-        _catalogKinds.SelectedIndex = Array.IndexOf(AddKinds, kind);
+        foreach ((CommandKind each, ToggleButton button) in _catalogKindButtons)
+        {
+            button.IsChecked = each == kind;
+        }
+
         RefreshCatalogColumn();
     }
 
