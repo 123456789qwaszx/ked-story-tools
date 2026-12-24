@@ -275,24 +275,26 @@ public class StageDockTests
     }
 
     [Fact]
-    public void 하단_전환은_대사_영역을_유지하고_직전_탭으로_돌아간다()
+    public void 하단_탭은_클릭으로_전환하고_F7은_처리하지_않는다()
     {
         Run((w, _) =>
         {
             var bounds = w.LineScroll.Bounds;
             w.SetStepListOpen(true);
             Assert.True(w.ShownStepRows > 0);
-            Assert.True(w.PressKey(Key.F7, KeyModifiers.None));
+            Assert.False(w.PressKey(Key.F7, KeyModifiers.None));
+            Assert.True(w.StepListOpen);
+            w.ChooseBottomTab(MainWindow.BottomTab.Stage);
             NarrowTests.Settle(w);
             Assert.Equal(bounds, w.LineScroll.Bounds);
             Assert.Equal(MainWindow.StageView.All, w.StageMode);
             w.SetStageMode(MainWindow.StageView.Changes);
             Assert.Equal(MainWindow.StageView.Changes, w.StageMode);
             Assert.Equal(new[] { "dain", "카메라" }, w.ShownStage.Select(r => r.Target));
-            Assert.True(w.PressKey(Key.F7, KeyModifiers.None));
+            w.ChooseBottomTab(MainWindow.BottomTab.Commands);
             Assert.True(w.StepListOpen);
             w.SetTimelineCollapsed(true);
-            Assert.True(w.PressKey(Key.F7, KeyModifiers.None));
+            w.ChooseBottomTab(MainWindow.BottomTab.Stage);
             Assert.False(w.TimelineCollapsed);
             w.SelectLine("c");
             Assert.Empty(w.ShownStage);

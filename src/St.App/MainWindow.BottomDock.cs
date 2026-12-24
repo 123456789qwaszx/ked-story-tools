@@ -47,7 +47,7 @@ public partial class MainWindow
             _dockButtons.Add(tab, button);
             tabs.Children.Add(button);
         }
-        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "F7 · 선택 시점의 객체 상태와 이전 줄의 차이");
+        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "선택 시점의 객체 상태와 이전 줄의 차이");
         ToolTip.SetTip(_stageFilter, "이 줄에서 변경된 속성만 · 모든 대상 · 현재 보이는 인물만");
         _stageFilter.SelectedIndex = Math.Clamp(_settings.StageFilter, 0, 2);
         _stageFilter.SelectionChanged += (_, _) =>
@@ -97,12 +97,6 @@ public partial class MainWindow
         SyncBottomTabs();
         if (TimelineCollapsed) SetTimelineCollapsed(false);
         RefreshBottomDetails();
-    }
-
-    private bool ToggleStage()
-    {
-        SetStageOpen(ActiveTab != BottomTab.Stage || TimelineCollapsed);
-        return true;
     }
 
     internal void SetStageOpen(bool open) => ChooseBottomTab(open ? BottomTab.Stage : _previousTab);
