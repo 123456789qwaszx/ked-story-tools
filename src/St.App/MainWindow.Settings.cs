@@ -142,6 +142,20 @@ public partial class MainWindow
         CheckBox onTop = new() { Content = "속성 창을 늘 맨 위에 두기", IsChecked = _settings.ConsoleOnTop };
         onTop.IsCheckedChanged += (_, _) => SetConsoleOnTop(onTop.IsChecked == true);
 
+        ComboBox locationStyle = new()
+        {
+            ItemsSource = new[] { "경로 하나로 표시", "챕터 / 장면 / 에피소드 각각 표시" },
+            SelectedIndex = _settings.SeparateLocationPickers ? 1 : 0,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        locationStyle.SelectionChanged += (_, _) =>
+        {
+            if (locationStyle.SelectedIndex < 0) return;
+            _settings.SeparateLocationPickers = locationStyle.SelectedIndex == 1;
+            ApplyLocationStyle();
+            _settings.Save(_settingsPath);
+        };
+
         CheckBox speaker = new() { Content = "줄 목록(「n/m줄 ▾」 · 찾은 줄)에 화자 보이기", IsChecked = _settings.ShowSpeaker };
         speaker.IsCheckedChanged += (_, _) => SetShowSpeaker(speaker.IsChecked == true);
 
@@ -149,7 +163,7 @@ public partial class MainWindow
         TextBox wiki = new() { Text = _settings.CardWiki ?? string.Empty, PlaceholderText = "https://…/cards#{id}" };
         wiki.LostFocus += (_, _) => SetCardWiki(wiki.Text);
 
-        return new StackPanel
+        StackPanel options = new()
         {
             Margin = new Thickness(6, 12),
             Spacing = 6,
@@ -161,6 +175,9 @@ public partial class MainWindow
                 onTop,
                 FormGrid.Hint("켜 두면 유니티 · 디렉터를 눌러도 속성 창이 위에 남는다. 끄면 이 툴 창보다만 위에 선다.", Palette.Faint),
                 new Border { Height = 6 },
+                new TextBlock { Text = "상단 경로 표시 방식", FontWeight = FontWeight.SemiBold, FontSize = 13 },
+                locationStyle,
+                new Border { Height = 6 },
                 speaker,
                 FormGrid.Hint("「n/m줄 ▾」과 찾은 줄의 줄마다 앞에 서는 화자의 이름. 끄면 대사 글만 보인다 — 가운데의 고른 줄에는 그대로 보인다.", Palette.Faint),
                 new TextBlock { Text = "카드 위키 주소", FontWeight = FontWeight.SemiBold, FontSize = 13, Margin = new Thickness(0, 12, 0, 0) },
@@ -168,5 +185,6 @@ public partial class MainWindow
                 FormGrid.Hint("카드의 뜻과 쓰임은 팀의 위키에 둔다 — 툴은 카드 ID · 이름과 거기로 가는 링크만 든다. {id} 자리에 카드 ID가 들어간다(없으면 끝에 #ID). http · https만. 비우면 링크가 서지 않는다.", Palette.Faint),
             },
         };
+        return new ScrollViewer { Content = options };
     }
 }

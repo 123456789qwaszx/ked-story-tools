@@ -249,7 +249,7 @@ public class NavigationTests
             Assert.True(window.SelectLine("a1"));
 
             var camera = window.KindButton(CommandKind.Camera);
-            camera.Focus();
+            window.NextLineButton.Focus();
             window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
             window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
 
@@ -269,13 +269,16 @@ public class NavigationTests
     }
 
     [Fact]
-    public void 종류_단추는_가운데_머리에_서서_줄_보기를_바꾼다()
+    public void 표시_메뉴에서_종류로_줄_보기를_바꾼다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
             Assert.True(window.SelectLine("a1"));
 
+            var display = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content is string t && t.StartsWith("표시 "));
+            display.Flyout!.ShowAt(display);
+            NarrowTests.Settle(window);
             Avalonia.Controls.Primitives.ToggleButton camera = window.KindButton(CommandKind.Camera);
             Assert.True(camera.IsEffectivelyVisible);
 
@@ -289,49 +292,42 @@ public class NavigationTests
     }
 
     [Fact]
-    public void 칸마다_최소_폭이_있어_가름대를_끌어도_그보다_좁아지지_않는다()
+    public void 상단_경로_설정은_선택한_줄과_무관하게_창을_다시_열어도_유지된다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open();
-            window.Width = 1600;
-            window.Height = 900;
-            window.UpdateLayout();
-
-            Assert.Equal((320d, 200d), window.MinWidths);
-
-            // 최소보다 좁은 폭은 받지 않는다.
-            window.SetCatalogWidth(300);
-            window.SetCatalogWidth(150);
-            Assert.Equal(300, window.CatalogWidth);
-
-            // 카탈로그 칸의 가름대를 오른쪽 끝까지 — 카탈로그 칸이 최소 폭에서 멈춘다.
-            Drag(window, window.Splitter, +600);
-            Assert.Equal(200, window.ActualWidths.Catalog, 0);
-
-            // 왼쪽 끝까지 — 가운데가 최소 폭에서 멈춘다.
-            Drag(window, window.Splitter, -1600);
-            Assert.True(window.ActualWidths.Center >= 320 - 0.5);
+            Assert.True(window.SelectLine("a2"));
+            string path = SettingsOf(window);
+            Assert.True(window.CompactNavigation);
+            var settings = window.ShowSettings(SettingsTab.Other);
+            NarrowTests.Settle(window);
+            var style = settings.GetVisualDescendants().OfType<ComboBox>().Single();
+            style.SelectedIndex = 1;
+            foreach (int width in new[] { 420, 1600 })
+            {
+                window.Width = width;
+                NarrowTests.Settle(window);
+                Assert.False(window.CompactNavigation);
+                var pickers = window.GetVisualDescendants().OfType<ComboBox>()
+                    .Where(c => c.IsEffectivelyVisible)
+                    .Select(c => Avalonia.Automation.AutomationProperties.GetName(c));
+                Assert.Subset(pickers.ToHashSet(), new HashSet<string?> { "챕터", "장면", "에피소드" });
+                Assert.Equal("line:a2", Shown(window));
+                Assert.False(window.SearchBox.IsVisible);
+            }
+            settings.Close();
             window.Close();
+            MainWindow again = new(path) { Width = 420 };
+            again.Show();
+            NarrowTests.Settle(again);
+            Assert.False(again.CompactNavigation);
+            var reopened = again.ShowSettings(SettingsTab.Other);
+            NarrowTests.Settle(again);
+            reopened.GetVisualDescendants().OfType<ComboBox>().Single().SelectedIndex = 0;
+            Assert.True(again.CompactNavigation);
+            again.Close();
         });
-    }
-
-    private static void Drag(MainWindow window, Avalonia.Controls.GridSplitter splitter, double dx)
-    {
-        // 헤드리스는 한 장을 그려야 눌린 자리를 찾는다(hit test).
-        window.UpdateLayout();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        Avalonia.Point start = new Avalonia.Point(splitter.Bounds.Width / 2, splitter.Bounds.Height / 2).Transform(splitter.TransformToVisual(window)!.Value);
-        window.MouseDown(start, MouseButton.Left);
-
-        for (int i = 1; i <= 10; i++)
-        {
-            window.MouseMove(new Avalonia.Point(start.X + dx * i / 10, start.Y));
-        }
-
-        window.MouseUp(new Avalonia.Point(start.X + dx, start.Y), MouseButton.Left);
-        window.UpdateLayout();
     }
 
     [Fact]
@@ -373,6 +369,9 @@ public class NavigationTests
             display.Flyout.Hide();
             NarrowTests.Settle(window);
             window.Width = 1080;
+            NarrowTests.Settle(window);
+            Assert.True(window.CompactNavigation);
+            display.Flyout.ShowAt(display);
             NarrowTests.Settle(window);
             Assert.True(camera.IsEffectivelyVisible);
             Assert.False(camera.IsChecked);

@@ -51,10 +51,11 @@ public class NarrowTests
             (MainWindow window, _, _) = Open(1660, 860);
 
             Assert.Equal(new[] { "프로젝트 또는 대본 폴더 열기…", "이야기 잇기… (고급)", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 칸 (F2)", "게임 yarn 덮어쓰기", "설정 · 단축키 (F1)" }, window.MenuItems);
-            Assert.True(window.CatalogMenuChecked);
-
+            Assert.False(window.CatalogMenuChecked);
             Assert.True(window.PressKey(Key.F2));
-            Assert.False(window.CatalogOpen);
+            Assert.True(window.CatalogOpen);
+            Assert.True(window.CatalogMenuChecked);
+            Assert.True(window.PressKey(Key.F2));
             Assert.False(window.CatalogMenuChecked);
             window.Close();
         });
@@ -67,34 +68,23 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 폭이_모자라면_카탈로그를_임시로_숨기고_넓히면_돌아온다()
+    public void 창을_늘려도_카탈로그는_편집_영역에_겹쳐_열린다()
     {
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, string settings) = Open(1660, 860);
-            window.SetCatalogWidth(280);
-            Settle(window);
-            Assert.False(window.Compacted);
-
-            // 560 — 카탈로그가 숨는다(펴 두기로 한 것은 그대로). 가운데는 최소 폭을 지킨다.
-            Resize(window, 560, 750);
-            Assert.True(window.Compacted);
-            Assert.Equal(0, window.ActualWidths.Catalog);
+            window.SetCatalogWidth(480);
+            Assert.True(window.PressKey(Key.F2));
+            Resize(window, 420, 750);
             Assert.True(window.CatalogOpen);
-            Assert.True(window.ActualWidths.Center >= 320);
-            RenderShots.Save(window, "w2-narrow-494");
-
-            // 넓히면 사람이 정한 대로 돌아온다.
+            Assert.Equal(372, window.DrawerWidth, 0);
+            Assert.Equal(420, window.EditorWidth, 0);
             Resize(window, 1660, 860);
-            Assert.False(window.Compacted);
-            Assert.Equal(280, window.ActualWidths.Catalog, 0);
-
-            // 좁은 채로 닫아도 넓은 창의 설정을 덮지 않는다.
-            Resize(window, 494, 750);
+            Assert.True(window.CatalogOpen);
+            Assert.Equal(480, window.DrawerWidth, 0);
+            Assert.Equal(1660, window.EditorWidth, 0);
             window.Close();
-            WindowLayout layout = ToolSettings.Load(settings).Window!;
-            Assert.False(layout.CatalogClosed);
-            Assert.Equal(280, layout.Catalog);
+            Assert.Equal(480, ToolSettings.Load(settings).Window!.Catalog);
         });
     }
 
@@ -104,18 +94,18 @@ public class NarrowTests
         HeadlessUi.Run(() =>
         {
             (MainWindow window, _, _) = Open(494, 750);
-            Assert.True(window.Compacted);
-            double center = window.ActualWidths.Center;
+            Assert.False(window.CatalogOpen);
+            double center = window.EditorWidth;
 
             Assert.True(window.PressKey(Key.F2));
             Settle(window);
-            Assert.Equal(MainWindow.DrawerKind.Catalog, window.Drawer);
-            Assert.Equal(center, window.ActualWidths.Center, 0);
+            Assert.True(window.CatalogOpen);
+            Assert.Equal(center, window.EditorWidth, 0);
             RenderShots.Save(window, "w2-drawer-catalog");
 
             // Esc — 겹친 칸이 먼저 닫힌다.
             Assert.True(window.PressKey(Key.Escape));
-            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.False(window.CatalogOpen);
 
             // Ctrl+F — 위쪽의 찾기 칸으로. 찾은 줄을 고르면 창이 닫히고 그 줄로 간다.
             Assert.True(window.PressKey(Key.F, KeyModifiers.Control));
@@ -140,7 +130,7 @@ public class NarrowTests
 
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.AddFromCatalog("pose"));
-            Assert.Equal(MainWindow.DrawerKind.None, window.Drawer);
+            Assert.False(window.CatalogOpen);
             Assert.True(window.ConsoleOpen);
             Assert.Equal("pose", Assert.Single(window.Pending).Spec.Name);
             window.Close();
@@ -148,7 +138,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 카탈로그를_편_설정으로_좁게_시작해도_가운데가_서고_설정은_그대로다()
+    public void 기존_카탈로그_폭을_기억하고_닫힌_채로_시작한다()
     {
         HeadlessUi.Run(() =>
         {
@@ -156,16 +146,17 @@ public class NarrowTests
             File.WriteAllText(settings, """{ "window": { "width": 494, "height": 750, "left": 380, "right": 340, "catalog": 280, "inspectorRight": true } }""");
 
             (MainWindow window, _, _) = Open(494, 750, settings);
-            Assert.True(window.Compacted);
-            Assert.True(window.ActualWidths.Center >= 320);
+            Assert.False(window.CatalogOpen);
+            Assert.True(window.EditorWidth >= 320);
             Assert.True(window.SelectCommand("t1/a/expression/0"));
+            Assert.True(window.InlineOpen);
             Assert.Contains("표정", window.InspectorFields);
             window.Close();
 
             // 옛 설정의 왼쪽 칸(left) · 오른쪽 속성 칸(right · inspectorRight)은 읽고 버린다.
             WindowLayout layout = ToolSettings.Load(settings).Window!;
             Assert.Equal(280, layout.Catalog);
-            Assert.False(layout.CatalogClosed);
+            Assert.True(layout.CatalogClosed);
         });
     }
     [Fact]
@@ -175,8 +166,7 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(420, 700);
             Assert.Equal(420, window.Bounds.Width, 0);
-            (double center, double catalog) = window.ActualWidths;
-            Assert.True(center + catalog <= 420 + 0.5, $"{center} + {catalog}");
+            double center = window.EditorWidth;
             Assert.True(center >= 320);
 
             // 커맨드를 골라도 속성을 본문에 붙여도 대사 칸 · 타임라인이 저마다 최소를 지킨다.

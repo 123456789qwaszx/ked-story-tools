@@ -76,7 +76,7 @@ public partial class MainWindow
 
     private Control BuildLinePanel()
     {
-        _lineBar.Children.Add(_kindBar);
+        _lineBar.Children.Add(_lineSteps);
         _lineBar.Children.Add(_kindPicker);
         LineScroll.SizeChanged += (_, _) =>
         {

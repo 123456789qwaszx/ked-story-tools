@@ -28,7 +28,7 @@ public partial class MainWindow
     private readonly ComboBox _scenes = Picker("장면");
     private readonly ComboBox _episodes = Picker("에피소드");
 
-    private readonly TextBox _search = new() { PlaceholderText = "줄 찾기 (Ctrl+F)", Width = 200, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBox _search = new() { PlaceholderText = "줄 찾기 (Ctrl+F)", Width = 136, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly Popup _searchPopup = new() { Placement = PlacementMode.BottomEdgeAlignedRight, IsLightDismissEnabled = true };
     private readonly ListBox _results = new();
     private readonly TextBlock _resultCount = new() { FontSize = 11, Foreground = Palette.Faint, Margin = new Thickness(2, 4) };
@@ -46,9 +46,10 @@ public partial class MainWindow
     private readonly Dictionary<CommandKind, ToggleButton> _kindButtons = [];
     private readonly CheckBox _onlyWithKind = new() { Content = "고른 종류가 있는 줄만", FontSize = 12 };
 
-    // 종류 단추(여섯)의 자리 — 가운데 머리. 좁으면 다음 줄로 넘긴다.
+    // 표시 메뉴의 연출 종류 단추.
     private readonly WrapPanel _kindBar = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
 
+    private readonly WrapPanel _locationFields = new() { ItemSpacing = 4, LineSpacing = 4 };
     private readonly Button _locationPicker = SmallButton("에피소드 ▾");
     private readonly Button _kindPicker = SmallButton("표시 ▾");
     private readonly Button _findButton = SmallButton("찾기");
@@ -134,6 +135,7 @@ public partial class MainWindow
     private static ComboBox Picker(string what)
     {
         ComboBox picker = new() { MinWidth = 70, MaxWidth = 220, FontSize = 12, Padding = new Thickness(6, 2), MinHeight = 26, VerticalAlignment = VerticalAlignment.Center };
+        Avalonia.Automation.AutomationProperties.SetName(picker, what);
         ToolTip.SetTip(picker, $"{what}를 고르면 그 첫 줄로 간다");
         return picker;
     }
@@ -149,7 +151,6 @@ public partial class MainWindow
         _episodes.SelectionChanged += (_, _) => OnEpisodePicked();
         _onlyWithKind.IsCheckedChanged += (_, _) => RefreshLibrary();
 
-        // 종류 단추는 가운데 머리에 선다(§2.17 L4).
         foreach (CommandKind kind in DirectorKinds)
         {
             ToggleButton button = new()
@@ -207,7 +208,7 @@ public partial class MainWindow
 
         BuildSearch();
 
-        WrapPanel left = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
+        var left = _locationFields;
         left.Children.Add(_chapters);
         left.Children.Add(Slash());
         left.Children.Add(_scenes);
@@ -216,24 +217,27 @@ public partial class MainWindow
         _lineSteps.Children.Add(_lineCount);
         _lineSteps.Children.Add(_prevLine);
         _lineSteps.Children.Add(_nextLine);
-        left.Children.Add(_lineSteps);
+
 
         Flyout locations = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
         locations.Opening += (_, _) => locations.Content = BuildLocationTree(locations);
         _locationPicker.Flyout = locations;
         _locationPicker.HorizontalAlignment = HorizontalAlignment.Stretch;
         _locationPicker.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-        _locationPicker.IsVisible = false;
+        ApplyLocationStyle();
         StackPanel display = BuildDisplayOptions();
         TextBlock trackLabel = new() { Text = "연출 종류", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 2) };
         Flyout kinds = new() { Placement = PlacementMode.BottomEdgeAlignedLeft };
         _kindPicker.Flyout = kinds;
         kinds.Content = display;
-        _findButton.IsVisible = false;
+        _kindBar.Width = 256;
+        display.Children.Add(trackLabel);
+        display.Children.Add(_kindBar);
+        SetFindVisible(false);
         _findButton.Click += (_, _) => FocusSearch();
         _search.LostFocus += (_, _) =>
         {
-            if (CompactNavigation && !_searchPopup.IsOpen)
+            if (!_searchPopup.IsOpen)
             {
                 SetFindVisible(false);
             }
@@ -244,48 +248,20 @@ public partial class MainWindow
         Grid navigation = new() { Children = { left, _locationPicker } };
         DockPanel.SetDock(right, Dock.Right);
         DockPanel row = new() { LastChildFill = true, Children = { right, navigation } };
-        row.SizeChanged += (_, e) =>
-        {
-            bool compact = e.NewSize.Width < 780;
-            _search.Width = compact ? 136 : 220;
-            if (compact == CompactNavigation)
-            {
-                return;
-            }
-
-            left.IsVisible = !compact;
-            _locationPicker.IsVisible = compact;
-            kinds.Hide();
-            UpdateDisplayLabel();
-            SetFindVisible(!compact || _search.IsFocused || _searchPopup.IsOpen);
-            if (compact)
-            {
-                left.Children.Remove(_lineSteps);
-                _lineBar.Children.Remove(_kindBar);
-                _lineBar.Children.Insert(0, _lineSteps);
-                _kindBar.Width = 256;
-                display.Children.Add(trackLabel);
-                display.Children.Add(_kindBar);
-            }
-            else
-            {
-                locations.Hide();
-                display.Children.Remove(trackLabel);
-                display.Children.Remove(_kindBar);
-                _kindBar.Width = double.NaN;
-                _lineBar.Children.Remove(_lineSteps);
-                _lineBar.Children.Insert(0, _kindBar);
-                left.Children.Add(_lineSteps);
-            }
-        };
-
         return new StackPanel { Children = { row, BuildHeldBar() } };
 
         static TextBlock Slash() => new() { Text = "/", Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center };
     }
 
+    private void ApplyLocationStyle()
+    {
+        _locationPicker.Flyout?.Hide();
+        _locationFields.IsVisible = _settings.SeparateLocationPickers;
+        _locationPicker.IsVisible = !_settings.SeparateLocationPickers;
+    }
+
     private void UpdateDisplayLabel()
-        => _kindPicker.Content = CompactNavigation ? $"표시 {Kinds.Count}종 ▾" : "대사 표시 ▾";
+        => _kindPicker.Content = $"표시 {Kinds.Count}종 ▾";
 
     private StackPanel BuildDisplayOptions()
     {

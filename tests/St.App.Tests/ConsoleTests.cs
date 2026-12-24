@@ -42,6 +42,9 @@ public class ConsoleTests
         settings ??= Path.Combine(Directory.CreateTempSubdirectory("st-console-set-").FullName, "settings.json");
         MainWindow window = new(settings) { Width = 1400, Height = 820 };
         window.Show();
+        // 별도 속성 창의 동작을 검증한다.
+        window.DockFields(false);
+        window.SetConsoleOpen(false);
         window.OpenPath(dir);
         Assert.True(window.SelectLine("t1"));
         Settle(window);

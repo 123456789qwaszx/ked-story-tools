@@ -403,8 +403,8 @@ public class WordTests
             Assert.True(window.PressKey(Key.Escape));
             window.Width = 1050;
             Settle(window);
-            Assert.False(window.CompactNavigation);
-            Assert.True(window.KindButton(Ked.Presentation.Core.CommandKind.Camera).IsEffectivelyVisible);
+            Assert.True(window.CompactNavigation);
+            Assert.False(window.SearchBox.IsVisible);
             window.Close();
         });
     }

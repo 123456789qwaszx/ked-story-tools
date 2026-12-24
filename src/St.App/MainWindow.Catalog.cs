@@ -13,8 +13,7 @@ using St.Authoring.Reading;
 namespace St.App;
 
 /// <summary>
-/// 카탈로그 칸(K7-1 — docs/PLAN.md §2.4) — 고른 종류의 어휘 전부와 카드가 늘 보인다(D14). 줄 · 앵커 · 커맨드를 고르지 않아도 선다.
-/// 인스펙터 곁의 접히는 기둥이다(U5) — 고른 커맨드의 칸과 함께 보며 바꾼다. 카드는 ID · 이름만 보인다(D17).
+/// F2로 오른쪽에 카탈로그를 열면 고른 종류의 커맨드와 카드가 보인다.
 /// 항목을 누르면 고른 줄의 더하기 칸이 그것으로 선다(K7-2) — 넣는 길은 더하기(K4-3)의 것 그대로다.
 /// 커맨드를 하나 고른 채면 커맨드마다 "바꾸기"가 선다(K7-3) — 제자리에서 바꾸고(<see cref="ReplaceCommand"/>) 슬롯 · 길이 · 이징을 옮겨 적는다.
 /// 무엇을 보일지는 도메인 <see cref="CatalogIndex"/>가 셈한다.
@@ -23,16 +22,14 @@ public partial class MainWindow
 {
     private const double DefaultCatalogWidth = 280;
 
-    // 카탈로그 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다(§2.17 — 소유자 12-13). 접힌 동안만 풀린다.
+    // 카탈로그 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다(§2.17 — 소유자 12-13).
     private const double CatalogMin = 200;
 
     private readonly StackPanel _catalogList = new() { Spacing = 2 };
     private readonly TextBox _catalogQuery = new() { PlaceholderText = "커맨드 · 카드 찾기 — 이름 · 설명", FontSize = 12 };
     private readonly Dictionary<CommandKind, ToggleButton> _catalogKindButtons = [];
-    private Control? _catalogColumn;
     private CommandKind _catalogKind = CommandKind.Acting;
     private double _catalogWidth = DefaultCatalogWidth;
-    private bool _catalogOpen = true;
     private IReadOnlyList<CatalogEntry> _catalogShown = [];
 
     // 두 묶음의 접힘 — 제목을 눌러 접고 편다. 찾는 중에는 접힘을 따지지 않는다(찾은 것은 다 보인다).
@@ -57,7 +54,7 @@ public partial class MainWindow
             : null;
 
     /// <summary>카탈로그 칸이 펴져 있는가.</summary>
-    internal bool CatalogOpen => _catalogOpen;
+    internal bool CatalogOpen => _drawerLayer.IsVisible;
 
     /// <summary>카탈로그 칸이 보이는 종류.</summary>
     internal CommandKind CatalogKind => _catalogKind;
@@ -87,11 +84,10 @@ public partial class MainWindow
     }
 
     /// <summary>카탈로그 칸의 폭 — 접어 두었으면 편 때의 폭.</summary>
-    internal double CatalogWidth => CatalogShowing && _body.ColumnDefinitions[2].Width.Value > 0 ? _body.ColumnDefinitions[2].Width.Value : _catalogWidth;
+    internal double CatalogWidth => _catalogWidth;
 
     private Control BuildCatalogPanel()
     {
-        _body.ColumnDefinitions[2].MinWidth = CatalogMin;
         Button fold = new() { Content = "접기", Classes = { "small" } };
         fold.Click += (_, _) => SetCatalogOpen(false);
         ToolTip.SetTip(fold, "F2 — 카탈로그 칸을 접고 편다");
@@ -142,9 +138,8 @@ public partial class MainWindow
             },
         };
 
-        _catalogColumn = new Border { BorderThickness = new Thickness(1, 0, 0, 0), BorderBrush = Palette.Line, Child = panel };
         RefreshCatalogColumn();
-        return _catalogColumn;
+        return panel;
     }
 
     /// <summary>카탈로그 칸이 보일 종류를 고른다.</summary>
@@ -186,12 +181,8 @@ public partial class MainWindow
             return false;
         }
 
-        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성 창에 선다(닫혀 있으면 연다). 좁은 창의 겹친 칸이었으면 닫는다.
-        if (_drawerKind == DrawerKind.Catalog)
-        {
-            CloseDrawer();
-        }
-
+        // 빠른 추가와 같은 길 — 그 항목의 칸이 속성 창에 선다(닫혀 있으면 연다).
+        CloseDrawer();
         return StartAdd(entry);
     }
 
@@ -215,6 +206,7 @@ public partial class MainWindow
         PendingCommand pending = new(spec, command.Address.Anchor);
         CommandSwap.Carry(command.Args, spec).CopyTo(pending.Values, 0);
 
+        CloseDrawer();
         _replaceTarget = command.Address;
         _replaceWith = pending;
         _editMessage = null;
@@ -336,91 +328,23 @@ public partial class MainWindow
         RefreshCatalogColumn();
     }
 
-    /// <summary>카탈로그 칸을 펴거나 접는다(사람이 정한 것) — 접으면 폭을 기억해 두었다가 펼 때 돌려준다. 좁은 창이면 칸은 숨은 채다(F2는 겹친 칸).</summary>
     internal void SetCatalogOpen(bool open)
     {
-        if (open != _catalogOpen)
-        {
-            CaptureCatalogWidth();
-            _catalogOpen = open;
-            ApplyCatalogColumn();
-            ApplyCompact();
-        }
-
+        _drawerLayer.IsVisible = open;
         _catalogMenuItem.IsChecked = open;
     }
 
-    // 카탈로그의 열이 서는가 — 펴 두기로 했고 · 좁은 창이 아니고 · 겹친 칸에 나가 있지 않을 때.
-    private bool CatalogShowing => _catalogOpen && !_catalogCompact && _drawerKind != DrawerKind.Catalog;
-
-    // 열이 서 있었으면 그 폭(가름대로 끈 것)을 기억한다 — 접거나 숨기기 전에.
-    private void CaptureCatalogWidth()
-    {
-        if (_body.ColumnDefinitions[2].Width.Value > 0)
-        {
-            _catalogWidth = _body.ColumnDefinitions[2].Width.Value;
-        }
-    }
-
-    private void ApplyCatalogColumn()
-    {
-        bool showing = CatalogShowing;
-
-        if (!showing)
-        {
-            CaptureCatalogWidth();
-        }
-
-        _body.ColumnDefinitions[1].Width = new GridLength(showing ? 4 : 0);
-        _body.ColumnDefinitions[2].MinWidth = showing ? CatalogMin : 0;
-        _body.ColumnDefinitions[2].Width = new GridLength(showing ? _catalogWidth : 0);
-
-        if (_catalogColumn is not null && _drawerKind != DrawerKind.Catalog)
-        {
-            _catalogColumn.IsVisible = showing;
-        }
-
-        _catalogMenuItem.IsChecked = _catalogOpen;
-    }
-
-    // F2 · 메뉴 — 좁은 창이면 겹친 칸을 열고 닫는다, 아니면 칸을 펴고 접는다.
     private bool ToggleCatalog()
     {
-        if (_catalogCompact)
-        {
-            if (_drawerKind == DrawerKind.Catalog)
-            {
-                CloseDrawer();
-            }
-            else
-            {
-                OpenCatalogDrawer();
-            }
-
-            _catalogMenuItem.IsChecked = _catalogOpen;
-            return true;
-        }
-
-        SetCatalogOpen(!_catalogOpen);
+        SetCatalogOpen(!CatalogOpen);
         return true;
     }
 
-    /// <summary>카탈로그 칸의 폭을 정한다 — 너무 좁은 값은 받지 않는다. 칸이 서 있지 않으면 펼 때 쓴다.</summary>
     internal void SetCatalogWidth(double width)
     {
-        if (width < CatalogMin)
-        {
-            return;
-        }
-
+        if (width < CatalogMin) return;
         _catalogWidth = width;
-
-        if (CatalogShowing)
-        {
-            _body.ColumnDefinitions[2].Width = new GridLength(width);
-        }
-
-        ApplyCompact();
+        _drawer.Width = width;
     }
 
     /// <summary>카탈로그 칸을 다시 짓는다 — 종류 · 찾는 낱말 · 연 대본(명세 표) · 연 카드가 바뀌면.</summary>

@@ -258,7 +258,7 @@ public class TimelineTests
 
             Assert.Equal("hop", window.ShownMotion!.Clip.Name);
             Assert.Equal(2, window.ShownMotion.Curves.Count);
-            window.SetConsoleOpen(true);
+            window.DockFields(false);
             var inspector = window.ConsoleWindow!;
             inspector.UpdateLayout();
             Assert.Contains(inspector.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("모션 원본은 그대로") == true);

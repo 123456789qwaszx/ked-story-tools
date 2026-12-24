@@ -15,7 +15,7 @@ namespace St.App;
 /// 오른쪽에 접히는 카탈로그 칸(§2.4 — K7), 아래에 상태(docs/PLAN.md §4.5 · §4.7). 고른 커맨드 · 앵커의 칸은 별도의 속성 창이다(§2.28).
 /// 고치는 일은 모두 <see cref="EditSession"/>을 지난다 — 조작(<c>LineEdit</c>) 하나가 되돌리기 한 칸이고, 바로 파일에 쓴다(U1).
 /// 맡은 일별 partial: <c>Files</c>(열기 · 되돌리기) · <c>Library</c>(자리 막대 — 고르기 · 찾기 · 넘기기) · <c>Line</c>(스텝 목록 · 고르기) ·
-/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(이야기 잇기) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Console</c>(속성 창 · 빠른 추가 — §2.28) · <c>Narrow</c>(좁은 창에서 카탈로그 숨기기).
+/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(이야기 잇기) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Console</c>(속성 창 · 빠른 추가 — §2.28) · <c>Narrow</c>(카탈로그 열기 및 닫기).
 /// 칸의 모양은 <c>Views/ArgField</c> · <c>Views/FormGrid</c>가 맡는다 — 고치는 칸과 채우는 칸이 같은 것을 쓴다.
 /// </summary>
 public partial class MainWindow : Window
@@ -52,10 +52,7 @@ public partial class MainWindow : Window
 
     private const double MinWindow = 400;
 
-    // 가운데 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다. 카탈로그 칸의 최소 폭은 그 칸의 것이다.
-    private const double CenterMin = 320;
-
-    private readonly Grid _body = new() { ColumnDefinitions = new ColumnDefinitions("*,4,280") };
+    private readonly Grid _body = new() { MinWidth = 320 };
 
     private EditSession? _session;
 
@@ -98,23 +95,8 @@ public partial class MainWindow : Window
         DockPanel.SetDock(bottom, Dock.Bottom);
         shell.Children.Add(bottom);
 
-        Grid body = _body;
-        body.ColumnDefinitions[0].MinWidth = CenterMin;
-        Control[] columns =
-        [
-            BuildLinePanel(),
-            new GridSplitter { ResizeDirection = GridResizeDirection.Columns, Background = Avalonia.Media.Brushes.Transparent },
-            BuildCatalogPanel(),
-        ];
-
-        for (int i = 0; i < columns.Length; i++)
-        {
-            Grid.SetColumn(columns[i], i);
-            body.Children.Add(columns[i]);
-        }
-
-        // 몸 위에 좁은 창의 겹친 칸을 얹는다(§2.21 W2).
-        shell.Children.Add(BuildBodyHost(body));
+        _body.Children.Add(BuildLinePanel());
+        shell.Children.Add(BuildBodyHost(_body));
 
         Root.Child = shell;
 
@@ -178,10 +160,8 @@ public partial class MainWindow : Window
         SetTimelineHeight(layout.TimelineHeight);
         SetTimelineCollapsed(layout.TimelineCollapsed);
         SetCatalogWidth(layout.Catalog);
-        SetCatalogOpen(!layout.CatalogClosed);
         SetCatalogFold(commands: true, layout.CommandsFolded);
         SetCatalogFold(commands: false, layout.CardsFolded);
-        ApplyCompact();
 
         _consolePosition = layout.ConsoleX is { } x && layout.ConsoleY is { } y ? new PixelPoint(x, y) : null;
         if (layout.ConsoleWidth >= 300 && layout.ConsoleHeight >= 200)
@@ -206,9 +186,8 @@ public partial class MainWindow : Window
         {
             Width = double.IsFinite(size.Width) ? size.Width : 0,
             Height = double.IsFinite(size.Height) ? size.Height : 0,
-            // 카탈로그 칸은 픽셀로 선 칸이다 — 가름대를 끌면 이 값이 바뀐다.
             Catalog = CatalogWidth,
-            CatalogClosed = !_catalogOpen,
+            CatalogClosed = true,
             TimelineCollapsed = TimelineCollapsed,
             TimelineHeight = TimelineHeight,
             CommandsFolded = _foldCommands,
@@ -222,16 +201,8 @@ public partial class MainWindow : Window
         _settings.Save(_settingsPath);
     }
 
-    /// <summary>칸마다 실제로 그려진 폭 — 가운데 · 카탈로그(시험이 본다).</summary>
-    internal (double Center, double Catalog) ActualWidths
-        => (_body.ColumnDefinitions[0].ActualWidth, _body.ColumnDefinitions[2].ActualWidth);
-
-    /// <summary>가운데와 카탈로그 사이의 가름대 — 시험이 끈다.</summary>
-    internal GridSplitter Splitter => _body.Children.OfType<GridSplitter>().Single();
-
-    /// <summary>칸마다의 최소 폭 — 가운데 · 카탈로그(시험이 본다).</summary>
-    internal (double Center, double Catalog) MinWidths
-        => (_body.ColumnDefinitions[0].MinWidth, _body.ColumnDefinitions[2].MinWidth);
+    internal double EditorWidth => _body.Bounds.Width;
+    internal double DrawerWidth => _drawer.Bounds.Width;
 
     /// <summary>상태 줄의 글.</summary>
     internal string StatusLine => _status.Text ?? string.Empty;

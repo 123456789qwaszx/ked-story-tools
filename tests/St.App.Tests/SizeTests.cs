@@ -65,9 +65,7 @@ public class SizeTests
             NarrowTests.Settle(window);
 
             // 가운데가 창 안에 서고 최소 폭을 지킨다.
-            (double center, double catalog) = window.ActualWidths;
-            Assert.True(center >= 320, $"가운데 {center}");
-            Assert.True(center + catalog <= width + 0.5 + 12, $"{center} + {catalog} > {width}");
+            Assert.InRange(window.EditorWidth, 320, width + 12.5);
 
             // 열자마자 첫 줄이다.
             Assert.False(window.ConsoleOpen);

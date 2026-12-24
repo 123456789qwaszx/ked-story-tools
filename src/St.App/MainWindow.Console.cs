@@ -184,7 +184,7 @@ public partial class MainWindow
         }
 
         if (InlineOpen || (_console?.IsVisible != true &&
-            (_preferInline ?? (Bounds.Width <= 520 && !_settings.ConsolePinned))))
+            (_preferInline ?? !_settings.ConsolePinned)))
         {
             ShowInline(true);
             return;
@@ -260,7 +260,7 @@ public partial class MainWindow
         return true;
     }
 
-    // Esc — 좁은 창의 겹친 칸 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 고정하지 않은 창도 닫는다.
+    // Esc — 카탈로그 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 고정하지 않은 창도 닫는다.
     private bool CloseOrRelease()
     {
         if (CloseDrawer())

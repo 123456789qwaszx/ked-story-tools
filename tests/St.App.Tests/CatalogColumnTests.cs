@@ -55,8 +55,9 @@ public class CatalogColumnTests
         {
             (MainWindow window, string catalog, _) = Open();
 
-            // 줄도 앵커도 커맨드도 고르지 않았다 — 칸은 이미 서 있다(D14).
+            // 줄도 앵커도 커맨드도 고르지 않았다 — F2로 카탈로그를 연다.
             Assert.Null(window.PickedAnchor);
+            Assert.True(window.PressKey(Key.F2));
             Assert.True(window.CatalogOpen);
             Assert.Equal(CommandKind.Acting, window.CatalogKind);
             Assert.Contains(window.CatalogShown, e => e.Id == "motion");
@@ -119,6 +120,7 @@ public class CatalogColumnTests
             (MainWindow window, _, string settings) = Open();
             window.SelectLine("t1");
 
+            Assert.True(window.PressKey(Key.F2));
             window.SetCatalogWidth(320);
             Assert.Equal(320, window.CatalogWidth);
 

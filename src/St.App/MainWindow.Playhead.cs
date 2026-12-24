@@ -49,7 +49,7 @@ public partial class MainWindow
             StopTimelinePlayback();
             ShowPlayhead(seconds);
         };
-        _timeline.SizeChanged += (_, _) => RefreshTimingPlay();
+        RefreshTimingPlay();
         _playTimer.Tick += (_, _) => TickPlayback();
         _liveButton.Click += (_, _) => ToggleLivePreview();
         ToolTip.SetShowOnDisabled(_liveButton, true);
@@ -121,9 +121,7 @@ public partial class MainWindow
 
     private void RefreshTimingPlay()
     {
-        _timingPlay.Content = _timeline.Bounds.Width >= 510
-            ? TimelinePlaying ? "■ 타이밍 정지" : "▶ 타이밍 재생"
-            : TimelinePlaying ? "■ 정지" : "▶ 타이밍";
+        _timingPlay.Content = TimelinePlaying ? "■ 정지" : "▶ 타이밍";
         Avalonia.Automation.AutomationProperties.SetName(_timingPlay, TimelinePlaying ? "타이밍 정지" : "타이밍 재생");
         _timingPlay.IsEnabled = ShownTimeline is not null;
         RefreshLiveButton();
