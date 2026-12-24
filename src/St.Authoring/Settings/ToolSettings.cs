@@ -47,7 +47,8 @@ public sealed class ToolSettings
     public Dictionary<string, LineMark> LineMarks { get; set; } = [];
 
     public bool StageSummaryOpen { get; set; }
-    public int StageFilter { get; set; }
+    public int StageFilter { get; set; } = 1;
+    public int SceneSlotCount { get; set; } = 5;
 
     // 대사 본문 옆의 표시 항목. 찾기 목록의 ShowSpeaker와 트랙 필터는 독립이다.
     public bool ShowLineNumbers { get; set; } = true;

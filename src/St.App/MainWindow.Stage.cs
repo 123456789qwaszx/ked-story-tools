@@ -11,7 +11,7 @@ namespace St.App;
 
 public partial class MainWindow
 {
-    private (YarnFileRead File, StageHistory History)? _stageCache;
+    private (StoryEpisode Episode, float Speed, StageHistory History, bool Ambiguous)? _stageCache;
     internal IReadOnlyList<StageRow> ShownStage { get; private set; } = [];
 
     private static TextBlock StageText(string text, IBrush ink, int size = 12) => new()
@@ -22,16 +22,19 @@ public partial class MainWindow
 
     private Control StagePanel(LibraryLine line)
     {
-        if (_stageCache is not { } cache || !ReferenceEquals(cache.File, line.File.Read))
-        {
-            _stageCache = cache = (line.File.Read, new StageHistory(line.File.Read));
-        }
-        var snapshot = cache.History.At(line.Read);
+        var snapshot = ObjectSnapshot(line, out string description);
         var book = Gathered()?.Book;
         var panel = new StackPanel { Spacing = 6 };
-        var note = StageText(StageMode == StageView.Changes ? "이전 줄 → 이 줄 끝  ·  대본 기준 추정" : "이 줄 끝  ·  대본 기준 추정", Palette.Faint, 11);
-        ToolTip.SetTip(note, "같은 파일을 대본 순서로 읽습니다. 분기와 트윈 중간값은 제외합니다.\n값을 누르면 현재 줄에 추가하고, 번호를 누르면 원본으로 이동합니다.");
-        panel.Children.Add(note);
+        var note = StageText(description, Palette.Faint, 11);
+        ToolTip.SetTip(note, "대본 기준 목표값입니다. 전환 중 실제값은 재생으로 확인하세요. 번호는 원본으로 이동합니다.");
+        var head = new DockPanel();
+        var fill = SmallButton("자리 보충");
+        fill.Click += (_, _) => PrepareSceneSlots(line, fill);
+        DockPanel.SetDock(fill, Dock.Right);
+        head.Children.Add(fill);
+        head.Children.Add(note);
+        panel.Children.Add(head);
+        List<(StageRow Row, List<StageProperty> Fields)> characters = [];
         List<StageRow> shown = [];
         var rows = StageMode == StageView.Changes ? snapshot.After.Concat(snapshot.Removed) : snapshot.After;
         foreach (var row in rows)
@@ -41,14 +44,12 @@ public partial class MainWindow
                 continue;
             }
             var fields = row.Properties.Where(p => StageMode != StageView.Changes || snapshot.Changed(row, p)).ToList();
-            if (StageMode == StageView.Changes && fields.Any(f => f.Label == "위치"))
-            {
-                fields.RemoveAll(f => f.Label is "기본 위치" or "누적 이동");
-            }
             if (fields.Count == 0) continue;
             shown.Add(row);
-            panel.Children.Add(StageCard(row, snapshot, fields, book));
+            if (row.Kind == StageTarget.Character && row.Find("등장") == null) characters.Add((row, fields));
+            else panel.Children.Add(StageCard(row, snapshot, fields, book));
         }
+        if (characters.Count > 0) panel.Children.Insert(1, ObjectTable(characters, snapshot, book, head));
         ShownStage = shown;
         if (shown.Count == 0)
         {
@@ -56,11 +57,11 @@ public partial class MainWindow
             {
                 StageView.Changes => "이번 줄에서 달라진 속성이 없습니다.",
                 StageView.Visible => "현재 보이는 인물이 없습니다.",
-                _ => "이 파일에서 확인된 무대 정보가 없습니다.",
+                _ => "이 시점에 자리가 없습니다. 첫 대사에 자리를 보충하거나 슬롯을 추가하세요.",
             }, Palette.Dim));
             if (StageMode != StageView.All)
             {
-                Button all = SmallButton("전체 상태 보기");
+                Button all = SmallButton("전체 자리 보기");
                 all.Click += (_, _) => SetStageMode(StageView.All);
                 panel.Children.Add(all);
             }
@@ -105,13 +106,6 @@ public partial class MainWindow
             {
                 thumbs.Children.Add(StageThumb(image, BookShape.Wide, book?.Find("background", image.Value)));
             }
-            if (row.Find("표정") is { } face && row.Find("포즈") is { } pose)
-            {
-                string key = ProjectBook.NormalizeFace(face.Value) ?? face.Value;
-                var item = book?.Faces(row.Target, pose.Value)?.FirstOrDefault(i => i.Key == key);
-                thumbs.Children.Add(StageThumb(face, BookShape.Face, item));
-                thumbs.Children.Add(StageThumb(pose, BookShape.Portrait, item ?? book?.Outfits(row.Target)?.FirstOrDefault(i => i.Key == pose.Value)));
-            }
             DockPanel.SetDock(thumbs, Dock.Left);
             content.Children.Add(thumbs);
         }
@@ -131,14 +125,14 @@ public partial class MainWindow
         foreach (var field in row.Properties.DistinctBy(f => f.Command))
         {
             var choice = new MenuItem { Header = $"{field.Label}   {field.Command}" };
-            choice.Click += (_, _) => AddStageProperty(field);
+            choice.Click += (_, _) => AddOnObject(row, field.Command, field.Arguments);
             yield return choice;
         }
         if (row.Kind != StageTarget.Character) yield break;
-        foreach (var (label, command) in new[] { ("왼쪽", "left"), ("오른쪽", "right"), ("위", "up"), ("아래", "down"), ("모션", "motion"), ("이모지", "emoji") })
+        foreach (var (label, command) in new[] { ("왼쪽", "left"), ("오른쪽", "right"), ("위", "up"), ("아래", "down"), ("모션", "motion"), ("이모지", "emoji"), ("포커스 초기화", "focus_reset"), ("비주얼 해제", "char_visual_clear") })
         {
             var choice = new MenuItem { Header = $"{label}   {command}" };
-            choice.Click += (_, _) => PrepareStageAdd(command, [row.Slot!]);
+            choice.Click += (_, _) => AddOnObject(row, command, [row.Slot!]);
             yield return choice;
         }
     }
@@ -162,8 +156,8 @@ public partial class MainWindow
         {
             button.Content = StageText(field.Label, Palette.Dim, 11);
         }
-        ToolTip.SetTip(button, $"{field.Label} {field.Value} · 현재 줄에 추가");
-        button.Click += (_, _) => AddStageProperty(field);
+        ToolTip.SetTip(button, $"{field.Label} {field.Value} · 선택 시점에서 편집");
+        button.Click += (_, _) => EditObject(field, button);
         return button;
     }
 
@@ -194,7 +188,7 @@ public partial class MainWindow
             _ => field.Label,
         };
         if (field.Command.Length > 0) ToolTip.SetTip(add, $"{hint}\n현재 줄에 {field.Command} 추가 · {AddLinkTarget()}");
-        add.Click += (_, _) => AddStageProperty(field);
+        add.Click += (_, _) => EditObject(field, add);
         Grid.SetColumn(add, 1);
         grid.Children.Add(add);
 
@@ -221,11 +215,11 @@ public partial class MainWindow
         return grid;
     }
 
-    internal bool AddStageProperty(StageProperty field) => PrepareStageAdd(field.Command, field.Arguments);
+    internal bool AddStageProperty(StageProperty field) => EditObject(field, null);
 
-    private bool PrepareStageAdd(string name, string[] args)
+    private bool PrepareStageAdd(string name, string[] args, string? anchor = null)
     {
-        if (FindEntry(name) is not { IsCard: false } entry || !StartAdd(entry) || Pending.Count != 1)
+        if (FindEntry(name) is not { IsCard: false } entry || !StartAdd(entry, anchor) || Pending.Count != 1)
         {
             return false;
         }

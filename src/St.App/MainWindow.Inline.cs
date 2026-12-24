@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using St.App.Views;
+using Ked.Presentation.Core;
 
 namespace St.App;
 
@@ -83,6 +84,12 @@ public partial class MainWindow
             string after = i + 1 < ShownWords.Count ? " " + ShownWords[i + 1].Label : "";
             where = $"{order}{before}「{word.Label}」{after}";
             if (matches.Count > 1) ConsoleTitle = order + ConsoleTitle;
+        }
+        if (PickedCommand == null && Pending.Count == 1 && Pending[0] is { } draft &&
+            draft.Spec.Args.FirstOrDefault()?.Kind == ArgKind.Slot && !string.IsNullOrEmpty(draft.Values[0]))
+        {
+            where = $"{draft.Values[0]} · {where}";
+            if (draft.AtNeedle is { } at && draft.Anchor == at.Anchor) where += $" + {at.Delay:0.###}초";
         }
         _anchorHint.Text = where;
         _anchorHint.IsVisible = where.Length > 0;

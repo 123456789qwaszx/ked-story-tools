@@ -24,6 +24,8 @@ public sealed record AddCommand(
     string LineId, string Anchor, string Name, IReadOnlyList<string> Args, int? KindIndex = null, string? Card = null, FoldMark Mark = FoldMark.None)
     : LineEdit(LineId)
 {
+    // 장면 준비는 주소가 없는 첫 pause보다도 먼저 실행해야 한다.
+    internal bool AtHead { get; init; }
     // 다른 종류의 커맨드보다 앞에 끼울 때도 순서를 명시할 수 있다.
     internal CommandAddress? Before { get; init; }
 }

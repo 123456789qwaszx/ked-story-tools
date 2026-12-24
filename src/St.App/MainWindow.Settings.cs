@@ -163,6 +163,23 @@ public partial class MainWindow
         TextBox wiki = new() { Text = _settings.CardWiki ?? string.Empty, PlaceholderText = "https://…/cards#{id}" };
         wiki.LostFocus += (_, _) => SetCardWiki(wiki.Text);
 
+        var slots = new NumericUpDown
+        {
+            Minimum = 0, Maximum = 100, Increment = 1, Value = Math.Clamp(_settings.SceneSlotCount, 0, 100),
+            Width = 120, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+        };
+        slots.ValueChanged += (_, _) =>
+        {
+            if (slots.Value is not { } n || n != decimal.Truncate(n) || n is < 0 or > 100)
+            {
+                slots.Value = _settings.SceneSlotCount;
+                return;
+            }
+            _settings.SceneSlotCount = (int)n;
+            if (_session != null) _session.NewSceneSlots = (int)n;
+            _settings.Save(_settingsPath);
+        };
+
         StackPanel options = new()
         {
             Margin = new Thickness(6, 12),
@@ -177,6 +194,9 @@ public partial class MainWindow
                 new Border { Height = 6 },
                 new TextBlock { Text = "상단 경로 표시 방식", FontWeight = FontWeight.SemiBold, FontSize = 13 },
                 locationStyle,
+                new TextBlock { Text = "새 장면 기본 캐릭터 슬롯 수", FontWeight = FontWeight.SemiBold, FontSize = 13 },
+                slots,
+                FormGrid.Hint("0은 자동 준비 끄기입니다. 편집 중 새로 내보낸 장면에 적용합니다. 기존 장면은 객체 탭에서 보충하세요.", Palette.Faint),
                 new Border { Height = 6 },
                 speaker,
                 FormGrid.Hint("「n/m줄 ▾」과 찾은 줄의 줄마다 앞에 서는 화자의 이름. 끄면 대사 글만 보인다 — 가운데의 고른 줄에는 그대로 보인다.", Palette.Faint),

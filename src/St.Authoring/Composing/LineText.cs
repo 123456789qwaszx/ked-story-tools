@@ -146,11 +146,11 @@ internal sealed partial class LineText
     /// 새 박자 표시를 놓은 줄(줄 끝 문자 없이) — 글은 그대로다(P4 · 2026-11-29). <paramref name="position"/>은 <see cref="WithBeatAt"/>과 같다.
     /// 같은 자리에 박자가 이미 있으면 그 뒤에 선다. 이름이 박자 이름의 꼴이 아니거나 이 줄에 이미 있으면 · 글 첫머리 · 글 밖이면 null.
     /// </summary>
-    public string? WithNewBeat(string name, int position)
+    public string? WithNewBeat(string name, int position, bool allowHead = false)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        if (!LineBeatSchedule.IsValidBeatName(name) || Beats.Any(b => b.Name == name) || position < 1 || position > Body.Length)
+        if (!LineBeatSchedule.IsValidBeatName(name) || Beats.Any(b => b.Name == name) || position < (allowHead ? 0 : 1) || position > Body.Length)
         {
             return null;
         }

@@ -177,6 +177,7 @@ public partial class MainWindow
         try
         {
             _session = EditSession.Open(path);
+            _session.NewSceneSlots = _settings.SceneSlotCount;
             DisconnectLivePreview();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

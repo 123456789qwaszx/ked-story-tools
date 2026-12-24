@@ -224,8 +224,6 @@ public partial class MainWindow
             _lineHost.Children.Add(BuildChanges(ShownChanges));
         }
 
-        RefreshBottomDetails();
-
         ShownProblems = line.Read.Problems.Where(p => !IsEmptyBeatNote(p)).ToList();
 
         foreach (string problem in ShownProblems)
@@ -245,6 +243,7 @@ public partial class MainWindow
 
         // 고르기 · 필터 · 접힘을 다 정리한 뒤에 타임라인을 갈아 넣는다.
         RefreshTimeline(line);
+        RefreshBottomDetails();
         RefreshInspector();
         RefreshAddLink();
         RefreshConsoleTitle();

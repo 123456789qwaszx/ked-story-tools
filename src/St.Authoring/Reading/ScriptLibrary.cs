@@ -28,7 +28,10 @@ public sealed record LibraryLine(LibraryFile File, LineRead Read)
 }
 
 /// <summary>에피소드 하나 — yarn 노드 하나다. <see cref="Missing"/>이면 진행 파일에는 있는데 대본에 그 노드가 없다.</summary>
-public sealed record StoryEpisode(string Id, string Title, string NodeName, IReadOnlyList<LibraryLine> Lines, bool Missing = false);
+public sealed record StoryEpisode(string Id, string Title, string NodeName, IReadOnlyList<LibraryLine> Lines, bool Missing = false)
+{
+    public IReadOnlyList<string> Next { get; init; } = [];
+}
 
 /// <summary>장면 하나 — 에피소드의 묶음. ked-story-director는 장면 하나를 yarn 파일 하나로 내보낸다.</summary>
 public sealed record StoryScene(string Id, string Name, IReadOnlyList<StoryEpisode> Episodes)
@@ -39,6 +42,7 @@ public sealed record StoryScene(string Id, string Name, IReadOnlyList<StoryEpiso
 /// <summary>챕터 하나 — 진행 파일(<c>*.progression.json</c>) 하나다.</summary>
 public sealed record StoryChapter(string Id, string Name, IReadOnlyList<StoryScene> Scenes)
 {
+    public string? StartEpisodeId { get; init; }
     public int LineCount => Scenes.Sum(s => s.LineCount);
 }
 
@@ -286,15 +290,16 @@ public sealed partial class ScriptLibrary
                 sceneIds.Add(sceneId);
             }
 
+            var next = episode.NextOptions?.Select(o => o.TargetEpisodeId ?? "").ToArray() ?? [];
             if (nodes.TryGetValue(entry, out Node? node))
             {
                 used.Add(entry);
                 sceneFiles.TryAdd(sceneId, node.File);
-                list.Add(new StoryEpisode(id, title, entry, node.Lines));
+                list.Add(new StoryEpisode(id, title, entry, node.Lines) { Next = next });
             }
             else
             {
-                list.Add(new StoryEpisode(id, title, entry, [], Missing: true));
+                list.Add(new StoryEpisode(id, title, entry, [], Missing: true) { Next = next });
             }
         }
 
@@ -304,7 +309,7 @@ public sealed partial class ScriptLibrary
             .ToList();
 
         string chapterId = string.IsNullOrEmpty(dto.ChapterId) ? Path.GetFileName(source.Path) : dto.ChapterId;
-        return new StoryChapter(chapterId, string.IsNullOrEmpty(dto.DisplayName) ? chapterId : dto.DisplayName, scenes);
+        return new StoryChapter(chapterId, string.IsNullOrEmpty(dto.DisplayName) ? chapterId : dto.DisplayName, scenes) { StartEpisodeId = dto.StartEpisodeId };
     }
 
     /// <summary>
@@ -330,7 +335,8 @@ public sealed partial class ScriptLibrary
     private sealed record ChapterSource(string Path, ChapterDto Dto);
 
     // 진행 파일(ked-progression의 챕터)에서 이 툴이 읽는 칸만.
-    private sealed record ChapterDto(string? ChapterId, string? DisplayName, List<EpisodeDto>? Nodes);
+    private sealed record ChapterDto(string? ChapterId, string? DisplayName, List<EpisodeDto>? Nodes, string? StartEpisodeId);
 
-    private sealed record EpisodeDto(string? EpisodeId, string? Title, string? DialogueEntryId, string? SceneId);
+    private sealed record EpisodeDto(string? EpisodeId, string? Title, string? DialogueEntryId, string? SceneId, List<OptionDto>? NextOptions);
+    private sealed record OptionDto(string? TargetEpisodeId);
 }

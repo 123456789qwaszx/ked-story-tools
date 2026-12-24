@@ -24,6 +24,104 @@ public class StageDockTests
         ===
         """;
 
+    [Fact]
+    public void 현재_표정은_수정하고_이전_값은_추가하며_초안을_보존한다()
+    {
+        Run((w, path) =>
+        {
+            w.SetStageOpen(true);
+            var face = w.ShownStage.Single(r => r.Slot == "s1").Find("표정")!;
+            Assert.True(w.AddStageProperty(face));
+            Assert.Equal(face.Address, w.PickedCommand);
+            Assert.Empty(w.Pending);
+            Assert.Equal(Script, File.ReadAllText(path));
+            w.SelectLine("c");
+            var inherited = w.ShownStage.Single(r => r.Slot == "s1").Find("표정")!;
+            Assert.True(w.AddStageProperty(inherited));
+            w.FillPending(0, 1, "08");
+            Assert.True(w.AddStageProperty(inherited));
+            Assert.Equal("08", w.Pending[0].Values[1]);
+            Assert.True(w.AddFromCatalog("face"));
+            Assert.Equal("08", w.Pending[0].Values[1]);
+            var changed = Script.Replace("face s1 04", "face s1 07", StringComparison.Ordinal);
+            File.WriteAllText(path, changed);
+            Assert.Null(w.InsertPending());
+            Assert.Equal(changed, File.ReadAllText(path));
+            Assert.True(w.RefreshFromDisk());
+            Assert.Empty(w.Pending);
+        });
+    }
+
+    [Theory]
+    [InlineData(420, 560)]
+    [InlineData(420, 750)]
+    [InlineData(960, 600)]
+    [InlineData(1440, 900)]
+    public void 객체_표에서_슬롯과_속성을_볼_수_있다(int width, int height)
+    {
+        Run((w, _) =>
+        {
+            w.Width = width;
+            w.Height = height;
+            w.SetTimelineHeight(235);
+            w.SetStageOpen(true);
+            NarrowTests.Settle(w);
+            var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ObjectProperties");
+            Assert.True(scroll.Bounds.Width > 100);
+            Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
+            RenderShots.Save(w, $"objects-{width}-{height}");
+            scroll.Offset = new Vector(scroll.Extent.Width, 0);
+            NarrowTests.Settle(w);
+            Assert.True(scroll.Offset.X > 0);
+        });
+    }
+
+    [Fact]
+    public void 바늘_시점에_빈_자리의_배역을_지정한다()
+    {
+        Run((w, path) =>
+        {
+            File.WriteAllText(path, Script.Replace("<<at in slot s1>>", "<<at in slot empty>>\n<<at in slot s1>>", StringComparison.Ordinal));
+            w.RefreshFromDisk();
+            w.ShowPlayhead(0.1f);
+            w.SetStageOpen(true);
+            var empty = w.ShownStage.Single(r => r.Slot == "empty");
+            Assert.True(w.AddStageProperty(empty.Find("배역")!));
+            var pending = Assert.Single(w.Pending);
+            Assert.Equal("cast", pending.Spec.Name);
+            Assert.Equal("empty", pending.Values[0]);
+            w.FillPending(0, 1, "dain");
+            Assert.True(w.InsertPending()!.Changed);
+            Assert.Contains("pause 0.1s", File.ReadAllText(path));
+            Assert.True(w.Undo());
+        });
+    }
+
+    [Fact]
+    public void 빈_자리_다섯_개와_같은_시각의_표정을_구분한다()
+    {
+        Run((w, path) =>
+        {
+            var script = Script.Replace("<<at in slot s1>>",
+                string.Join("\n", Enumerable.Range(1, 6).Select(i => $"<<at in slot s{i}>>")), StringComparison.Ordinal)
+                .Replace("<<at start face s1 04>>", "<<at start face s1 04>>\n<<at start face s1 05>>", StringComparison.Ordinal);
+            File.WriteAllText(path, script);
+            w.RefreshFromDisk();
+            w.SelectLine("b");
+            w.SetStageOpen(true);
+            NarrowTests.Settle(w);
+            Assert.Equal(5, w.ShownStage.Count(r => r.Target == "빈 슬롯"));
+            RenderShots.Save(w, "objects-five");
+            var face = w.ShownStage.Single(r => r.Slot == "s1").Find("표정")!;
+            Assert.False(w.AddStageProperty(face));
+            Assert.Empty(w.Pending);
+            w.PickCommand(face.Address!.Value);
+            Assert.True(w.AddStageProperty(face));
+            Assert.Equal(face.Address, w.PickedCommand);
+            Assert.Equal(script, File.ReadAllText(path));
+        });
+    }
+
     private static void Run(Action<MainWindow, string> check)
     {
         HeadlessUi.Run(() =>
@@ -61,6 +159,8 @@ public class StageDockTests
             Assert.True(w.PressKey(Key.F7, KeyModifiers.None));
             NarrowTests.Settle(w);
             Assert.Equal(bounds, w.LineScroll.Bounds);
+            Assert.Equal(MainWindow.StageView.All, w.StageMode);
+            w.SetStageMode(MainWindow.StageView.Changes);
             Assert.Equal(MainWindow.StageView.Changes, w.StageMode);
             Assert.Equal(new[] { "dain", "카메라" }, w.ShownStage.Select(r => r.Target));
             Assert.True(w.PressKey(Key.F7, KeyModifiers.None));
@@ -75,7 +175,7 @@ public class StageDockTests
             w.SetStageMode(MainWindow.StageView.All);
             Assert.Equal(3, w.ShownStage.Count);
             NarrowTests.Settle(w);
-            Assert.Equal(3, w.GetVisualDescendants().OfType<Button>().Count(b => b.Content is Image));
+            Assert.Equal(3, w.GetVisualDescendants().OfType<Image>().Count(i => i.FindAncestorOfType<Button>() != null));
         });
     }
 

@@ -559,7 +559,11 @@ public static partial class LineEditor
 
         int at;
 
-        if (edit.Before is { } before && before.Anchor == edit.Anchor)
+        if (edit.AtHead && step?.Commands.FirstOrDefault() is { } first)
+        {
+            at = first.Line;
+        }
+        else if (edit.Before is { } before && before.Anchor == edit.Anchor)
         {
             at = Find(line, before).Line;
         }

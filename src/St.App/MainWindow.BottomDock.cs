@@ -17,7 +17,7 @@ public partial class MainWindow
     private readonly ScrollViewer _commandScroll = DetailScroll();
     private readonly ComboBox _stageFilter = new()
     {
-        ItemsSource = new[] { "변경만", "전체 상태", "등장 인물" },
+        ItemsSource = new[] { "변경만", "전체 자리", "등장 중" },
         Width = 106, MinHeight = 26, FontSize = 12, Padding = new Thickness(6, 2),
         HorizontalAlignment = HorizontalAlignment.Right,
     };
@@ -40,14 +40,14 @@ public partial class MainWindow
     private Control BuildBottomDock(Control timing)
     {
         StackPanel tabs = new() { Orientation = Orientation.Horizontal, Spacing = 4, Children = { _timelineFold } };
-        foreach (var (tab, title) in new[] { (BottomTab.Timing, "타이밍"), (BottomTab.Stage, "무대 상태"), (BottomTab.Commands, "커맨드 목록") })
+        foreach (var (tab, title) in new[] { (BottomTab.Timing, "타이밍"), (BottomTab.Stage, "객체"), (BottomTab.Commands, "커맨드 목록") })
         {
             ToggleButton button = new() { Content = title, Classes = { "compact" }, VerticalAlignment = VerticalAlignment.Center };
             button.Click += (_, _) => ChooseBottomTab(tab);
             _dockButtons.Add(tab, button);
             tabs.Children.Add(button);
         }
-        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "F7 · 현재 줄 끝의 대본 기준 추정값과 이전 줄의 차이");
+        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "F7 · 선택 시점의 객체 상태과 이전 줄의 차이");
         ToolTip.SetTip(_stageFilter, "이 줄에서 변경된 속성만 · 모든 대상 · 현재 보이는 인물만");
         _stageFilter.SelectedIndex = Math.Clamp(_settings.StageFilter, 0, 2);
         _stageFilter.SelectionChanged += (_, _) =>

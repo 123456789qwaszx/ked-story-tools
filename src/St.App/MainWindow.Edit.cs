@@ -354,6 +354,11 @@ public partial class MainWindow
             return null;
         }
 
+        if (!_session.IsCurrent(line))
+        {
+            _status.Text = "대본이 바뀌어 저장을 보류했습니다. 새로고침 후 대상을 다시 선택하세요.";
+            return null;
+        }
         EditOutcome outcome = _session.Apply(line.File.Script.Path, edits);
 
         if (!outcome.Ok)
@@ -611,6 +616,12 @@ public partial class MainWindow
         }
 
         bool refreshed = _session?.Refresh() == true;
+        if (refreshed)
+        {
+            _picked.Clear();
+            DiscardDraft();
+            ForgetStaleReplace();
+        }
         bool moved = Moved(refreshed, ComposeStatus() ?? "바깥에서 바뀐 대본을 다시 읽었다 — 그 파일의 되돌리기는 비웠다");
 
         if (restocked && !moved)
@@ -628,6 +639,8 @@ public partial class MainWindow
         {
             return problem;
         }
+
+        if (_session?.SlotNotice is { Length: > 0 } notice) return notice;
 
         if (_session?.Composed?.Result.Notes is not { Count: > 0 } notes)
         {

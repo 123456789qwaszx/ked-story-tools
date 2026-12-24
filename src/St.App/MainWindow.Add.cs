@@ -26,6 +26,8 @@ public partial class MainWindow
         /// <summary>넣을 앵커 — 카드가 적은 앵커가 이 줄에 없으면 고른 앵커다.</summary>
         public string Anchor { get; set; } = anchor;
 
+        public (string Anchor, float Delay)? AtNeedle { get; set; }
+
         /// <summary>칸마다 적을 글. 빈 글이면 적지 않는다.</summary>
         public string[] Values { get; } = new string[spec.Args.Count];
 
@@ -604,6 +606,12 @@ public partial class MainWindow
             }
 
             edits.Add(new AddCommand(lineId, pending.Anchor, pending.Spec.Name, arguments, Card: tag));
+            if (pending.AtNeedle is { } point && point.Anchor == pending.Anchor)
+            {
+                int index = line.Read.Step(point.Anchor)?.Commands.Count(c => c.Kind == pending.Spec.Kind) ?? 0;
+                edits.Add(new SetDelay(new CommandAddress(lineId, point.Anchor, pending.Spec.Kind, index),
+                    FormattableString.Invariant($"{point.Delay:0.####}s")));
+            }
         }
 
         foreach ((string anchor, string duration) in PendingGaps)

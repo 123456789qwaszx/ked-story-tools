@@ -21,7 +21,7 @@ namespace St.Authoring.Editing;
 /// 고칠 때마다 폴더를 다시 읽지 않는다: 바뀐 파일 하나만 다시 읽어 갈아 끼우고(<see cref="ScriptLibrary.WithFile"/>),
 /// 바깥의 고침은 파일의 때와 크기로 먼저 가린다.
 /// </summary>
-public sealed class EditSession
+public sealed partial class EditSession
 {
     /// <summary>보관소의 줄 하나와 그것이 든 보관소 파일.</summary>
     public sealed record ShelfEntry(string Path, ShelvedLine Line);
@@ -169,7 +169,13 @@ public sealed class EditSession
     public bool Refresh()
     {
         // 대사 층이 바뀌었으면 먼저 들인다(C5) — 무엇이 바뀌었는지는 Composed에 있다.
+        SlotNotice = null;
+        var previous = Library;
         bool merged = DialogueStale();
+        var newFiles = merged && NewSceneSlots > 0
+            ? DialoguePaths().Where(p => !_dialogue.ContainsKey(p) && !File.Exists(Path.Combine(Root, Path.GetFileName(p))))
+                .Select(Path.GetFileName).ToHashSet()
+            : [];
 
         if (merged)
         {
@@ -190,7 +196,9 @@ public sealed class EditSession
         bool changed = fresh.Files.Count != Library.Files.Count
             || fresh.Chapters.Count != Library.Chapters.Count
             || fresh.Files.Any(f => !_files.TryGetValue(f.Script.Path, out FileState? state) || state.Editor.Text != f.Script.Text)
-            || !fresh.SourcePaths.SequenceEqual(Library.SourcePaths);
+            || !fresh.SourcePaths.SequenceEqual(Library.SourcePaths)
+            || fresh.SourcePaths.Any(p => p.EndsWith(".progression.json", StringComparison.OrdinalIgnoreCase)
+                && _stamps.GetValueOrDefault(p) != FileStamp.Of(p));
 
         Library = fresh;
         Adopt();
@@ -200,6 +208,10 @@ public sealed class EditSession
             Revision++;
         }
 
+        if (newFiles.Count > 0 && ComposeProblem == null && previous.Problems.Count == 0)
+        {
+            PrepareNewScenes(previous, newFiles);
+        }
         return changed || merged;
     }
 

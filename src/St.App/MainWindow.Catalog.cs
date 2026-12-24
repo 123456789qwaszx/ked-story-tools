@@ -183,6 +183,13 @@ public partial class MainWindow
             return false;
         }
 
+        if ((_addChoice == entry.Id && _addFromCards == entry.IsCard && HasDraft && PickedCommand == null)
+            || (!entry.IsCard && (ReplaceableCommand?.Name == id || _replaceWith?.Spec.Name == id)))
+        {
+            SetConsoleOpen(true);
+            return true;
+        }
+
         // 빠른 추가와 같은 길 — 그 항목의 칸이 속성 창에 선다(닫혀 있으면 연다).
         return StartAdd(entry);
     }
