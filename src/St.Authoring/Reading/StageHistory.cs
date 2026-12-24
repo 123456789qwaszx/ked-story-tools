@@ -20,6 +20,7 @@ public enum StageTarget { Character, Background, Camera }
 public sealed record StageRow(string Target, string? Slot, StageTarget Kind, IReadOnlyList<StageProperty> Properties)
 {
     public string Stage { get; init; } = "";
+    public SlotOrigin? Origin { get; init; }
     public LineReadCommand? Declaration { get; init; }
     public StageProperty? Find(string label) => Properties.FirstOrDefault(p => p.Label == label);
     public bool Visible => Find("불투명도")?.Value != "0%";
@@ -48,6 +49,13 @@ public sealed partial class StageHistory
 
     public IReadOnlyList<StageMoment> Moments(LineRead line) => _moments[line];
 
+    private readonly Dictionary<LineRead, IReadOnlySet<string>> _beforeShadowed = [];
+    private readonly Dictionary<LineReadCommand, IReadOnlySet<string>> _shadowed = [];
+
+    // 별칭 또는 배우 키가 같은 이름의 슬롯보다 먼저 해석될 수 있다.
+    public bool CanAddress(LineRead line, StageMoment? point, string key)
+        => !(point == null ? _beforeShadowed[line] : _shadowed[point.Command]).Contains(key);
+
     public StageSnapshot Through(LineRead line, StageMoment? moment)
     {
         var full = At(line);
@@ -66,8 +74,10 @@ public sealed partial class StageHistory
     {
         var fold = new Fold(presets);
         IReadOnlyList<StageRow> before = [];
+        IReadOnlySet<string> shadowed = new HashSet<string>();
         foreach (var line in lines)
         {
+            _beforeShadowed[line] = shadowed;
             fold.Removed.Clear();
             var table = LineTimetable.Build(line, pacing, length);
             var moments = _moments[line] = [];
@@ -75,9 +85,13 @@ public sealed partial class StageHistory
                 .Concat(table.Commands.OrderBy(t => t.Start).Select(t => (t.Command, t.Start)));
             foreach (var (cmd, start) in events)
             {
-                fold.Apply(line, cmd);
-                var rows = fold.Rows.Values.OrderBy(r => r.Kind).ToArray();
                 var target = fold.Target(cmd);
+                fold.Apply(line, cmd);
+                if (cmd.Name is "slot" or "bg_spawn") target = fold.Rows.GetValueOrDefault(cmd.Args.FirstOrDefault() ?? "");
+                if (cmd.Name is "actor" or "cast" or "slot" or "bg_spawn" || fold.Removed.Count > 0)
+                    shadowed = fold.Shadowed();
+                _shadowed[cmd] = shadowed;
+                var rows = fold.Rows.Values.OrderBy(r => r.Kind).ToArray();
                 moments.Add(new(cmd, start, rows, target?.Declaration));
             }
             var after = moments.LastOrDefault()?.Rows ?? before;
@@ -105,12 +119,22 @@ public sealed partial class StageHistory
         public List<StageRow> Removed { get; } = [];
 
         private readonly Dictionary<string, bool> _left = [];
+        private readonly Dictionary<string, Vec2> _actingMoves = [];
         private readonly Dictionary<string, LineReadCommand> _declarations = [];
         private readonly Dictionary<string, (string Preset, string Strength)> _styles = [];
 
+        private readonly Dictionary<string, SlotOrigin> _origins = [];
+
+        public IReadOnlySet<string> Shadowed() => Rows.Keys.Where(key => key.Length > 0 &&
+            (!_state.TryResolveSlot(key, out var resolved) || key != resolved)).ToHashSet();
+
         public StageRow? Target(LineReadCommand cmd)
-            => cmd.Args.Count > 0 && _state.TryResolveSlot(cmd.Args[0], out var slot)
+        {
+            int index = cmd.Name == "actor" ? 1 : 0;
+            if (cmd.Name != "actor" && !CharacterCommands.TakesSlot(cmd.Name)) return null;
+            return cmd.Args.Count > index && _state.TryResolveSlot(cmd.Args[index], out var slot)
                 ? Rows.GetValueOrDefault(slot) : null;
+        }
 
         public MotionCue? Cue(LineReadCommand c)
         {
@@ -146,7 +170,7 @@ public sealed partial class StageHistory
             if (!camera && !overlay && !visual && name is not ("slot" or "actor" or "cast" or "pose" or "face" or "face_swap"
                 or "fade" or "fade_in" or "fade_out" or "bg_spawn" or "bg_sprite" or "bg_fade_in" or "bg_fade_out"
                 or "place" or "left" or "right" or "up" or "down" or "move_reset" or "depth"
-                or "focus_scale" or "focus_move" or "focus_reset" or "focus_rotate" or "char_scale_to"
+                or "focus_scale" or "focus_move" or "focus_reset" or "focus_rotate" or "char_scale_to" or "char_rotate_to" or "char_move_to" or "rotate_by" or "rotate_reset"
                 or "bg_move" or "bg_scale"))
             {
                 return;
@@ -166,6 +190,13 @@ public sealed partial class StageHistory
             {
                 if (name == "char_visual_clear") _styles.Remove(key);
                 else _styles[key] = name == "char_visual" ? (cmd.Arg(1), cmd.Arg(2, "1")) : (name[12..], cmd.Arg(1, "1"));
+            }
+            else if (name == "char_move_to")
+            {
+                // Unity EnqueueMoveByUnitCharSpec은 부호 없는 YarnUnitParser.Parse와 상대 MoveBy를 쓴다.
+                if (!UnitToken.TryParsePixels(cmd.Arg(1), BuiltinTuning.Reducer.ReferenceStageWidth, out float x)
+                    || !UnitToken.TryParsePixels(cmd.Arg(2), BuiltinTuning.Reducer.ReferenceStageWidth, out float y)) return;
+                _actingMoves[key] = _actingMoves.GetValueOrDefault(key) + new Vec2(x, y);
             }
             else if (name == "depth")
             {
@@ -187,6 +218,8 @@ public sealed partial class StageHistory
                 {
                     _depth.Remove(gone);
                     _declarations.Remove(gone);
+                    _origins.Remove(gone);
+                    _actingMoves.Remove(gone);
                     _styles.Remove(gone);
                     _cast.Remove(gone);
                     _left.Remove(gone);
@@ -203,8 +236,12 @@ public sealed partial class StageHistory
                 case "slot":
                 case "bg_spawn":
                     _left.Remove(key);
+                    _actingMoves.Remove(key);
                     _styles.Remove(key);
                     _declarations[key] = c;
+                    int occurrence = line.Step(c.Anchor)?.Commands.TakeWhile(other => other != c)
+                        .Count(other => other.Name == c.Name && other.Args.FirstOrDefault() == key) ?? 0;
+                    _origins[key] = new(line.NodeName, line.LineId ?? $"@{line.Line}", c.Anchor, key, occurrence);
                     Rows.Remove(key);
                     bool bg = name == "bg_spawn";
                     _depth[key] = NumberToken.TryParseFloat(cmd.Arg(bg ? 3 : 2), out float start)
@@ -219,6 +256,7 @@ public sealed partial class StageHistory
                     break;
                 case "cast" when !string.IsNullOrEmpty(cmd.Arg(1)):
                     _backgrounds.Remove(key);
+                    _actingMoves.Remove(key);
                     _cast[key] = cmd.Arg(1);
                     _faces[key] = cmd.Arg(3, "1");
                     break;
@@ -277,6 +315,11 @@ public sealed partial class StageHistory
                 fields.Add(Prop("기본 위치", XY(track), "place", U(track.X), U(track.Y)));
                 fields.Add(Prop("누적 이동", XY(move), "move_reset"));
                 fields.Add(Prop("크기", Percentage(scale), "focus_scale", N(scale)));
+                float slotAngle = Node("CharSlot_SwayPivot").LocalEulerAngles.Z;
+                float actingAngle = Node("CharacterPortrait_SwayPivot").LocalEulerAngles.Z;
+                fields.Add(Prop("누적 회전", N(slotAngle) + "°", "rotate_by"));
+                fields.Add(Prop("연기 이동", XY(_actingMoves.GetValueOrDefault(key)), "char_move_to"));
+                fields.Add(Prop("연기 회전", N(actingAngle) + "°", "char_rotate_to", N(actingAngle)));
                 fields.Add(Prop("연기 배율", Percentage(acting), "char_scale_to", N(acting)));
                 fields.Add(Prop("포커스 위치", XY(focus.AnchoredPosition), "focus_move",
                     U(focus.AnchoredPosition.X), U(focus.AnchoredPosition.Y)));
@@ -308,6 +351,7 @@ public sealed partial class StageHistory
                 background ? [] : [N(alpha)]));
             Save(new StageRow(target, key, background ? StageTarget.Background : StageTarget.Character, fields)
             {
+                Origin = _origins.GetValueOrDefault(key),
                 Stage = _state.GetAttachment(key).StageKey, Declaration = _declarations.GetValueOrDefault(key),
             });
         }

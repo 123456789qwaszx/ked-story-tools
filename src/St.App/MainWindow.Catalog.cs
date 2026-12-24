@@ -488,6 +488,13 @@ public partial class MainWindow
 
         StackPanel body = new() { Spacing = 1, Children = { head } };
 
+        if (SelectedSlot is { } slot && CharacterCommands.TakesSlot(entry.Id))
+        {
+            var chip = Palette.Chip(slot);
+            ToolTip.SetTip(chip, "이 시점에 대상이 존재하면 새 명령의 슬롯 칸에 자동으로 입력합니다.");
+            head.Children.Add(chip);
+        }
+
         if (entry.Summary.Length > 0)
         {
             body.Children.Add(new TextBlock { Text = entry.Summary, FontSize = 11, Foreground = Palette.Dim, TextWrapping = TextWrapping.Wrap });

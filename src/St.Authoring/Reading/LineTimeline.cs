@@ -47,6 +47,24 @@ public sealed class LineTimeline
         Ready = table.Ready;
     }
 
+    private LineTimeline(LineTimeline source, IReadOnlySet<CommandAddress> target, bool only)
+    {
+        Line = source.Line;
+        Anchors = source.Anchors;
+        Bars = only ? source.Bars.Where(b => target.Contains(b.Address)).ToArray() : source.Bars;
+        Reveals = source.Reveals;
+        DialogueStart = source.DialogueStart;
+        TypingStart = source.TypingStart;
+        TypingEnd = source.TypingEnd;
+        Ready = source.Ready;
+        _fullEnd = source.End;
+        ObjectBars = target;
+    }
+
+    private readonly float? _fullEnd;
+    public IReadOnlySet<CommandAddress>? ObjectBars { get; }
+    public LineTimeline ForObject(IReadOnlySet<CommandAddress> target, bool only) => new(this, target, only);
+
     public LineRead Line { get; }
 
     /// <summary>대사창이 열리는 시각. 화면에서만 이 지점을 0으로 삼는다. 첫 글자와는 다를 수 있다.</summary>
@@ -113,7 +131,7 @@ public sealed class LineTimeline
     public float Ready { get; }
 
     /// <summary>그리는 폭이 덮어야 하는 때(초) — 줄의 길이와 가장 늦게 끝나는 막대 가운데 뒤의 것.</summary>
-    public float End => Math.Max(Ready, Bars.Count == 0 ? 0f : Bars.Max(b => b.Start + (b.Duration ?? 0f)));
+    public float End => _fullEnd ?? Math.Max(Ready, Bars.Count == 0 ? 0f : Bars.Max(b => b.Start + (b.Duration ?? 0f)));
 
     public static LineTimeline Build(LineRead line, IReadOnlySet<CommandKind> kinds, TypewriterPacing pacing, MotionLibrary clips)
     {

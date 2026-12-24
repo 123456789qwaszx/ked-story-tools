@@ -733,6 +733,8 @@ internal sealed class TimelineView : Control
 
         IBrush color = Palette.Of(bar.Kind);
         bool picked = _picked.Contains(bar.Address);
+        bool muted = layout.Timeline.ObjectBars is { } targets && !targets.Contains(bar.Address);
+        using var emphasis = context.PushOpacity(muted && !picked ? 0.32 : 1);
         Pen? outline = picked ? new Pen(Palette.PickedEdge, 1.5) : null;
 
         if (shownDuration is null or 0f)

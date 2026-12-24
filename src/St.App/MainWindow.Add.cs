@@ -26,6 +26,7 @@ public partial class MainWindow
         /// <summary>넣을 앵커 — 카드가 적은 앵커가 이 줄에 없으면 고른 앵커다.</summary>
         public string Anchor { get; set; } = anchor;
 
+        public SlotOrigin? AutoTarget { get; set; }
         public (string Anchor, float Delay)? AtNeedle { get; set; }
 
         /// <summary>칸마다 적을 글. 빈 글이면 적지 않는다.</summary>
@@ -379,6 +380,7 @@ public partial class MainWindow
                     if (build == _inspectorBuild)
                     {
                         pending.Values[index] = value ?? string.Empty;
+                        if (index == 0 && pending.AutoTarget?.Slot != pending.Values[index]) pending.AutoTarget = null;
 
                         if (spec.Name is "character" or "pose" or "slot")
                         {
@@ -477,6 +479,7 @@ public partial class MainWindow
             {
                 PendingCommand pending = new(spec, pickedAnchor);
                 Array.Fill(pending.Values, string.Empty);
+                PrefillObject(pending);
                 Pending.Add(pending);
             }
 
@@ -598,6 +601,13 @@ public partial class MainWindow
 
         foreach (PendingCommand pending in Pending)
         {
+            if (pending.AutoTarget is { } target && pending.Values[0] == target.Slot &&
+                ObjectAt(pending.Anchor, pending.AtNeedle is { } at && at.Anchor == pending.Anchor ? at.Delay : null)?.Origin != target)
+            {
+                _editMessage = "선택한 자리가 바뀌었거나 이 시점에 없습니다. 슬롯을 다시 선택하세요.";
+                RefreshInspector();
+                return null;
+            }
             if (!LineEditor.TryComposeArguments(pending.Spec, pending.Values, out IReadOnlyList<string> arguments, out string error))
             {
                 _editMessage = $"넣지 않았다 — {error}";

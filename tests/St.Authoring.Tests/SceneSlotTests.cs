@@ -108,6 +108,47 @@ public sealed class SceneSlotTests : IDisposable
     }
 
     [Fact]
+    public void CastRestoresPlacementAndActingButKeepsCompositionAndSlotRotation()
+    {
+        var file = YarnLineReader.ReadFile("""
+            title: T
+            ---
+            <<at start slot a>>
+            <<at start cast a maru>>
+            <<at start place a 2u 1u>>
+            <<at start left a 1u>>
+            <<at start focus_move a -3u 0u>>
+            <<at start focus_scale a 1.1>>
+            <<at start rotate_by a 12>>
+            <<at start char_rotate_to a 15>>
+            <<at start char_scale_to a 1.2>>
+            <<at start char_move_to a 1u 2u>>
+            <<at start char_move_to a 2u -1u>>
+            첫 줄 #line:a
+            <<at start cast a dain>>
+            다음 #line:b
+            <<at start focus_reset a>>
+            끝 #line:c
+            ===
+            """);
+        var history = new StageHistory(file);
+        string Value(int line, string key) => history.After(file.Lines[line]).Single().Find(key)!.Value;
+        Assert.Equal("X 3u  Y 2u", Value(0, "연기 이동"));
+        Assert.Equal("15°", Value(0, "연기 회전"));
+        Assert.Equal("120%", Value(0, "연기 배율"));
+        Assert.Equal("X 0u  Y 0u", Value(1, "연기 이동"));
+        Assert.Equal("X 0u  Y 0u", Value(1, "기본 위치"));
+        Assert.Equal("X 0u  Y 0u", Value(1, "누적 이동"));
+        Assert.Equal("0°", Value(1, "연기 회전"));
+        Assert.Equal("100%", Value(1, "연기 배율"));
+        Assert.Equal("12°", Value(1, "누적 회전"));
+        Assert.Equal("110%", Value(1, "크기"));
+        Assert.Equal("X -3u  Y 0u", Value(1, "포커스 위치"));
+        Assert.Equal("100%", Value(2, "크기"));
+        Assert.Equal("X 0u  Y 0u", Value(2, "포커스 위치"));
+    }
+
+    [Fact]
     public void PresetStrengthIsAppliedToEachChannel()
     {
         var presets = Directory.CreateDirectory(Path.Combine(_root, "ExportedTuning", "presets"));

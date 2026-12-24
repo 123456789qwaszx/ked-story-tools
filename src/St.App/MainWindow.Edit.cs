@@ -618,6 +618,7 @@ public partial class MainWindow
         bool refreshed = _session?.Refresh() == true;
         if (refreshed)
         {
+            ForgetObject();
             _picked.Clear();
             DiscardDraft();
             ForgetStaleReplace();

@@ -454,6 +454,7 @@ public partial class MainWindow
             // 고친 뒤 다시 읽는 동안 고른 줄이 잠깐 빈다 — 그때는 바늘을 남긴다(§2.20 B5의 _reloading).
             if (!_reloading)
             {
+                ForgetObject();
                 ForgetPlayhead();
             }
 
@@ -489,6 +490,7 @@ public partial class MainWindow
         // 트랙은 켜진 종류 가운데 이 줄에 연출이 있는 것만(§2.22 R7) — 종류 필터가 트랙을 접고 펴고, 빈 트랙은 서지 않는다.
         // 더할 때는 속성 창에서 종류를 고르니 빈 트랙이 없어도 된다.
         ShownTimeline = LineTimeline.Build(line.Read, Kinds, new TypewriterPacing { UnitsPerSecond = TypewriterSpeed }, clips);
+        ApplyObjectView(line);
         CommandKind[] tracks = DirectorKinds.Where(k => Kinds.Contains(k) && ShownTimeline.Bars.Any(b => b.Kind == k)).ToArray();
         _timeline.Show(ShownTimeline, tracks, _picked.ToHashSet(), CurrentAnchor, BarLabels(), WordPin());
         SyncAnchorPicker();
@@ -656,6 +658,7 @@ public partial class MainWindow
     {
         TimelineCollapsed = collapsed;
         _dockBody.IsVisible = !collapsed;
+        _objectTools.IsVisible = !collapsed && SelectedSlot != null;
         _timelineScroll.IsVisible = !collapsed;
         _speedRow.IsVisible = !collapsed;
         _motionCaption.IsVisible = !collapsed && ShownMotion is not null;

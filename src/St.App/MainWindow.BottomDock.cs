@@ -47,7 +47,7 @@ public partial class MainWindow
             _dockButtons.Add(tab, button);
             tabs.Children.Add(button);
         }
-        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "F7 · 선택 시점의 객체 상태과 이전 줄의 차이");
+        ToolTip.SetTip(_dockButtons[BottomTab.Stage], "F7 · 선택 시점의 객체 상태와 이전 줄의 차이");
         ToolTip.SetTip(_stageFilter, "이 줄에서 변경된 속성만 · 모든 대상 · 현재 보이는 인물만");
         _stageFilter.SelectedIndex = Math.Clamp(_settings.StageFilter, 0, 2);
         _stageFilter.SelectionChanged += (_, _) =>
@@ -67,11 +67,12 @@ public partial class MainWindow
         _dockBody.Children.Add(timing);
         _dockBody.Children.Add(_stageScroll);
         _dockBody.Children.Add(_commandScroll);
+        BuildObjectTools();
         SyncBottomTabs();
         return new Border
         {
             BorderBrush = Palette.Line, BorderThickness = new Thickness(0, 1, 0, 0), Background = Palette.Panel,
-            Child = new DockPanel { Children = { head, _dockBody } },
+            Child = new DockPanel { Children = { head, _objectTools, _dockBody } },
         };
     }
 
@@ -83,6 +84,7 @@ public partial class MainWindow
             _dockBody.Children[(int)tab].IsVisible = tab == ActiveTab;
         }
         _stageFilter.IsVisible = ActiveTab == BottomTab.Stage;
+        _objectModes.IsVisible = ActiveTab == BottomTab.Timing;
     }
 
     internal void ChooseBottomTab(BottomTab tab)

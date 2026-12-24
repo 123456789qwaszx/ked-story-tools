@@ -122,14 +122,22 @@ public partial class MainWindow
 
     private IEnumerable<MenuItem> StageActions(StageRow row)
     {
-        foreach (var field in row.Properties.DistinctBy(f => f.Command))
+        foreach (var field in row.Properties.Where(f => row.Kind != StageTarget.Character || f.Label != "위치")
+            .DistinctBy(f => f.Command))
         {
-            var choice = new MenuItem { Header = $"{field.Label}   {field.Command}" };
+            string action = row.Kind != StageTarget.Character ? field.Label : field.Command switch
+            {
+                "move_reset" => "누적 이동 초기화",
+                "rotate_by" => "상대 회전",
+                "char_move_to" => "연기 이동량 추가",
+                _ => ObjectLabel(field.Label),
+            };
+            var choice = new MenuItem { Header = $"{action}   {field.Command}" };
             choice.Click += (_, _) => AddOnObject(row, field.Command, field.Arguments);
             yield return choice;
         }
         if (row.Kind != StageTarget.Character) yield break;
-        foreach (var (label, command) in new[] { ("왼쪽", "left"), ("오른쪽", "right"), ("위", "up"), ("아래", "down"), ("모션", "motion"), ("이모지", "emoji"), ("포커스 초기화", "focus_reset"), ("비주얼 해제", "char_visual_clear") })
+        foreach (var (label, command) in new[] { ("왼쪽", "left"), ("오른쪽", "right"), ("위", "up"), ("아래", "down"), ("모션", "motion"), ("이모지", "emoji"), ("누적 회전 초기화", "rotate_reset"), ("구도 보정 초기화", "focus_reset"), ("비주얼 해제", "char_visual_clear") })
         {
             var choice = new MenuItem { Header = $"{label}   {command}" };
             choice.Click += (_, _) => AddOnObject(row, command, [row.Slot!]);
@@ -224,6 +232,7 @@ public partial class MainWindow
             return false;
         }
         var command = Pending[0];
+        command.AutoTarget = null;
         Array.Copy(args, command.Values, Math.Min(args.Length, command.Values.Length));
         RefreshInspector();
         SetConsoleOpen(true, activate: true);

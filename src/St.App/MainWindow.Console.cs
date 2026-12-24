@@ -398,7 +398,14 @@ public partial class MainWindow
             return false;
         }
 
-        string? target = anchor ?? AddTarget()?.Anchor;
+        var needle = anchor == null && SelectedSlot != null && entry is { IsCard: false } &&
+            CharacterCommands.TakesSlot(entry.Id) ? NeedleTarget() : null;
+        if (needle is { } at && (line.Read.Step(at.Anchor)?.Commands.Sum(c => c.Hold) ?? 0) > at.Delay + 0.0001f)
+        {
+            _status.Text = "같은 앵커의 대기가 끝나기 전입니다. 낱말 또는 다른 앵커를 선택하세요.";
+            return false;
+        }
+        string? target = anchor ?? needle?.Anchor ?? AddTarget()?.Anchor;
         if (draft is null && !outline.Steps.Any(s => s.Anchor == target))
         {
             return false;
@@ -421,6 +428,15 @@ public partial class MainWindow
         else
         {
             PickStep(target!);
+            if (needle != null && Pending.Count == 1)
+            {
+                var pending = Pending[0];
+                pending.AtNeedle = needle;
+                pending.AutoTarget = null;
+                pending.Values[0] = string.Empty;
+                PrefillObject(pending);
+                RefreshInspector();
+            }
         }
 
         // 넣으려고 누른 것 — 닫힌 창을 연다. 「…에 연출 추가」는 쳐 넣으려고 누른 것이라 창을 앞으로 내고 찾기 칸에 들어간다(§2.28 C4 · C7).

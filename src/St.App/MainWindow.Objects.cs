@@ -100,10 +100,18 @@ public partial class MainWindow
         new MenuFlyout { ItemsSource = new[] { apply } }.ShowAt(button);
     }
 
+    private static string ObjectLabel(string key) => key switch
+    {
+        "크기" => "구도 보정 배율",
+        "포커스 위치" => "구도 보정 위치",
+        "포커스 회전" => "구도 보정 회전",
+        _ => key,
+    };
+
     private Control ObjectTable(List<(StageRow Row, List<StageProperty> Fields)> rows, StageSnapshot snapshot, ProjectBook? book, DockPanel head)
     {
         var labels = new[] { "포즈", "표정", "기본 위치", "포커스 위치", "깊이", "비주얼", "블러", "내부 림", "외부 림",
-            "누적 이동", "포커스 회전", "크기", "방향", "불투명도", "연기 배율" };
+            "누적 이동", "누적 회전", "포커스 회전", "크기", "방향", "불투명도", "연기 이동", "연기 배율", "연기 회전" };
         var sources = Library!.StoryLines.GroupBy(p => p.Line.Read).ToDictionary(g => g.Key, g => g.First());
         var columns = labels.Where(key => rows.Any(r => r.Fields.Any(f => f.Label == key))).ToList();
         var names = new StackPanel();
@@ -139,7 +147,7 @@ public partial class MainWindow
             identity.IsEnabled = ShownOutline?.Editable == true;
             identity.HorizontalAlignment = HorizontalAlignment.Stretch;
             identity.Click += (_, _) => EditObject(cast, identity);
-            ToolTip.SetTip(identity, $"{row.Stage} · {row.Slot} · {title}\n배역 변경 시 포즈와 표정도 지정합니다.");
+            ToolTip.SetTip(identity, $"{row.Stage} · {row.Slot} · {title}\n배역 변경 시 기본 위치와 누적 이동, 초상 연기 변환을 초기화합니다. 깊이와 구도 보정은 유지됩니다.");
             var header = new DockPanel { Height = 70, LastChildFill = true };
             if (row.Find("표정") is { } face && row.Find("포즈") is { } pose)
             {
@@ -155,11 +163,19 @@ public partial class MainWindow
             var label = StageText($"{(row.Stage == StageRoles.MainStageKey ? "" : row.Stage + "/")}{row.Slot} · {status}", Palette.Dim, 11);
             label.TextWrapping = TextWrapping.NoWrap;
             label.TextTrimming = TextTrimming.CharacterEllipsis;
+            bool selected = SameObject(row);
+            var select = new ToggleButton
+            {
+                Content = label, Classes = { "compact" }, IsChecked = selected,
+                HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(3, 1),
+            };
+            ToolTip.SetTip(select, $"{row.Stage} / {row.Slot} · 편집 대상 선택 또는 해제");
+            select.Click += (_, _) => SelectObject(selected ? null : row);
             var menu = SmallButton("＋");
             menu.Flyout = new MenuFlyout { ItemsSource = StageActions(row).ToList() };
             menu.IsEnabled = identity.IsEnabled;
             DockPanel.SetDock(menu, Dock.Right);
-            var top = new DockPanel { Children = { menu, label } };
+            var top = new DockPanel { Children = { menu, select } };
             header.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { top, identity } });
             names.Children.Add(header);
 
@@ -186,7 +202,7 @@ public partial class MainWindow
                     DockPanel.SetDock(jump, Dock.Right);
                     heading.Children.Add(jump);
                 }
-                heading.Children.Add(StageText(key == "크기" ? "포커스 배율" : key, Palette.Dim, 11));
+                heading.Children.Add(StageText(ObjectLabel(key), Palette.Dim, 11));
                 cell.Children.Add(heading);
                 var button = SmallButton(field.Value);
                 if (key == "포즈")
@@ -214,9 +230,17 @@ public partial class MainWindow
                 button.IsEnabled = identity.IsEnabled;
                 if (snapshot.Changed(row, field)) button.Foreground = Palette.PickedEdge;
                 string before = snapshot.Previous(row)?.Find(key) is { } old && old.Value != field.Value ? old.Value + " → " : "";
-                ToolTip.SetTip(button, $"{row.Slot} · {key} · {before}{field.Value}\n{field.Command} 편집");
+                string hint = field.Command switch
+                {
+                    "char_move_to" or "rotate_by" => "표시는 누적값입니다. 추가할 때는 변화량만 입력하세요.",
+                    "move_reset" => "기본 위치는 유지하고 누적 이동을 걷습니다.",
+                    "focus_scale" or "focus_move" or "focus_rotate" => "배치와 분리된 구도 보정입니다. focus_reset으로 세 축을 함께 걷습니다.",
+                    _ => $"{field.Command} 편집",
+                };
+                ToolTip.SetTip(button, $"{row.Slot} · {ObjectLabel(key)} · {before}{field.Value}\n{hint}");
                 cell.Children.Add(button);
             }
+            if (selected) header.Background = strip.Background = Palette.Picked;
             values.Children.Add(strip);
         }
         return table;
@@ -289,7 +313,7 @@ public partial class MainWindow
             : AtInsertionPoint(line.Read, moments, anchor, needle?.Delay);
         var current = cache.History.Through(line.Read, moment).After;
         var live = current.FirstOrDefault(r => r.Declaration == row.Declaration);
-        if (live == null || (command != "cast" && live.Target != row.Target) || needle?.Delay < floor - 0.0001f ||
+        if (live == null || !cache.History.CanAddress(line.Read, moment, row.Slot!) || (command != "cast" && live.Target != row.Target) || needle?.Delay < floor - 0.0001f ||
             (TimelinePlayhead != null && CurrentAnchor == null && _pickedWord == null && needle == null))
         {
             _status.Text = "이 시점에 추가할 수 없습니다. 슬롯 생성과 대기 시간을 확인하고 앵커를 선택하세요.";

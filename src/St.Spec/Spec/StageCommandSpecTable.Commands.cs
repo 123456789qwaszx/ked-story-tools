@@ -42,7 +42,7 @@ namespace Ked.Presentation.Core
                 new[] { Req("alias", "별칭", ArgKind.Slot), Req("slot", "슬롯", ArgKind.Slot) });
             yield return new("slot", setup, "슬롯을 무대에 세운다(처음 깊이 생략 시 14)",
                 new[] { Slot(), Stage("stage00"), Level("14") });
-            yield return new("cast", setup, "슬롯에 캐릭터를 세운다",
+            yield return new("cast", setup, "배역과 포즈·표정을 지정하고 기본 위치·누적 이동·초상 연기 변환을 초기화한다",
                 new[] { Slot(), Name("character", "캐릭터", "character"), Name("pose", "포즈", "pose", "a"), Name("face", "표정", "face", "1") });
             yield return new("bg_spawn", setup, "배경 슬롯을 세운다(처음 깊이 생략 시 0, bg_fade_in으로 들인다)",
                 new[] { Slot("배경 슬롯"), Name("background", "배경", "background"), Stage("stage00"), Level("0") });
@@ -80,7 +80,7 @@ namespace Ked.Presentation.Core
                 new[] { Slot(), Name("emoji", "이모지", "emoji"), Word("side", "쪽", "", EmojiSideToken.Flip) });
             yield return new("emoji_off", emoji, "이모지를 내린다",
                 new[] { Slot(), Name("emoji", "이모지", "emoji", "", note: "비우면 그 슬롯의 이모지 전부") });
-            yield return new("char_move_to", acting, "초상을 옮긴다(연기 축)",
+            yield return new("char_move_to", acting, "초상 연기 위치에 더한다(누적 · 음수는 0으로 처리)",
                 new[] { Slot(), X(null), Y(null), Duration("13fr") });
             yield return new("char_scale_to", acting, "초상의 배율을 놓는다(연기 축)",
                 new[] { Slot(), Scale("0"), Duration("13fr"), Ease() });
@@ -106,11 +106,11 @@ namespace Ked.Presentation.Core
                 new[] { Slot(), Duration("18fr") });
             yield return new("fade", placement, "불투명도를 놓는다",
                 new[] { Slot(), Ranged(Number("alpha", "불투명도", "1"), 0f, 1f), Duration("18fr") });
-            yield return new("focus_move", placement, "대화할 때만 서는 자리(포커스 — 0 0이 본래 자리)",
+            yield return new("focus_move", placement, "본래 배치 위에 구도 보정 위치를 지정한다(절대값 · 0 0으로 복귀)",
                 new[] { Slot(), Ranged(X("0u"), -10f, 10f), Ranged(Y("0u"), -10f, 10f), Duration("0.4s"), Ease() });
-            yield return new("focus_rotate", placement, "포커스의 기울기(0이 본래 각도)",
+            yield return new("focus_rotate", placement, "발밑 기준 구도 보정 각도를 지정한다(절대값 · 0으로 복귀)",
                 new[] { Slot(), Ranged(Angle("0"), -30f, 30f), Duration("0.4s"), Ease() });
-            yield return new("focus_scale", placement, "포커스의 배율(1이 본래 크기)",
+            yield return new("focus_scale", placement, "발밑 기준 구도 보정 배율을 지정한다(절대값 · 1로 복귀)",
                 new[] { Slot(), Ranged(Scale("1"), 0.5f, 2f), Duration("0.4s"), Ease() });
             yield return new("focus_reset", placement, "포커스의 자리 · 기울기 · 배율을 함께 걷는다",
                 new[] { Slot(), Duration("0.4s"), Ease() });

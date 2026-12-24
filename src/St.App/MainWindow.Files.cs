@@ -177,6 +177,7 @@ public partial class MainWindow
         try
         {
             _session = EditSession.Open(path);
+            ForgetObject();
             _session.NewSceneSlots = _settings.SceneSlotCount;
             DisconnectLivePreview();
         }
