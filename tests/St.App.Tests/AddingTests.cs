@@ -134,7 +134,7 @@ public class AddingTests
     }
 
     [Fact]
-    public void 종류에서_고르기는_종류와_그것_두_칸이고_커맨드_뒤에_카드가_한_목록에_선다()
+    public void 통합_카탈로그에서_커맨드_뒤에_카드가_서고_명세를_바꿀_수_있다()
     {
         HeadlessUi.Run(() =>
         {
@@ -142,19 +142,15 @@ public class AddingTests
             Assert.True(window.SetCatalog(catalog));
             window.SelectStep("start");
             Assert.True(window.OpenAdd());
-            window.ChooseAddKind(CommandKind.Placement);
+            window.ChooseCatalogKind(CommandKind.Placement);
+            var choices = window.CatalogRows.ToList();
+            int command = choices.IndexOf("place");
+            Assert.True(command >= 0 && choices.IndexOf("E04") > command);
 
-            // 「무엇을」(커맨드 · 카드)을 먼저 고르지 않는다.
-            (IReadOnlyList<string> rows, IReadOnlyList<string> choices) = window.KindPicker;
-            Assert.Equal(new[] { "종류", "그것" }, rows);
-            int command = choices.ToList().FindIndex(c => c.StartsWith("place ", StringComparison.Ordinal));
-            int card = choices.ToList().FindIndex(c => c.StartsWith("카드 E04", StringComparison.Ordinal));
-            Assert.True(command >= 0 && card > command, string.Join(" | ", choices));
-
-            // 카드를 고르면 카드의 칸이, 커맨드를 고르면 커맨드의 칸이 선다.
-            Assert.True(window.ChooseAdd("E04"));
+            Assert.True(window.AddFromCatalog("E04"));
             Assert.NotEmpty(window.Pending);
-            Assert.True(window.ChooseAdd("place"));
+            Assert.NotNull(window.HighlightedCatalogRow);
+            Assert.True(window.AddFromCatalog("place"));
             Assert.Equal("place", Assert.Single(window.Pending).Spec.Name);
             window.Close();
         });

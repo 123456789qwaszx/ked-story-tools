@@ -239,6 +239,9 @@ public partial class MainWindow
 
     private void BuildStepInspector(OutlineStep step, bool editable)
     {
+        // 좁은 본문에서도 선택 직후 입력칸이 바로 보이게 한다.
+        bool adding = _addChoice is not null || _replacingCard is not null;
+        if (adding) BuildAddSection(step.Anchor, WhereOf(step), editable);
         int build = _inspectorBuild;
 
         _inspector.Children.Add(new StackPanel
@@ -275,7 +278,7 @@ public partial class MainWindow
             _inspector.Children.Add(PasteButton());
         }
 
-        BuildAddSection(step.Anchor, WhereOf(step), editable);
+        if (!adding) BuildAddSection(step.Anchor, WhereOf(step), editable);
     }
 
     private Button PasteButton()

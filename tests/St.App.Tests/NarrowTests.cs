@@ -50,7 +50,7 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(1660, 860);
 
-            Assert.Equal(new[] { "프로젝트 또는 대본 폴더 열기…", "이야기 잇기… (고급)", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 칸 (F2)", "게임 yarn 덮어쓰기", "설정 · 단축키 (F1)" }, window.MenuItems);
+            Assert.Equal(new[] { "프로젝트 또는 대본 폴더 열기…", "이야기 잇기… (고급)", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 · 명세 (F2)", "게임 yarn 덮어쓰기", "설정 · 단축키 (F1)" }, window.MenuItems);
             Assert.False(window.CatalogMenuChecked);
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.CatalogOpen);
@@ -68,7 +68,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 창을_늘려도_카탈로그는_편집_영역에_겹쳐_열린다()
+    public void 창을_줄이면_명세_공간을_남기고_늘리면_카탈로그_폭을_복원한다()
     {
         HeadlessUi.Run(() =>
         {
@@ -77,11 +77,11 @@ public class NarrowTests
             Assert.True(window.PressKey(Key.F2));
             Resize(window, 420, 750);
             Assert.True(window.CatalogOpen);
-            Assert.Equal(372, window.DrawerWidth, 0);
+            Assert.InRange(window.CatalogPaneWidth, 156, 178);
             Assert.Equal(420, window.EditorWidth, 0);
             Resize(window, 1660, 860);
             Assert.True(window.CatalogOpen);
-            Assert.Equal(480, window.DrawerWidth, 0);
+            Assert.Equal(480, window.CatalogPaneWidth, 0);
             Assert.Equal(1660, window.EditorWidth, 0);
             window.Close();
             Assert.Equal(480, ToolSettings.Load(settings).Window!.Catalog);
@@ -89,7 +89,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 좁은_창의_F2는_겹친_칸으로_열고_Ctrl_F는_위쪽의_찾기_칸으로_간다()
+    public void 좁은_창의_F2는_명세와_함께_열고_Ctrl_F는_위쪽의_찾기_칸으로_간다()
     {
         HeadlessUi.Run(() =>
         {
@@ -103,7 +103,7 @@ public class NarrowTests
             Assert.Equal(center, window.EditorWidth, 0);
             RenderShots.Save(window, "w2-drawer-catalog");
 
-            // Esc — 겹친 칸이 먼저 닫힌다.
+            // Esc — 카탈로그와 명세가 닫힌다.
             Assert.True(window.PressKey(Key.Escape));
             Assert.False(window.CatalogOpen);
 
@@ -122,7 +122,7 @@ public class NarrowTests
     }
 
     [Fact]
-    public void 좁은_창에서_카탈로그의_항목을_누르면_겹친_칸을_닫고_아래_칸에_선다()
+    public void 좁은_창에서_카탈로그의_항목을_누르면_목록과_명세가_함께_남는다()
     {
         HeadlessUi.Run(() =>
         {
@@ -130,7 +130,8 @@ public class NarrowTests
 
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.AddFromCatalog("pose"));
-            Assert.False(window.CatalogOpen);
+            Assert.True(window.CatalogOpen);
+            Assert.NotNull(window.HighlightedCatalogRow);
             Assert.True(window.ConsoleOpen);
             Assert.Equal("pose", Assert.Single(window.Pending).Spec.Name);
             window.Close();

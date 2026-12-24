@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.VisualTree;
+using St.App.Views;
 using Ked.Presentation.Core;
 using St.Authoring.Settings;
 
@@ -46,6 +50,50 @@ public class CatalogColumnTests
         window.Show();
         window.OpenPath(dir);
         return (window, catalog, settings);
+    }
+
+    [Fact]
+    public void 명세를_따라_분류와_강조가_바뀌고_창을_분리해도_입력과_선택이_남는다()
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _) = Open(out string script);
+            window.Width = 420;
+            window.Height = 750;
+            window.SelectLine("t1");
+            window.FindInCatalog("motion");
+            window.SetCatalogFold(true, true);
+            Assert.True(window.SelectCommand("t1/a/expression/0"));
+
+            void CheckSelection(Window host, string name)
+            {
+                NarrowTests.Settle(window);
+                host.UpdateLayout();
+                var row = Assert.IsType<Border>(window.HighlightedCatalogRow);
+                Assert.Same(host, TopLevel.GetTopLevel(row));
+                Assert.Same(Palette.Picked, row.Background);
+                Assert.Same(Palette.PickedEdge, row.BorderBrush);
+                Assert.Contains(row.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains(name) == true);
+                Assert.True(row.Bounds.Width > 0);
+                Assert.True(row.TranslatePoint(default, host)!.Value.X < host.Bounds.Width / 2);
+            }
+
+            CheckSelection(window, "face_swap");
+            RenderShots.Save(window, "catalog-selected");
+            window.FindInCatalog("pose");
+            Assert.True(window.AddFromCatalog("pose"));
+            Assert.True(window.TypePending(0, "슬롯", "s1"));
+            CheckSelection(window, "pose");
+            RenderShots.Save(window, "catalog-pending");
+            window.DockFields(false);
+            CheckSelection(window.ConsoleWindow!, "pose");
+            RenderShots.Save(window.ConsoleWindow!, "catalog-detached");
+            window.DockFields(true);
+            CheckSelection(window, "pose");
+            Assert.Contains("s1", Assert.Single(window.Pending).Values);
+            Assert.Equal(Script, File.ReadAllText(script));
+            window.Close();
+        });
     }
 
     [Fact]

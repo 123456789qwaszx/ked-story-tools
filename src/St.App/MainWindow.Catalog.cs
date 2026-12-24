@@ -13,7 +13,7 @@ using St.Authoring.Reading;
 namespace St.App;
 
 /// <summary>
-/// F2로 오른쪽에 카탈로그를 열면 고른 종류의 커맨드와 카드가 보인다.
+/// F2로 명세 왼쪽에 카탈로그를 열면 고른 종류의 커맨드와 카드가 보인다.
 /// 항목을 누르면 고른 줄의 더하기 칸이 그것으로 선다(K7-2) — 넣는 길은 더하기(K4-3)의 것 그대로다.
 /// 커맨드를 하나 고른 채면 커맨드마다 "바꾸기"가 선다(K7-3) — 제자리에서 바꾸고(<see cref="ReplaceCommand"/>) 슬롯 · 길이 · 이징을 옮겨 적는다.
 /// 무엇을 보일지는 도메인 <see cref="CatalogIndex"/>가 셈한다.
@@ -22,12 +22,14 @@ public partial class MainWindow
 {
     private const double DefaultCatalogWidth = 280;
 
-    // 카탈로그 칸의 최소 폭 — 가름대를 끌어도 이보다 좁아지지 않는다(§2.17 — 소유자 12-13).
-    private const double CatalogMin = 200;
+    // 좁은 본문에서도 종류와 검색창을 사용할 최소 폭.
+    private const double CatalogMin = 156;
 
     private readonly StackPanel _catalogList = new() { Spacing = 2 };
     private readonly TextBox _catalogQuery = new() { PlaceholderText = "커맨드 · 카드 찾기 — 이름 · 설명", FontSize = 12 };
-    private readonly Dictionary<CommandKind, ToggleButton> _catalogKindButtons = [];
+    private readonly ComboBox _catalogKinds = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = 26 };
+    private (string Id, bool Card)? _catalogSelection;
+    internal Border? HighlightedCatalogRow { get; private set; }
     private CommandKind _catalogKind = CommandKind.Acting;
     private double _catalogWidth = DefaultCatalogWidth;
     private IReadOnlyList<CatalogEntry> _catalogShown = [];
@@ -41,7 +43,7 @@ public partial class MainWindow
     private CommandAddress? _replaceTarget;
     private PendingCommand? _replaceWith;
 
-    // 카탈로그 칸이 "바꾸기"를 보인 대상 — 바뀌면 칸을 다시 짓는다.
+    // 명세의 대상이 변경될 때만 해당 행으로 스크롤한다.
     private string? _catalogReplaceKey;
 
     /// <summary>바꾸려고 채우고 있는 새 커맨드. 없으면 null.</summary>
@@ -54,7 +56,7 @@ public partial class MainWindow
             : null;
 
     /// <summary>카탈로그 칸이 펴져 있는가.</summary>
-    internal bool CatalogOpen => _drawerLayer.IsVisible;
+    internal bool CatalogOpen => ConsoleOpen;
 
     /// <summary>카탈로그 칸이 보이는 종류.</summary>
     internal CommandKind CatalogKind => _catalogKind;
@@ -88,42 +90,31 @@ public partial class MainWindow
 
     private Control BuildCatalogPanel()
     {
-        Button fold = new() { Content = "접기", Classes = { "small" } };
-        fold.Click += (_, _) => SetCatalogOpen(false);
-        ToolTip.SetTip(fold, "F2 — 카탈로그 칸을 접고 편다");
-
-        DockPanel title = new() { LastChildFill = true };
-        DockPanel.SetDock(fold, Dock.Right);
-        title.Children.Add(fold);
-        title.Children.Add(new TextBlock { Text = "카탈로그", FontWeight = FontWeight.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
-
-        WrapPanel kinds = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4 };
-
-        foreach (CommandKind kind in AddKinds)
+        _catalogKinds.ItemsSource = AddKinds.Select(CommandKinds.Label).ToArray();
+        _catalogKinds.SelectedIndex = Array.IndexOf(AddKinds, _catalogKind);
+        _catalogKinds.SelectionChanged += (_, _) =>
         {
-            ToggleButton button = new()
+            int index = _catalogKinds.SelectedIndex;
+            if (index >= 0 && AddKinds[index] != _catalogKind)
             {
-                IsChecked = kind == _catalogKind,
-                Classes = { "compact" },
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 5,
-                    Children = { Palette.Dot(kind), new TextBlock { Text = CommandKinds.Label(kind), FontSize = 12 } },
-                },
-            };
-
-            // 하나만 켜진다 — 누른 것이 켜지고 나머지는 꺼진다. 켜진 것을 다시 눌러도 꺼지지 않는다.
-            button.Click += (_, _) => ChooseCatalogKind(kind);
-            _catalogKindButtons.Add(kind, button);
-            kinds.Children.Add(button);
-        }
-
+                _catalogQuery.Clear();
+                ChooseCatalogKind(AddKinds[index]);
+            }
+        };
+        Avalonia.Automation.AutomationProperties.SetName(_catalogKinds, "카탈로그 종류");
+        _catalogQuery.PlaceholderText = "커맨드 · 카드 찾기";
+        _catalogQuery.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+                e.Handled = CloseOrRelease();
+        };
         _catalogQuery.TextChanged += (_, _) => RefreshCatalogColumn();
-
-        StackPanel head = new() { Spacing = 6, Margin = new Thickness(10, 8, 10, 6), Children = { title, _anchorHint, kinds, _catalogQuery } };
+        StackPanel head = new()
+        {
+            Spacing = 4, Margin = new Thickness(8, 6),
+            Children = { _catalogKinds, _catalogQuery },
+        };
         DockPanel.SetDock(head, Dock.Top);
-
 
         DockPanel panel = new()
         {
@@ -147,11 +138,7 @@ public partial class MainWindow
     {
         _catalogKind = kind;
 
-        foreach ((CommandKind each, ToggleButton button) in _catalogKindButtons)
-        {
-            button.IsChecked = each == kind;
-        }
-
+        _catalogKinds.SelectedIndex = Array.IndexOf(AddKinds, kind);
         RefreshCatalogColumn();
     }
 
@@ -182,7 +169,6 @@ public partial class MainWindow
         }
 
         // 빠른 추가와 같은 길 — 그 항목의 칸이 속성 창에 선다(닫혀 있으면 연다).
-        CloseDrawer();
         return StartAdd(entry);
     }
 
@@ -206,7 +192,6 @@ public partial class MainWindow
         PendingCommand pending = new(spec, command.Address.Anchor);
         CommandSwap.Carry(command.Args, spec).CopyTo(pending.Values, 0);
 
-        CloseDrawer();
         _replaceTarget = command.Address;
         _replaceWith = pending;
         _editMessage = null;
@@ -268,30 +253,41 @@ public partial class MainWindow
         }
     }
 
-    // 바꿀 수 있는 커맨드가 바뀌면 카탈로그 칸을 다시 짓는다 — 커맨드마다 "바꾸기"가 서고 지고, 그 커맨드의 종류로 옮겨 간다.
+    // 명세를 바꿀 때만 목록을 따라간다. 입력 중에는 사용자가 둘러보는 분류와 검색어를 유지한다.
     private void SyncCatalogReplace()
     {
-        OutlineCommand? command = ReplaceableCommand;
-        CardGroup? card = ShownOutline is { Editable: true } ? PickedCardGroup : null;
-        string? key = command is null && card is null ? null : $"{command?.Address}|{command?.Name}|{card?.Tag}";
-
-        if (key == _catalogReplaceKey)
-        {
-            return;
-        }
+        OutlineCommand? command = _picked.Count == 1 && PickedCommand is { } address
+            ? ShownOutline?.Steps.SelectMany(s => s.Commands).FirstOrDefault(c => c.Address == address)
+            : null;
+        CardGroup? card = PickedCardGroup;
+        (string Id, bool Card)? selection = _replaceWith is { } replacement ? (replacement.Spec.Name, false)
+            : command is not null ? (command.Name, false)
+            : card is not null ? (card.CardId, true)
+            : _picked.Count == 0 && (PickedAnchor is not null || _wordDraft is not null) && _addChoice is { } choice
+                ? (choice, _addFromCards) : null;
+        string key = $"{command?.Address}|{command?.Name}|{card?.Tag}|{selection}|{ShownOutline?.Editable}";
+        if (_catalogReplaceKey == key) return;
 
         _catalogReplaceKey = key;
+        _catalogSelection = selection;
+        RevealCatalogSelection();
+        _consoleScroll.Offset = default;
+    }
 
-        // 바꿀 후보는 대개 같은 종류다 — 고른 커맨드의 종류로, 카드를 골랐으면 그 카드의 종류로 옮겨 간다(찾는 중이 아니면).
-        CommandKind? follow = command?.Kind ?? (card is null ? null : _catalog?.Cards.FirstOrDefault(c => c.Id == card.CardId)?.Kind);
-
-        if (follow is { } kind && string.IsNullOrWhiteSpace(_catalogQuery.Text) && kind != _catalogKind)
+    private void RevealCatalogSelection()
+    {
+        if (_catalogSelection is { } selected && FindEntry(selected.Id) is { } entry)
         {
-            ChooseCatalogKind(kind);
-            return;
+            if (!_catalogShown.Any(e => e.Id == selected.Id && e.IsCard == selected.Card))
+                _catalogQuery.Clear();
+            if (selected.Card) _foldCards = false;
+            else _foldCommands = false;
+            ChooseCatalogKind(entry.Kind);
         }
-
-        RefreshCatalogColumn();
+        else
+        {
+            RefreshCatalogColumn();
+        }
     }
 
     private void BuildReplaceSection(OutlineCommand command, int build)
@@ -328,23 +324,13 @@ public partial class MainWindow
         RefreshCatalogColumn();
     }
 
-    internal void SetCatalogOpen(bool open)
-    {
-        _drawerLayer.IsVisible = open;
-        _catalogMenuItem.IsChecked = open;
-    }
-
-    private bool ToggleCatalog()
-    {
-        SetCatalogOpen(!CatalogOpen);
-        return true;
-    }
+    internal void SetCatalogOpen(bool open) => SetConsoleOpen(open);
 
     internal void SetCatalogWidth(double width)
     {
         if (width < CatalogMin) return;
         _catalogWidth = width;
-        _drawer.Width = width;
+        _catalogPane.Width = width;
     }
 
     /// <summary>카탈로그 칸을 다시 짓는다 — 종류 · 찾는 낱말 · 연 대본(명세 표) · 연 카드가 바뀌면.</summary>
@@ -356,29 +342,16 @@ public partial class MainWindow
         _catalogShown = CatalogIndex.Find(Specs, _catalog, _catalogKind, AddKinds, query);
         _catalogList.Children.Clear();
         _catalogRows.Clear();
+        HighlightedCatalogRow = null;
 
         List<CatalogEntry> commands = _catalogShown.Where(e => !e.IsCard).ToList();
         List<CatalogEntry> cards = _catalogShown.Where(e => e.IsCard).ToList();
 
-        _catalogList.Children.Add(FormGrid.Hint("속성을 채운 뒤 넣으면 파일에 기록됩니다. Ctrl+Z로 되돌립니다.", Palette.Faint));
+        if (finding && _catalogShown.Count == 0)
+            _catalogList.Children.Add(FormGrid.Hint("검색 결과가 없습니다.", Palette.Faint));
 
         OutlineCommand? replaceable = ReplaceableCommand;
         CardGroup? replaceableCard = ShownOutline is { Editable: true } ? PickedCardGroup : null;
-
-        if (replaceableCard is not null)
-        {
-            _catalogList.Children.Add(FormGrid.Hint($"고른 카드 {replaceableCard.Tag}를 다른 카드로 바꾸려면 그 카드의 \"바꾸기\" — 슬롯과 앵커를 옮겨 적는다.", Palette.Dim));
-        }
-
-        if (replaceable is not null)
-        {
-            _catalogList.Children.Add(FormGrid.Hint($"고른 {replaceable.Name}를 다른 커맨드로 바꾸려면 그 줄의 \"바꾸기\" — 슬롯 · 길이 · 이징을 옮겨 적는다.", Palette.Dim));
-        }
-
-        if (finding)
-        {
-            _catalogList.Children.Add(FormGrid.Hint($"여섯 종류에서 찾았다 — 커맨드 {commands.Count} · 카드 {cards.Count}", Palette.Faint));
-        }
 
         bool showCommands = finding || !_foldCommands;
         _catalogList.Children.Add(SectionTitle(finding ? "커맨드" : $"{CommandKinds.Label(_catalogKind)}의 커맨드 {commands.Count}", finding ? null : showCommands, commands: true));
@@ -419,11 +392,26 @@ public partial class MainWindow
     // 누르면 넣을 칸이 선다. 투명한 바탕이 있어야 빈 곳을 눌러도 잡힌다.
     private Control Pressable(Border row, CatalogEntry entry)
     {
-        row.Background = Brushes.Transparent;
+        bool selected = _catalogSelection == (entry.Id, entry.IsCard);
+        row.Background = selected ? Palette.Picked : Brushes.Transparent;
+        row.BorderThickness = new Thickness(1);
+        row.BorderBrush = selected ? Palette.PickedEdge : Brushes.Transparent;
         row.Cursor = new Cursor(StandardCursorType.Hand);
         row.PointerPressed += (_, _) => AddFromCatalog(entry.Id);
-        row.PointerEntered += (_, _) => row.Background = Palette.Raised;
-        row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
+        if (selected)
+        {
+            HighlightedCatalogRow = row;
+            row.AttachedToVisualTree += (_, _) =>
+                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (HighlightedCatalogRow == row && CatalogOpen) row.BringIntoView();
+                }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+        else
+        {
+            row.PointerEntered += (_, _) => row.Background = Palette.Raised;
+            row.PointerExited += (_, _) => row.Background = Brushes.Transparent;
+        }
         return row;
     }
 
@@ -458,7 +446,7 @@ public partial class MainWindow
 
     private Border CommandRow(CatalogEntry entry, bool showKind, string? replacing)
     {
-        StackPanel head = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        WrapPanel head = new() { ItemSpacing = 6, LineSpacing = 2 };
 
         // 고른 커맨드를 이것으로 바꾼다 — 단추가 누르기를 받아 줄의 누르기(넣기)는 일어나지 않는다.
         if (replacing is not null && replacing != entry.Id)
@@ -493,7 +481,7 @@ public partial class MainWindow
 
     private Border CardRow(CatalogEntry entry, bool showKind, CardGroup? replacing)
     {
-        StackPanel head = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+        WrapPanel head = new() { ItemSpacing = 6, LineSpacing = 2 };
 
         // 고른 카드를 이 카드로 바꾼다(K7-5) — 단추가 누르기를 받아 줄의 누르기(넣기)는 일어나지 않는다.
         if (replacing is not null && replacing.CardId != entry.Id)

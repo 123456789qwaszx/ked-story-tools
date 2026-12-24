@@ -25,7 +25,7 @@ public partial class MainWindow
         new(Key.Z, KeyModifiers.Control, "Ctrl+Z", "되돌리기 — 마지막 고침을 되돌려 파일에 쓴다", false, w => w.Undo()),
         new(Key.Y, KeyModifiers.Control, "Ctrl+Y", "다시 하기", false, w => w.Redo()),
         new(Key.Z, KeyModifiers.Control | KeyModifiers.Shift, "Ctrl+Shift+Z", "다시 하기", false, w => w.Redo()),
-        new(Key.F2, KeyModifiers.None, "F2", "카탈로그를 오른쪽에 열고 닫는다", true, w => w.ToggleCatalog()),
+        new(Key.F2, KeyModifiers.None, "F2", "카탈로그와 커맨드 명세를 함께 열고 닫는다", true, w => w.ToggleConsole()),
         new(Key.B, KeyModifiers.Control, "Ctrl+B", "현재 줄의 북마크를 켜거나 끈다", false, w => w.SelectedLine is { } line && w.ToggleStar(line)),
         new(Key.F7, KeyModifiers.None, "F7", "무대 상태와 직전 하단 탭을 전환한다", true, w => w.ToggleStage()),
         new(Key.F5, KeyModifiers.None, "F5", "디스크의 대본을 다시 읽는다", true, w => w.RefreshFromDisk()),
@@ -50,7 +50,7 @@ public partial class MainWindow
         new(Key.Left, KeyModifiers.Alt, "Alt+←", "고른 커맨드를 앞 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(-1) is not null),
         new(Key.Right, KeyModifiers.Alt, "Alt+→", "고른 커맨드를 뒤 앵커로 옮긴다(그 앵커의 맨 뒤에 — 되돌리기 한 칸)", false, w => w.MovePickedBy(+1) is not null),
         new(Key.H, KeyModifiers.Control, "Ctrl+H", "고른 커맨드를 이 줄에서 접어 두거나 꺼낸다(카드를 골랐으면 카드째 — 되돌리기 한 칸)", false, w => w.FoldPicked() is not null),
-        new(Key.Escape, KeyModifiers.None, "Esc", "겹친 칸을 닫는다 → 고정하지 않은 속성 창을 숨기고 채우던 더하기를 버린다(쓴 고침은 그대로) → 타임라인의 바늘을 걷는다 → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
+        new(Key.Escape, KeyModifiers.None, "Esc", "고정하지 않은 편집 창을 숨기고 채우던 더하기를 버린다(쓴 고침은 그대로) → 타임라인의 바늘을 걷는다 → 고른 것을 놓는다", false, w => w.CloseOrRelease()),
     ];
 
     // 표에는 없지만 손으로 하는 것 — F1의 창에 함께 보인다.

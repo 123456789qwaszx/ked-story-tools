@@ -140,19 +140,28 @@ public partial class MainWindow
 
         int build = _inspectorBuild;
 
-        _inspector.Children.Add(new Border
+        DockPanel heading = new();
+        if (_addChoice is not null && _replacingCard is null)
         {
-            BorderBrush = Palette.Line,
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Margin = new Thickness(0, 8, 0, 0),
-            Padding = new Thickness(0, 10, 0, 0),
-            Child = new TextBlock
+            Button cancel = new() { Content = "선택 취소", Classes = { "small" } };
+            cancel.Click += (_, _) =>
             {
-                Text = _replacingCard is { } old ? $"카드 {old.Tag}를 바꾸기 — {where}에" : $"{where}에 더하기",
-                FontWeight = FontWeight.SemiBold,
-                FontSize = 13,
-            },
+                if (build != _inspectorBuild) return;
+                _addChoice = null;
+                RebuildPendingForPicked();
+            };
+            DockPanel.SetDock(cancel, Dock.Right);
+            heading.Children.Add(cancel);
+        }
+
+        string title = _replacingCard is { } old ? $"카드 {old.Tag} 바꾸기"
+            : _addChoice is not null && _addFromCards ? $"카드 {_addChoice} 추가" : $"{where}에 더하기";
+        heading.Children.Add(new TextBlock
+        {
+            Text = title, FontWeight = FontWeight.SemiBold, FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         });
+        _inspector.Children.Add(heading);
 
         if (_replacingCard is { } replacing)
         {
@@ -161,44 +170,14 @@ public partial class MainWindow
                 Palette.Dim));
         }
 
-        // 고른 것이 없으면 — 자주 쓴 것 · 찾기, 그리고 접힌 「종류에서 고르기」(이름을 모를 때 둘러본다). 고르면 그 칸만 선다(§2.20).
+        // 종류와 검색은 왼쪽 카탈로그에서만 제공한다.
         if (_addChoice is null && _replacingCard is null)
         {
             BuildQuickAdd(build);
-            _inspector.Children.Add(new Expander
-            {
-                Header = new TextBlock { Text = "종류에서 고르기", FontSize = 12, Foreground = Palette.Dim },
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = BuildKindPickers(build),
-            });
             return;
         }
 
-        if (_addChoice is { } chosen && _replacingCard is null)
-        {
-            Button other = new() { Content = "다른 것", Classes = { "small" } };
-            other.Click += (_, _) =>
-            {
-                if (build == _inspectorBuild)
-                {
-                    _addChoice = null;
-                    RebuildPendingForPicked();
-                }
-            };
-
-            _inspector.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    Palette.Dot(_addKind),
-                    new TextBlock { Text = _addFromCards ? $"카드 {chosen}" : chosen, FontFamily = Palette.Mono, FontSize = 13, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center },
-                    other,
-                },
-            });
-        }
-        else
+        if (_replacingCard is not null)
         {
             _inspector.Children.Add(BuildKindPickers(build));
         }
@@ -206,8 +185,7 @@ public partial class MainWindow
         BuildPendingSection(build);
     }
 
-    // 종류 → 그것 — 둘러보며 고르는 칸(접힌 「종류에서 고르기」와 카드 바꾸기에서). 그 종류의 커맨드 뒤에 카드가 한 목록에 선다
-    // (§2.27 — 커맨드와 카드를 먼저 가르는 「무엇을」은 걷었다). 카드를 바꾸는 중이면 카드만.
+    // 카드 교체 중에는 대상 카드만 고를 수 있다.
     private FormGrid BuildKindPickers(int build)
     {
         // 종류 — 연출가의 종류.
@@ -329,10 +307,9 @@ public partial class MainWindow
 
     private Control BuildPending(PendingCommand pending, IReadOnlyList<string> anchors, int build)
     {
-        StackPanel head = new()
+        WrapPanel head = new()
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            ItemSpacing = 6,
             Children =
             {
                 Palette.Dot(pending.Spec.Kind),
@@ -422,18 +399,6 @@ public partial class MainWindow
     }
 
     // ── 고르기 ──────────────────────────────────────────────────────────────
-
-    /// <summary>「종류에서 고르기」의 칸 — 줄의 이름과 마지막 칸에 선 항목(시험 손잡이). 더하기가 서 있지 않으면 빈 것.</summary>
-    internal (IReadOnlyList<string> Rows, IReadOnlyList<string> Choices) KindPicker
-    {
-        get
-        {
-            FormGrid? grid = _inspector.Children.OfType<Expander>().Select(e => e.Content).Concat(_inspector.Children)
-                .OfType<FormGrid>().FirstOrDefault(g => g.Labels.FirstOrDefault() == "종류");
-            IEnumerable<string>? items = grid?.Children.OfType<ComboBox>().LastOrDefault()?.ItemsSource as IEnumerable<string>;
-            return (grid?.Labels ?? [], items?.ToList() ?? []);
-        }
-    }
 
     // 그 종류에서 고를 것 — 커맨드(어휘), 그 뒤에 카드(카드 폴더를 골랐으면). 카드를 바꾸는 중이면 카드만.
     private IReadOnlyList<(string Id, string Label, bool IsCard)> AddChoices()

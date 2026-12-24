@@ -27,7 +27,7 @@ public partial class MainWindow
     private readonly Button _redoButton = ToolButton("다시 하기", "M16,6 L10,0 V4.9 H7 C2,4.9 0,8 0,12 V14 H2 V12 C2,8.7 3.5,7 7,7 H10 V12 Z");
 
     // 도구 모음의 메뉴(☰) — 자주 쓰지 않는 것은 여기로(§2.21 W1). 카탈로그 칸의 펴짐은 체크로 보인다.
-    private readonly MenuItem _catalogMenuItem = new() { Header = "카탈로그 칸 (F2)", ToggleType = MenuItemToggleType.CheckBox };
+    private readonly MenuItem _catalogMenuItem = new() { Header = "카탈로그 · 명세 (F2)", ToggleType = MenuItemToggleType.CheckBox };
     private readonly Button _menuButton = ToolButton("메뉴", "M0,1 H16 V2.6 H0 Z M0,7 H16 V8.6 H0 Z M0,13 H16 V14.6 H0 Z");
 
     /// <summary>메뉴의 「카탈로그 칸」에 체크가 서 있는가.</summary>
@@ -59,7 +59,7 @@ public partial class MainWindow
         catalog.Click += async (_, _) => await PickCatalogAsync();
         ToolTip.SetTip(catalog, "연출 카드의 카탈로그(cards.json · kinds.json이 든 폴더)를 고른다 — 이 대본에 기억해 둔다");
 
-        _catalogMenuItem.Click += (_, _) => ToggleCatalog();
+        _catalogMenuItem.Click += (_, _) => ToggleConsole();
 
         MenuItem settings = new() { Header = "설정 · 단축키 (F1)" };
         settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);

@@ -19,7 +19,7 @@ namespace St.App;
 public partial class MainWindow
 {
     // 처음 크기 · 본창 오른쪽 위에서 떨어진 자리.
-    private const double ConsoleDefaultWidth = 420;
+    private const double ConsoleDefaultWidth = 700;
     private const double ConsoleDefaultHeight = 560;
     private const int ConsoleInset = 24;
 
@@ -68,11 +68,6 @@ public partial class MainWindow
     private string? _draftLine;
     private bool _reloading;
 
-    // 빠른 추가의 찾는 말 — 칸을 다시 지어도 남는다. 결과만 다시 채운다(적는 칸의 포커스를 잃지 않게).
-    private string _addSearch = string.Empty;
-    private StackPanel? _addResults;
-    private TextBox? _addSearchBox;
-
     /// <summary>속성 창이 떠 있는가.</summary>
     internal bool ConsoleOpen => InlineOpen || _console?.IsVisible == true;
 
@@ -100,7 +95,6 @@ public partial class MainWindow
 
     private Window BuildConsole()
     {
-        _consoleScroll.Content = _inspector;
         CheckBox pin = new() { Content = "고정", IsChecked = _settings.ConsolePinned };
         ToolTip.SetTip(pin, "바깥을 눌러도 창을 열어 둡니다. F4로 잠시 숨길 수 있습니다.");
         pin.IsCheckedChanged += (_, _) =>
@@ -129,13 +123,13 @@ public partial class MainWindow
             Title = ConsoleTitle,
             Width = _consoleSize.Width,
             Height = _consoleSize.Height,
-            MinWidth = 300,
+            MinWidth = 480,
             MinHeight = 200,
             ShowInTaskbar = false,
             ShowActivated = false,
             Topmost = _settings.ConsoleOnTop,
             Background = Palette.Panel,
-            Content = new DockPanel { Children = { bar, _consoleScroll } },
+            Content = new DockPanel { Children = { bar, _commandEditor } },
         };
 
         console.Deactivated += OnEditorDeactivated;
@@ -165,6 +159,8 @@ public partial class MainWindow
     {
         _consoleRevision++;
         _consoleWanted = open;
+        _catalogMenuItem.IsChecked = open;
+        if (open && !ConsoleOpen) RevealCatalogSelection();
 
         if (!IsVisible)
         {
@@ -260,14 +256,9 @@ public partial class MainWindow
         return true;
     }
 
-    // Esc — 카탈로그 → 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 고정하지 않은 창도 닫는다.
+    // Esc — 채우던 더하기 · 바꾸기 → 바늘 → 고른 것(§2.28 C8). 고정하지 않은 창도 닫는다.
     private bool CloseOrRelease()
     {
-        if (CloseDrawer())
-        {
-            return true;
-        }
-
         bool hidden = ConsoleOpen && !_settings.ConsolePinned;
         HideTransientConsole();
         if (_replaceWith is not null)
@@ -295,8 +286,8 @@ public partial class MainWindow
         return ReleasePicks() || hidden;
     }
 
-    // 채우던 더하기 · 카드 바꾸기가 있는가 — 고른 것(새 낱말 · 커맨드 · 카드)이나 찾는 말. 앵커만 고른 것은 채우던 것이 아니다.
-    private bool HasDraft => _wordDraft is not null || _addChoice is not null || _replacingCard is not null || _addSearch.Length > 0;
+    // 채우던 더하기 · 카드 바꾸기가 있는가 — 새 낱말 · 커맨드 · 카드. 앵커만 고른 것은 채우던 것이 아니다.
+    private bool HasDraft => _wordDraft is not null || _addChoice is not null || _replacingCard is not null;
 
     // 채우던 더하기 · 바꾸기를 버린다 — 줄을 바꾸거나 Esc. 이미 쓴 고침은 건드리지 않는다.
     private void DiscardDraft()
@@ -306,7 +297,6 @@ public partial class MainWindow
         _addChoice = null;
         _addPart = 0;
         _addFor = null;
-        _addSearch = string.Empty;
         _replacingCard = null;
         Pending.Clear();
         PendingGaps.Clear();
@@ -438,7 +428,8 @@ public partial class MainWindow
         SetConsoleOpen(true, activate: entry is null);
         if (entry is null)
         {
-            _addSearchBox?.Focus();
+            _catalogQuery.Focus();
+            _catalogQuery.SelectAll();
         }
 
         return true;
@@ -487,16 +478,10 @@ public partial class MainWindow
     /// <summary>빠른 추가의 찾기에 적는다 — 사람이 적은 것과 같다. 결과가 그 차례로 선다.</summary>
     internal IReadOnlyList<CatalogEntry> SearchAdd(string text)
     {
-        _addSearch = text;
-        FillAddResults();
-        return AddResults;
+        FindInCatalog(text);
+        return CatalogShown;
     }
 
-    /// <summary>빠른 추가의 찾기 결과 — 모든 종류의 커맨드가 먼저, 카드가 뒤. 찾는 말이 없으면 빈 것.</summary>
-    internal IReadOnlyList<CatalogEntry> AddResults
-        => string.IsNullOrWhiteSpace(_addSearch) ? [] : CatalogIndex.Find(Specs, _catalog, _addKind, AddKinds, _addSearch);
-
-    // 더하기의 첫 화면 — 고른 것이 없을 때: 자주 쓴 것 · 찾기 · (접힌) 종류에서 고르기.
     private void BuildQuickAdd(int build)
     {
         WrapPanel quick = new() { Orientation = Orientation.Horizontal, ItemSpacing = 6, LineSpacing = 6 };
@@ -508,72 +493,6 @@ public partial class MainWindow
 
         _inspector.Children.Add(FormGrid.Hint("자주 쓴 것", Palette.Faint));
         _inspector.Children.Add(quick);
-
-        TextBox search = new() { Text = _addSearch, PlaceholderText = _catalog is null ? "커맨드 찾기 — 이름 · 설명" : "커맨드 · 카드 찾기 — 이름 · 설명 · ID", FontSize = 12 };
-        search.TextChanged += (_, _) =>
-        {
-            if (build == _inspectorBuild)
-            {
-                _addSearch = search.Text ?? string.Empty;
-                FillAddResults();
-            }
-        };
-        _addSearchBox = search;
-        _addResults = new StackPanel { Spacing = 2 };
-        _inspector.Children.Add(search);
-        _inspector.Children.Add(_addResults);
-        FillAddResults();
-    }
-
-    private void FillAddResults()
-    {
-        if (_addResults is not { } results)
-        {
-            return;
-        }
-
-        results.Children.Clear();
-        int build = _inspectorBuild;
-        IReadOnlyList<CatalogEntry> found = AddResults;
-
-        foreach (CatalogEntry entry in found.Take(12))
-        {
-            Border row = new()
-            {
-                Background = Brushes.Transparent,
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 3),
-                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-                Child = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 6,
-                    Children =
-                    {
-                        Palette.Dot(entry.Kind, 7),
-                        new TextBlock { Text = entry.IsCard ? $"카드 {entry.Id}" : entry.Id, FontFamily = Palette.Mono, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
-                        new TextBlock { Text = entry.IsCard ? entry.Name : entry.Summary, FontSize = 11, Foreground = Palette.Faint, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
-                    },
-                },
-            };
-            row.PointerPressed += (_, _) =>
-            {
-                if (build == _inspectorBuild)
-                {
-                    StartAdd(entry, PickedAnchor);
-                }
-            };
-            results.Children.Add(row);
-        }
-
-        if (!string.IsNullOrWhiteSpace(_addSearch) && found.Count == 0)
-        {
-            results.Children.Add(FormGrid.Hint("찾은 것이 없다", Palette.Faint));
-        }
-        else if (found.Count > 12)
-        {
-            results.Children.Add(FormGrid.Hint($"… {found.Count - 12}개 더 — 낱말을 더 적는다", Palette.Faint));
-        }
     }
 
     private Button EntryButton(CatalogEntry entry, int build)

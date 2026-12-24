@@ -55,14 +55,13 @@ public partial class MainWindow
         _lineAndFields.RowDefinitions[1].Height = show ? new GridLength(ContinuousView ? 1.25 : 4.5, GridUnitType.Star) : new GridLength(0);
         if (show)
         {
-            if (_consoleScroll.Parent is Panel parent) parent.Children.Remove(_consoleScroll);
-            _consoleScroll.Content = _inspector;
-            _inline.Children.Add(_consoleScroll);
+            if (_commandEditor.Parent is Panel parent) parent.Children.Remove(_commandEditor);
+            _inline.Children.Add(_commandEditor);
         }
         else
         {
-            _inline.Children.Remove(_consoleScroll);
-            if (_console?.Content is DockPanel panel) panel.Children.Add(_consoleScroll);
+            _inline.Children.Remove(_commandEditor);
+            if (_console?.Content is DockPanel panel) panel.Children.Add(_commandEditor);
         }
         _revealLine = true;
         ApplyTimelineRow();
