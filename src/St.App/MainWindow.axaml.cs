@@ -66,11 +66,15 @@ public partial class MainWindow : Window
     {
     }
 
+    private readonly bool _workspace;
+
     /// <param name="settingsPath">설정 파일 자리 — 테스트가 임시 경로를 준다.</param>
     /// <param name="startPath">켤 때 받은 열 것(명령줄의 경로) — 있으면 마지막에 연 것 대신 이것을 연다(<see cref="OpenStartPath"/>).</param>
     /// <param name="startLine">Story Assets에서 선택한 줄의 ID.</param>
-    internal MainWindow(string settingsPath, string? startPath = null, string? startLine = null)
+    /// <param name="workspace">런처에서 연 창은 단독 실행의 마지막 대본을 바꾸지 않는다.</param>
+    internal MainWindow(string settingsPath, string? startPath = null, string? startLine = null, bool workspace = false)
     {
+        _workspace = workspace;
         _settingsPath = settingsPath;
         _settings = ToolSettings.Load(settingsPath);
         Palette.ApplyTheme(_settings.DarkMode);
@@ -119,9 +123,7 @@ public partial class MainWindow : Window
 
         if (startPath is { Length: > 0 })
         {
-            OpenStartPath(startPath);
-            if (Library != null && startLine is { Length: > 0 } && !SelectLine(startLine))
-                _status.Text = $"이 대본에서 줄 {startLine}을 찾지 못했습니다.";
+            OpenStartPath(startPath, startLine);
         }
         else if (_settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
         {
@@ -146,8 +148,11 @@ public partial class MainWindow : Window
         Closing += (_, _) =>
         {
             _mainClosing = true;
+            StopTimelinePlayback();
             DisconnectLivePreview();
             SaveLayout();
+            // Hide()한 속성 창은 소유 창 목록에서 빠져 본창과 함께 닫히지 않는다.
+            if (_console is { IsVisible: false } hidden) hidden.Close();
         };
 
         if (_settings.LoadProblem is { } problem)

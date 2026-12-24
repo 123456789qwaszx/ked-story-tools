@@ -348,6 +348,28 @@ public class ConsoleTests
         });
     }
 
+    [Theory]
+    [InlineData("hide")]
+    [InlineData("close")]
+    [InlineData("visible")]
+    public void 본창을_닫으면_숨은_속성_창도_종료된다(string mode)
+    {
+        HeadlessUi.Run(() =>
+        {
+            (MainWindow window, _, _, _) = Open();
+            window.SetConsoleOpen(true);
+            Window console = window.ConsoleWindow!;
+            int closed = 0;
+            console.Closed += (_, _) => closed++;
+            if (mode == "hide") window.SetConsoleOpen(false);
+            if (mode == "close") console.Close();
+            Assert.Equal(mode == "visible", console.IsVisible);
+            Assert.Equal(0, closed);
+            window.Close();
+            Assert.Equal(1, closed);
+        });
+    }
+
     [Fact]
     public void 속성_창의_자리와_크기와_숨겨_둔_것을_기억한다()
     {

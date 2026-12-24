@@ -44,12 +44,12 @@ public partial class MainWindow
     /// </summary>
     private Control BuildToolbar()
     {
-        MenuItem open = new() { Header = "대본 폴더 열기…" };
+        MenuItem open = new() { Header = "프로젝트 또는 대본 폴더 열기…" };
         open.Click += async (_, _) => await PickFolderAsync();
 
-        MenuItem link = new() { Header = "이야기 잇기…" };
+        MenuItem link = new() { Header = "이야기 잇기… (고급)" };
         link.Click += (_, _) => ShowLink();
-        ToolTip.SetTip(link, "이야기의 대사 층 · 연출 층과 유니티의 게임 폴더를 잇는다 — PC마다 한 번. 프로젝트 안의 이야기는 이을 것이 없다 — 연출 층(staging)을 처음 세울 때만 쓴다");
+        ToolTip.SetTip(link, "외부 게임 폴더나 모션 파일을 직접 지정합니다. KED 프로젝트는 프로젝트 폴더만 열면 됩니다.");
 
         MenuItem reload = new() { Header = "다시 읽기 (F5)" };
         reload.Click += (_, _) => RefreshFromDisk();
@@ -90,11 +90,11 @@ public partial class MainWindow
     private async Task PickFolderAsync()
     {
         IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions { Title = "대본 폴더(.yarn이 든 곳)를 고른다", AllowMultiple = false });
+            new FolderPickerOpenOptions { Title = "KED 프로젝트, 이야기 또는 대본 폴더 선택", AllowMultiple = false });
 
         if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
         {
-            OpenPath(path);
+            OpenStartPath(path);
         }
     }
 
@@ -102,18 +102,18 @@ public partial class MainWindow
     /// 켤 때 받은 경로를 연다(docs/PLAN.md §2.13) — 런처가 이야기를 골라 이 툴을 열거나, 사람이 폴더를 실행 파일에 끌어 놓았을 때.
     ///
     ///   이야기 폴더 — 안에 연출 층(<c>staging</c>)이 있다   그 연출 층을 연다
-    ///   이야기 폴더 — 대사 층(<c>exported/yarn</c>)만 있다  「이야기 잇기」를 그 폴더로 채워 띄운다. 연출 층을 세울지는 사람이 정한다
+    ///   KED 프로젝트 — 이야기가 여럿이면 고른다. 처음 연출할 때만 생성을 확인한다.
     ///   그 밖 — 연출 층 폴더 · 대본 폴더 · .yarn 파일         그대로 연다
     ///
     /// 없는 경로면 알리고 빈 채로 뜬다 — 마지막에 연 것으로 넘어가지 않는다(다른 것을 보고 있다고 믿게 하지 않는다).
     /// </summary>
-    internal void OpenStartPath(string path)
+    internal void OpenStartPath(string path, string? startLine = null)
     {
         string full;
 
         try
         {
-            full = Path.GetFullPath(path);
+            full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -129,6 +129,14 @@ public partial class MainWindow
             return;
         }
 
+        if (File.Exists(full) && Path.GetFileName(full).Equals(ProjectFolder.FileName, StringComparison.OrdinalIgnoreCase))
+            full = Path.GetDirectoryName(full)!;
+        if (File.Exists(Path.Combine(full, ProjectFolder.FileName)))
+        {
+            if (_session == null) ResetPickers();
+            WhenShown(() => OpenProjectStory(full, startLine));
+            return;
+        }
         if (Directory.Exists(full))
         {
             string staging = StoryLink.StagingOf(full);
@@ -139,29 +147,28 @@ public partial class MainWindow
             }
             else if (Directory.Exists(Path.GetFullPath(Path.Combine(staging, ComposeSettings.DefaultDialogue))))
             {
-                ResetPickers();
-                _status.Text = "이 이야기에는 연출 층이 아직 없다 — 「이야기 잇기」에서 「잇고 열기」를 누르면 세운다";
-
-                // 「이야기 잇기」는 주인 창이 뜬 뒤에 띄운다.
-                string story = full;
-                void ShowLinkOnce(object? sender, EventArgs e)
-                {
-                    Opened -= ShowLinkOnce;
-                    ShowLink();
-                    TypeLinkStory(story);
-                }
-
-                Opened += ShowLinkOnce;
+                if (_session == null) ResetPickers();
+                _status.Text = StoryLink.ProjectStoryOf(full) != null
+                    ? "프로젝트를 확인하고 ‘연출 시작’을 누르세요."
+                    : "이야기 잇기에서 게임 폴더를 지정하세요.";
+                WhenShown(() => ShowLink(full, startLine));
                 return;
             }
         }
 
         OpenPath(full);
+        SelectStartLine(startLine);
 
         if (_session is null)
         {
             ResetPickers();
         }
+    }
+
+    private void SelectStartLine(string? id)
+    {
+        if (Library != null && id is { Length: > 0 } && !SelectLine(id))
+            _status.Text = $"이 대본에서 줄 {id}을 찾지 못했습니다.";
     }
 
     /// <summary>대본(파일이나 폴더)을 연다 — 줄 목록을 채우고, 다음에 켜면 다시 열게 설정에 남긴다.</summary>
@@ -180,10 +187,12 @@ public partial class MainWindow
 
         // 프로젝트가 정한 게임 폴더는 어디에도 적혀 있지 않다 — 어디에 쓰는지 경로 곁에 보인다.
         PathLine = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
-        _pathText.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(
+        _pathText.Text = ProjectFolder.StoryOf(_session.Root) is { } project
+            ? $"{Path.GetFileName(project.Project)} / {project.Story}"
+            : Path.GetFileName(Path.TrimEndingDirectorySeparator(
             _session.Layers is null ? _session.Root : Path.GetDirectoryName(_session.Root) ?? _session.Root));
         ToolTip.SetTip(_pathText, PathLine);
-        _settings.LastPath = _session.Root;
+        if (!_workspace) _settings.LastPath = _session.Root;
         _settings.Save(_settingsPath);
         LoadRememberedCatalog();
         ForgetMotions();

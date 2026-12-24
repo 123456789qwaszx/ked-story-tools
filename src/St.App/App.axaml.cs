@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using St.Authoring.Settings;
@@ -18,10 +19,11 @@ public partial class App : Application
         // 테스트가 직접 MainWindow를 만든다.
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             // 켤 때 받은 경로가 있으면 그것을 연 채 뜬다(런처가 이야기를 골라 열 때 — docs/PLAN.md §2.13). 없으면 마지막에 연 것.
             var session = Ked.Workspace.WorkspaceWire.Take();
             var path = StartPath(desktop.Args);
-            var window = new MainWindow(ToolSettings.DefaultPath(), path, StartLine(desktop.Args));
+            var window = new MainWindow(ToolSettings.DefaultPath(), path, StartLine(desktop.Args), session != null);
             window.ConnectWorkspace(session, path);
             desktop.MainWindow = window;
         }

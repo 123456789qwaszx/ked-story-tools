@@ -113,6 +113,20 @@ public partial class MainWindow
             }
         }
 
+        // 작업 공간에서는 요청 파일을 직접 덮어쓰면 Player의 응답이 런처와 끊긴다.
+        if (_previewPort is { } port)
+        {
+            if (_workspaceLease != null || PreviewRequest is { IsCompleted: false })
+                return new PlayResult(PlayOutcome.Starting, _status.Text = "처리 중입니다. 잠시 후 다시 시도하세요.");
+            if (!port.Matches(WorkspaceStory()) || _session.ComposeProblem != null)
+                return new PlayResult(PlayOutcome.Failed, _status.Text = "런처의 프로젝트와 연출 합성 결과를 확인하세요.");
+            if (target?.Id is not { Length: > 0 } id)
+                return new PlayResult(PlayOutcome.NoTarget, _status.Text = "재생할 대사를 선택하세요.");
+            _status.Text = "런처에 미리보기 요청 중";
+            PreviewRequest = SendPreview(port, id);
+            return new PlayResult(PlayOutcome.Requested, "런처에 미리보기 요청 중");
+        }
+
         PlayResult result = target switch
         {
             { Read.LineId: { } lineId } => _player.PlayLine(_session.Root, lineId),

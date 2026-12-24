@@ -21,6 +21,8 @@ namespace St.App;
 public partial class MainWindow
 {
     private Window? _linkWindow;
+    private string? _startProjectStory;
+    private string? _linkStartLine;
     private TextBox? _linkStory;
     private TextBox? _linkGame;
     private TextBox? _linkMotions;
@@ -61,7 +63,7 @@ public partial class MainWindow
     internal string? LinkProblem => _linkProblem is { IsVisible: true } problem ? problem.Text : null;
 
     /// <summary>「이야기 잇기」 창을 연다 — 지금 연 폴더에서 짐작한 짝을 칸에 채운다. 이미 열려 있으면 앞으로 낸다.</summary>
-    internal Window ShowLink()
+    internal Window ShowLink(string? startStory = null, string? startLine = null)
     {
         if (_linkWindow is not null)
         {
@@ -69,7 +71,11 @@ public partial class MainWindow
             return _linkWindow;
         }
 
-        (string story, string game, IReadOnlyList<string> motions) = GuessLink();
+        (string story, string game, IReadOnlyList<string> motions) = startStory == null
+            ? GuessLink() : (startStory, string.Empty, Array.Empty<string>());
+        ProjectStory? project = StoryLink.ProjectStoryOf(startStory);
+        _startProjectStory = project != null ? startStory : null;
+        _linkStartLine = startLine;
 
         _linkStory = new TextBox { Text = story, PlaceholderText = "Story Director의 프로젝트가 든 폴더" };
         _linkGame = new TextBox { Text = game, PlaceholderText = LinkGamePlaceholder };
@@ -92,16 +98,16 @@ public partial class MainWindow
         form.Add("게임 폴더", PathRow(_linkGame, () => PickLinkFolderAsync(_linkGame, "유니티 프로젝트의 Assets/Dialogue/Story 아래 이 이야기의 폴더를 고른다")));
         form.Add("모션 파일", PathRow(_linkMotions, PickLinkMotionsAsync, "더하기…"));
 
-        Button link = new() { Classes = { "primary" }, Content = "잇고 열기" };
+        Button link = new() { Classes = { "primary" }, Content = project == null ? "잇고 열기" : "연출 시작" };
         link.Click += (_, _) => LinkFromForm();
-        Button close = new() { Content = "닫기" };
+        Button close = new() { Content = project == null ? "닫기" : "취소" };
         close.Click += (_, _) => _linkWindow?.Close();
 
         _linkWindow = new Window
         {
-            Title = "이야기 잇기",
-            Width = 640,
-            Height = 470,
+            Title = project == null ? "이야기 잇기" : "연출 시작",
+            Width = project == null ? 640 : 480,
+            SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new StackPanel
             {
@@ -109,9 +115,9 @@ public partial class MainWindow
                 Spacing = 8,
                 Children =
                 {
-                    _linkHint,
-                    form,
-                    FormGrid.Hint(
+                    project == null ? _linkHint : FormGrid.Hint($"{Path.GetFileName(project.Project)} / {project.Story}", Palette.Strong),
+                    project == null ? (Control)form : FormGrid.Hint(project.Project, Palette.Dim),
+                    project != null ? FormGrid.Hint("이 이야기에 연출 폴더를 만들고 대사와 연출을 합칩니다. 게임 폴더와 모션 파일은 자동으로 찾습니다.", Palette.Dim) : FormGrid.Hint(
                         "이야기 폴더 — 그 안의 exported/yarn이 대사 층, staging이 연출 층이 된다(없으면 만든다). " +
                         "게임 폴더 — 유니티 프로젝트의 Assets/Dialogue/Story 아래 이 이야기의 폴더(이야기 폴더 밖). " +
                         "모션 파일 — 유니티가 읽는 몸짓 파일(*.motions.json). 고르면 타임라인에 모션의 길이와 곡선이 보인다.",
@@ -129,7 +135,14 @@ public partial class MainWindow
                 _linkWindow?.Close();
             }
         };
-        _linkWindow.Closed += (_, _) => (_linkWindow, _linkStory, _linkGame, _linkMotions, _linkProblem, _linkHint) = (null, null, null, null, null, null);
+        _linkWindow.Closed += (_, _) =>
+        {
+            if (_startProjectStory != null && _session == null)
+                _status.Text = "연출을 시작하려면 메뉴에서 프로젝트 폴더를 열어 주세요.";
+            _startProjectStory = null;
+            _linkStartLine = null;
+            (_linkWindow, _linkStory, _linkGame, _linkMotions, _linkProblem, _linkHint) = (null, null, null, null, null, null);
+        };
         _linkWindow.Show(this);
         return _linkWindow;
     }
@@ -144,12 +157,15 @@ public partial class MainWindow
             return false;
         }
 
-        string? problem = LinkStory(form.Story, form.Game, form.Motions);
+        // 확인창을 열어 둔 사이에 다른 창에서 연출을 만들었으면 그 설정을 그대로 쓴다.
+        string? problem = _startProjectStory is { } story && Directory.Exists(StoryLink.StagingOf(story))
+            ? OpenLinkedStory(story) : LinkStory(form.Story, form.Game, form.Motions);
         _linkProblem!.Text = problem;
         _linkProblem.IsVisible = problem is not null;
 
         if (problem is null)
         {
+            SelectStartLine(_linkStartLine);
             _linkWindow?.Close();
         }
 
@@ -187,6 +203,11 @@ public partial class MainWindow
             return $"잇지 못했다 — {exception.Message}";
         }
 
+        return OpenLinkedStory(story);
+    }
+
+    private string? OpenLinkedStory(string story)
+    {
         string staging = StoryLink.StagingOf(story);
         OpenPath(staging);
 
