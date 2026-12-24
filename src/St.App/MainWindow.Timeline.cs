@@ -658,7 +658,7 @@ public partial class MainWindow
     {
         TimelineCollapsed = collapsed;
         _dockBody.IsVisible = !collapsed;
-        _objectTools.IsVisible = !collapsed && SelectedSlot != null;
+        SyncObjectTools();
         _timelineScroll.IsVisible = !collapsed;
         _speedRow.IsVisible = !collapsed;
         _motionCaption.IsVisible = !collapsed && ShownMotion is not null;

@@ -66,8 +66,22 @@ public partial class MainWindow
             RefreshInspector();
             RefreshConsoleTitle();
         }
-        RefreshBottomDetails();
+        // 선택할 때 기존 행과 스크롤 뷰를 그대로 유지한다.
+        foreach (var (item, strip, name) in _slotVisuals)
+        {
+            bool selected = SameObject(item);
+            strip.Background = selected ? Palette.Picked : null;
+            name.Foreground = selected ? Palette.PickedEdge : Palette.Strong;
+        }
         RefreshCatalogColumn();
+    }
+
+    private readonly List<(StageRow Row, Grid Strip, TextBlock Name)> _slotVisuals = [];
+
+    private void SyncObjectTools()
+    {
+        _objectTools.IsVisible = !TimelineCollapsed && SelectedSlot != null && ActiveTab != BottomTab.Stage;
+        _objectModes.IsVisible = ActiveTab == BottomTab.Timing;
     }
 
     private bool SameObject(StageRow row) => _objectSelection is { } selected &&
@@ -94,8 +108,7 @@ public partial class MainWindow
 
         _objectName.Text = $"{row.Slot} · {row.Target}";
         ToolTip.SetTip(_objectName, $"{row.Stage} / {row.Slot} · {row.Target} · 새 캐릭터 명령의 대상");
-        _objectTools.IsVisible = !TimelineCollapsed;
-        _objectModes.IsVisible = ActiveTab == BottomTab.Timing;
+        SyncObjectTools();
         foreach (var button in _objectModes.Children.Cast<ToggleButton>())
             button.IsChecked = _objectModes.Children.IndexOf(button) == (int)ObjectMode;
 

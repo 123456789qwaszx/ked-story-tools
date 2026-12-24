@@ -53,6 +53,7 @@ public class StageDockTests
     }
 
     [Theory]
+    [InlineData(400, 750)]
     [InlineData(420, 560)]
     [InlineData(420, 750)]
     [InlineData(960, 600)]
@@ -66,13 +67,14 @@ public class StageDockTests
             w.SetTimelineHeight(235);
             w.SetStageOpen(true);
             NarrowTests.Settle(w);
-            var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ObjectProperties");
-            Assert.True(scroll.Bounds.Width > 100);
-            Assert.True(scroll.Extent.Width > scroll.Viewport.Width);
+            var table = w.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "ObjectTable");
+            Assert.Equal(width, w.Bounds.Width);
+            Assert.InRange(table.Bounds.Width, 340, 400);
+            Assert.Empty(table.GetVisualDescendants().OfType<ScrollViewer>());
+            Assert.Empty(table.GetVisualDescendants().OfType<Image>());
+            var effects = table.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SlotEffects");
+            Assert.True(effects.TranslatePoint(new Point(effects.Bounds.Width, 0), w)!.Value.X <= width);
             RenderShots.Save(w, $"objects-{width}-{height}");
-            scroll.Offset = new Vector(scroll.Extent.Width, 0);
-            NarrowTests.Settle(w);
-            Assert.True(scroll.Offset.X > 0);
         });
     }
 
@@ -248,6 +250,113 @@ public class StageDockTests
         });
     }
 
+    [Fact]
+    public void 슬롯_위치와_임시_이동을_나누고_효과를_펼친다()
+    {
+        Run((w, path) =>
+        {
+            File.WriteAllText(path, Script.Replace("<<at in bg_spawn bg road>>", """
+                <<at in place s1 3u 0.55u>>
+                <<at in right s1 0.8u>>
+                <<at in depth s1 14>>
+                <<at in focus_move s1 -0.3u 0.2u>>
+                <<at in slot s2>>
+                <<at in cast s2 maru b 02>>
+                <<at in place s2 9.5u 0.7u>>
+                <<at in depth s2 14>>
+                <<at in slot s3>>
+                <<at in cast s3 dain a 01>>
+                <<at in place s3 -11.52u 1.092u>>
+                <<at in depth s3 12>>
+                <<at in slot s4>>
+                <<at in slot s5>>
+                """, StringComparison.Ordinal));
+            w.RefreshFromDisk();
+            w.Width = 400;
+            w.Height = 750;
+            w.SetTimelineHeight(320);
+            w.SetStageOpen(true);
+            NarrowTests.Settle(w);
+            StackPanel Table() => w.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "ObjectTable");
+            string?[] Values() => Table().GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains("3.8", Values());
+            Assert.Contains("-0.3", Values());
+            Assert.Contains("+0.2", Values());
+            Assert.DoesNotContain("블러", Values());
+            RenderShots.Save(w, "slots-400");
+            var expand = Table().GetVisualDescendants().OfType<Button>().First(b => b.Name == "SlotEffects");
+            var center = expand.TranslatePoint(new Point(12, 12), w)!.Value;
+            w.MouseDown(center, MouseButton.Left);
+            w.MouseUp(center, MouseButton.Left);
+            NarrowTests.Settle(w);
+            Assert.Contains("블러", Values());
+            RenderShots.Save(w, "slots-expanded");
+            w.MouseDown(center, MouseButton.Left);
+            w.MouseUp(center, MouseButton.Left);
+            NarrowTests.Settle(w);
+            Assert.DoesNotContain("블러", Values());
+            var position = Table().GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "3.8");
+            var point = position.TranslatePoint(new Point(4, 5), w)!.Value;
+            w.MouseDown(point, MouseButton.Left);
+            w.MouseUp(point, MouseButton.Left);
+            var draft = Assert.Single(w.Pending);
+            Assert.Equal("place", draft.Spec.Name);
+            Assert.Equal(new[] { "s1", "3u", "0.55u" }, draft.Values.Take(3));
+        });
+    }
+
+    [Fact]
+    public void 객체_선택과_해제는_스크롤과_행을_움직이지_않고_넓혀도_표의_폭은_같다()
+    {
+        Run((w, path) =>
+        {
+            var script = Script.Replace("<<at in bg_spawn bg road>>", """
+                <<at in slot s2>>
+                <<at in cast s2 maru a 02>>
+                <<at in slot s3>>
+                <<at in cast s3 maru b 08>>
+                <<at in bg_spawn bg_main dune_day>>
+                """, StringComparison.Ordinal);
+            File.WriteAllText(path, script);
+            w.RefreshFromDisk();
+            w.Width = 400;
+            w.SetTimelineHeight(230);
+            w.SetStageOpen(true);
+            NarrowTests.Settle(w);
+            var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ObjectScroll");
+            var tables = scroll.GetVisualDescendants().OfType<StackPanel>()
+                .Where(s => s.Name is "ObjectTable" or "BackgroundTable" or "CameraTable").ToArray();
+            Assert.Equal(3, tables.Length);
+            var widths = tables.Select(s => s.Bounds.Width).ToArray();
+            scroll.Offset = new Vector(0, 60);
+            NarrowTests.Settle(w);
+            var offset = scroll.Offset;
+            Assert.True(offset.Y > 0);
+            var slots = scroll.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "SelectSlot").ToArray();
+            foreach (var (i, expected) in new[] { (1, "s2"), (2, "s3"), (2, (string?)null) })
+            {
+                var row = slots[i].FindAncestorOfType<Grid>()!;
+                var at = row.TranslatePoint(new Point(15, 9), w)!.Value;
+                w.MouseDown(at, MouseButton.Left);
+                w.MouseUp(at, MouseButton.Left);
+                NarrowTests.Settle(w);
+                Assert.Equal(offset, scroll.Offset);
+                Assert.Equal(at, row.TranslatePoint(new Point(15, 9), w)!.Value);
+                Assert.Equal(expected, w.SelectedSlot);
+            }
+            Assert.Null(w.SelectedSlot);
+            scroll.Offset = default;
+            w.SetTimelineHeight(460);
+            NarrowTests.Settle(w);
+            RenderShots.Save(w, "stage-400");
+            w.Width = 910;
+            NarrowTests.Settle(w);
+            Assert.Equal(widths, tables.Select(s => s.Bounds.Width).ToArray());
+            RenderShots.Save(w, "stage-910");
+            Assert.Equal(script, File.ReadAllText(path));
+        });
+    }
+
     private static void Run(Action<MainWindow, string> check)
     {
         HeadlessUi.Run(() =>
@@ -303,7 +412,7 @@ public class StageDockTests
             w.SetStageMode(MainWindow.StageView.All);
             Assert.Equal(3, w.ShownStage.Count);
             NarrowTests.Settle(w);
-            Assert.Equal(3, w.GetVisualDescendants().OfType<Image>().Count(i => i.FindAncestorOfType<Button>() != null));
+            Assert.DoesNotContain(w.GetVisualDescendants().OfType<Image>(), i => i.FindAncestorOfType<Button>() != null);
         });
     }
 
@@ -316,7 +425,7 @@ public class StageDockTests
             w.SetStageOpen(true);
             w.SetStageMode(MainWindow.StageView.Visible);
             NarrowTests.Settle(w);
-            var face = w.GetVisualDescendants().OfType<Button>().Single(b => b.Content is Image { Width: 48, Height: 48 });
+            var face = w.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "Editface");
             var center = face.TranslatePoint(new Point(face.Bounds.Width / 2, face.Bounds.Height / 2), w)!.Value;
             w.MouseDown(center, MouseButton.Left);
             w.MouseUp(center, MouseButton.Left);

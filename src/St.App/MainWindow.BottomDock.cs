@@ -12,6 +12,7 @@ public partial class MainWindow
     internal enum BottomTab { Timing, Stage, Commands }
     internal enum StageView { Changes, All, Visible }
 
+    private const double ObjectWidth = 400;
     private readonly Grid _dockBody = new();
     private readonly ScrollViewer _stageScroll = DetailScroll();
     private readonly ScrollViewer _commandScroll = DetailScroll();
@@ -64,6 +65,12 @@ public partial class MainWindow
         };
         Grid.SetColumn(_stageFilter, 1);
         DockPanel.SetDock(head, Dock.Top);
+        head.HorizontalAlignment = HorizontalAlignment.Left;
+        head.Width = ObjectWidth - head.Margin.Left - head.Margin.Right;
+        _stageScroll.Name = "ObjectScroll";
+        _stageScroll.Width = ObjectWidth;
+        _stageScroll.HorizontalAlignment = HorizontalAlignment.Left;
+        _stageScroll.BringIntoViewOnFocusChange = false;
         _dockBody.Children.Add(timing);
         _dockBody.Children.Add(_stageScroll);
         _dockBody.Children.Add(_commandScroll);
@@ -84,7 +91,7 @@ public partial class MainWindow
             _dockBody.Children[(int)tab].IsVisible = tab == ActiveTab;
         }
         _stageFilter.IsVisible = ActiveTab == BottomTab.Stage;
-        _objectModes.IsVisible = ActiveTab == BottomTab.Timing;
+        SyncObjectTools();
     }
 
     internal void ChooseBottomTab(BottomTab tab)
@@ -105,6 +112,7 @@ public partial class MainWindow
 
     private void ClearBottomDetails()
     {
+        _slotVisuals.Clear();
         ShownStage = [];
         ShownStepRows = 0;
         _stageScroll.Content = null;

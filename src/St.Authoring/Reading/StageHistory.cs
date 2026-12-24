@@ -20,6 +20,8 @@ public enum StageTarget { Character, Background, Camera }
 public sealed record StageRow(string Target, string? Slot, StageTarget Kind, IReadOnlyList<StageProperty> Properties)
 {
     public string Stage { get; init; } = "";
+    public Vec2 SlotPosition { get; init; }
+    public Vec2 FocusOffset { get; init; }
     public SlotOrigin? Origin { get; init; }
     public LineReadCommand? Declaration { get; init; }
     public StageProperty? Find(string label) => Properties.FirstOrDefault(p => p.Label == label);
@@ -351,6 +353,7 @@ public sealed partial class StageHistory
                 background ? [] : [N(alpha)]));
             Save(new StageRow(target, key, background ? StageTarget.Background : StageTarget.Character, fields)
             {
+                SlotPosition = track + move, FocusOffset = focus.AnchoredPosition,
                 Origin = _origins.GetValueOrDefault(key),
                 Stage = _state.GetAttachment(key).StageKey, Declaration = _declarations.GetValueOrDefault(key),
             });

@@ -23,10 +23,23 @@ public partial class MainWindow
     private Control StagePanel(LibraryLine line)
     {
         var snapshot = ObjectSnapshot(line, out string description);
-        var book = Gathered()?.Book;
+        var sources = Library!.StoryLines.GroupBy(p => p.Line.Read).ToDictionary(g => g.Key, g => g.First());
+        Button Edit(StageProperty field, Control text, string tip)
+        {
+            var button = SlotCell(text, tip);
+            button.IsEnabled = ShownOutline?.Editable == true;
+            button.Click += (_, _) => EditObject(field, button);
+            if (field.HasSource && sources.TryGetValue(field.Source, out var source))
+            {
+                var jump = new MenuItem { Header = $"원본으로 이동 · {source.Episode.Title} {source.Index + 1:D3}줄 · {field.Change.Name}" };
+                jump.Click += (_, _) => JumpToChange(source, field);
+                button.ContextMenu = new ContextMenu { ItemsSource = new[] { jump } };
+            }
+            return button;
+        }
         var panel = new StackPanel { Spacing = 6 };
         var note = StageText(description, Palette.Faint, 11);
-        ToolTip.SetTip(note, "대본 기준 목표값입니다. 전환 중 실제값은 재생으로 확인하세요. 번호는 원본으로 이동합니다.");
+        ToolTip.SetTip(note, "대본 기준 목표값입니다. 전환 중 실제값은 재생으로 확인하세요. 값을 우클릭하면 원본으로 이동할 수 있습니다.");
         var head = new DockPanel();
         var fill = SmallButton("자리 보충");
         fill.Click += (_, _) => PrepareSceneSlots(line, fill);
@@ -34,7 +47,7 @@ public partial class MainWindow
         head.Children.Add(fill);
         head.Children.Add(note);
         panel.Children.Add(head);
-        List<(StageRow Row, List<StageProperty> Fields)> characters = [];
+        List<StageRow> characters = [];
         List<StageRow> shown = [];
         var rows = StageMode == StageView.Changes ? snapshot.After.Concat(snapshot.Removed) : snapshot.After;
         foreach (var row in rows)
@@ -46,10 +59,18 @@ public partial class MainWindow
             var fields = row.Properties.Where(p => StageMode != StageView.Changes || snapshot.Changed(row, p)).ToList();
             if (fields.Count == 0) continue;
             shown.Add(row);
-            if (row.Kind == StageTarget.Character && row.Find("등장") == null) characters.Add((row, fields));
-            else panel.Children.Add(StageCard(row, snapshot, fields, book));
+            if (row.Kind == StageTarget.Character && row.Find("등장") == null) characters.Add(row);
+            else if (row.Find("등장") is { } removed)
+            {
+                var source = sources.GetValueOrDefault(removed.Source);
+                var jump = SlotCell(SlotText($"{row.Slot} · {row.Target}   퇴장", Palette.Dim), "퇴장 원본으로 이동");
+                jump.IsEnabled = source != null;
+                if (source != null) jump.Click += (_, _) => JumpToChange(source, removed);
+                panel.Children.Add(jump);
+            }
+            else panel.Children.Add(StageStrip(row, snapshot, Edit));
         }
-        if (characters.Count > 0) panel.Children.Insert(1, ObjectTable(characters, snapshot, book, head));
+        if (characters.Count > 0) panel.Children.Insert(1, ObjectTable(characters, snapshot, Edit));
         ShownStage = shown;
         if (shown.Count == 0)
         {
@@ -69,55 +90,49 @@ public partial class MainWindow
         return panel;
     }
 
-    private Border StageCard(StageRow row, StageSnapshot snapshot, List<StageProperty> fields, ProjectBook? book)
+    private Control StageStrip(StageRow row, StageSnapshot snapshot, Func<StageProperty, Control, string, Button> edit)
     {
-        bool removed = row.Find("등장") is not null;
-        var previous = snapshot.Previous(row);
-        string title = previous is not null && previous.Target != row.Target ? $"{previous.Target} → {row.Target}" : row.Target;
-        var heading = StageText(title, Palette.Strong, 13);
-        heading.FontWeight = FontWeight.SemiBold;
-        var header = new DockPanel();
-        if (!removed)
+        bool camera = row.Kind == StageTarget.Camera;
+        var area = new StackPanel { Name = camera ? "CameraTable" : "BackgroundTable" };
+        var title = new DockPanel { Height = 23 };
+        var add = SlotCell(SlotText("＋ 연출", Palette.PickedEdge, 11), "새 명령 추가");
+        add.Flyout = new MenuFlyout { ItemsSource = StageActions(row).ToList() };
+        add.IsEnabled = ShownOutline?.Editable == true;
+        DockPanel.SetDock(add, Dock.Right);
+        title.Children.Add(add);
+        var label = SlotText(camera ? "카메라" : $"배경   {row.Slot}  ·  {(row.Visible ? "표시" : "숨김")}", Palette.Strong);
+        label.FontWeight = FontWeight.SemiBold;
+        title.Children.Add(label);
+        area.Children.Add(title);
+
+        void Group(string widths, params string[] keys)
         {
-            Button add = SmallButton("＋ 연출");
-            add.IsEnabled = ShownOutline?.Editable == true;
-            add.Flyout = new MenuFlyout { ItemsSource = StageActions(row).ToList() };
-            DockPanel.SetDock(add, Dock.Right);
-            header.Children.Add(add);
-        }
-        var names = new WrapPanel { ItemSpacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { heading } };
-        if (row.Slot != null && row.Slot != row.Target) names.Children.Add(StageText(row.Slot, Palette.Faint, 11));
-        if (row.Slot != null && !removed)
-        {
-            names.Children.Add(StageText(row.Visible ? "● 표시" : "○ 숨김", row.Visible ? Palette.Edited : Palette.Faint, 11));
-        }
-        header.Children.Add(names);
-        var body = new StackPanel { Spacing = 3, Children = { header } };
-        var values = new StackPanel { Spacing = 2 };
-        foreach (var field in fields)
-        {
-            values.Children.Add(StagePropertyRow(field, previous?.Find(field.Label), snapshot.Changed(row, field)));
-        }
-        var content = new DockPanel();
-        if (!removed && row.Slot != null)
-        {
-            var thumbs = new StackPanel { Spacing = 4, Margin = new Thickness(0, 2, 10, 0) };
-            if (row.Find("배경") is { } image)
+            var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(widths), Height = 37 };
+            for (int i = 0; i < keys.Length; i++)
             {
-                thumbs.Children.Add(StageThumb(image, BookShape.Wide, book?.Find("background", image.Value)));
+                var field = row.Find(keys[i])!;
+                var old = snapshot.Previous(row)?.Find(field.Label);
+                bool changed = snapshot.Changed(row, field);
+                string value = field.Value;
+                string tip = changed && old != null && old.Value != value ? $"{old.Value} → {value}" : value;
+                var name = SlotText(field.Label, Palette.Dim, 11);
+                var text = SlotText(value, changed ? Palette.PickedEdge : Palette.Strong, 12);
+                var cell = new StackPanel { Margin = new Thickness(4, 0), Children = { name, text } };
+                var button = edit(field, cell, $"{field.Label} · {tip}\n{field.Command} 편집");
+                button.BorderThickness = new Thickness(i == 0 ? 0 : 1, 1, 0, 0);
+                button.BorderBrush = Palette.Line;
+                Put(grid, i, button);
             }
-            DockPanel.SetDock(thumbs, Dock.Left);
-            content.Children.Add(thumbs);
+            area.Children.Add(grid);
         }
-        content.Children.Add(values);
-        body.Children.Add(content);
-        Border card = new()
+
+        if (camera)
         {
-            BorderThickness = new Thickness(1), BorderBrush = Palette.Line, Background = Palette.Panel,
-            CornerRadius = new CornerRadius(5), Padding = new Thickness(9, 6), Child = body,
-        };
-        if (!removed && ShownOutline?.Editable == true) card.ContextMenu = new ContextMenu { ItemsSource = StageActions(row).ToList() };
-        return card;
+            Group("*,*,*", "달리", "줌", "롤");
+            Group("*,*,*", "트랙", "팬", "초점");
+        }
+        else Group("1.8*,2*,*,0.8*,1.2*", "배경", "위치", "크기", "깊이", "불투명도");
+        return area;
     }
 
     private IEnumerable<MenuItem> StageActions(StageRow row)
@@ -143,84 +158,6 @@ public partial class MainWindow
             choice.Click += (_, _) => AddOnObject(row, command, [row.Slot!]);
             yield return choice;
         }
-    }
-
-    private Button StageThumb(StageProperty field, BookShape shape, BookItem? item)
-    {
-        var (width, height) = PictureLayout.Box(shape);
-        var button = SmallButton($"{field.Label}\n{field.Value}");
-        button.Width = width + 4;
-        button.Height = height + 4;
-        button.Padding = new Thickness(1);
-        button.IsEnabled = ShownOutline?.Editable == true;
-        if (item?.File is { } file)
-        {
-            var image = new Image { Width = width, Height = height, Stretch = Stretch.Uniform };
-            var crop = shape == BookShape.Face && item.Width > 0 ? PictureLayout.FaceCrop(item.Width, item.Height) : ((int, int, int)?)null;
-            Thumbs.Load(image, file, PictureLayout.DecodeWidth(shape, item.Width, item.Height), crop, item.Width);
-            button.Content = image;
-        }
-        else
-        {
-            button.Content = StageText(field.Label, Palette.Dim, 11);
-        }
-        ToolTip.SetTip(button, $"{field.Label} {field.Value} · 선택 시점에서 편집");
-        button.Click += (_, _) => EditObject(field, button);
-        return button;
-    }
-
-    private Grid StagePropertyRow(StageProperty field, StageProperty? old, bool changed)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("68,*,57"), ColumnSpacing = 3 };
-        grid.Children.Add(StageText(field.Label, Palette.Dim, 11));
-        var value = new WrapPanel { ItemSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        if (changed && old != null && old.Value != field.Value)
-        {
-            value.Children.Add(StageText(old.Value + " →", Palette.Faint, 11));
-        }
-        var text = StageText(field.Value, changed ? Palette.PickedEdge : Palette.Strong);
-        if (changed) text.FontWeight = FontWeight.SemiBold;
-        value.Children.Add(text);
-        var add = new Button
-        {
-            Content = value, Classes = { "link" }, HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(0, 2),
-            IsEnabled = field.Command.Length > 0 && ShownOutline?.Editable == true,
-        };
-        string hint = field.Command switch
-        {
-            "place" => "기본 위치를 지정합니다. 누적 이동은 유지됩니다.",
-            "bg_move" => "현재 배경 위치에서 움직일 거리를 지정합니다.",
-            "move_reset" => "누적 이동을 초기화합니다.",
-            "focus_scale" => "포커스 배율입니다. 깊이와 연기 배율은 별도로 적용됩니다.",
-            _ => field.Label,
-        };
-        if (field.Command.Length > 0) ToolTip.SetTip(add, $"{hint}\n현재 줄에 {field.Command} 추가 · {AddLinkTarget()}");
-        add.Click += (_, _) => EditObject(field, add);
-        Grid.SetColumn(add, 1);
-        grid.Children.Add(add);
-
-        if (!field.HasSource)
-        {
-            var neutral = StageText("기본", Palette.Faint, 11);
-            neutral.HorizontalAlignment = HorizontalAlignment.Center;
-            Grid.SetColumn(neutral, 2);
-            grid.Children.Add(neutral);
-            return grid;
-        }
-        var source = Library?.StoryLines.FirstOrDefault(p => ReferenceEquals(p.Line.Read, field.Source));
-        if (source != null)
-        {
-            string label = (source.Index + 1).ToString("D3");
-            var jump = SmallButton(source.Episode == Episode ? label : $"↖ {label}");
-            jump.HorizontalAlignment = HorizontalAlignment.Stretch;
-            jump.Padding = new Thickness(2, 1);
-            ToolTip.SetTip(jump, $"{field.Label} · {source.Episode.Title} · {label}줄로 이동\n{field.Change.Name} {string.Join(" ", field.Change.Args)}");
-            jump.Click += (_, _) => JumpToChange(source, field);
-            Grid.SetColumn(jump, 2);
-            grid.Children.Add(jump);
-        }
-        return grid;
     }
 
     internal bool AddStageProperty(StageProperty field) => EditObject(field, null);
