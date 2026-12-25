@@ -103,12 +103,13 @@ public sealed class MotionLibrary
 
         Dictionary<string, MotionEntry> motions = new(StringComparer.Ordinal);
 
-        // 연출 층 폴더면 게임 쪽 모션 파일을 먼저 읽는다 — 짝의 설정(compose.json)이 적은 것, 프로젝트 안에서 적지 않았으면 game/에서 찾은 것
-        // (ComposeSettings.MotionFiles). 몸짓은 모션 툴이 쓰는 파일에 있다(K9).
         // 게임 쪽 파일끼리 이름이 겹치면 앞의 파일의 것을 둔다 — 게임이 그렇게 읽는다(런타임 MotionLibrary.With. 겹치는 것은 거기서 오류다).
         List<(string Path, MotionSource Source, bool KeepFirst)> files = [.. GameMotionFiles(scriptPath).Select(p => (p, MotionSource.Shared, true))];
-        files.Add((SharedPath(scriptPath), MotionSource.Shared, false));
-        files.Add((EpisodePath(scriptPath), MotionSource.Episode, false));
+        if (ProjectFolder.Find(scriptPath) == null)
+        {
+            files.Add((SharedPath(scriptPath), MotionSource.Shared, false));
+            files.Add((EpisodePath(scriptPath), MotionSource.Episode, false));
+        }
 
         foreach ((string path, MotionSource source, bool keepFirst) in files)
         {
@@ -152,7 +153,7 @@ public sealed class MotionLibrary
 
         try
         {
-            return ComposeSettings.Load(folder)?.MotionFiles(folder) ?? [];
+            return ComposeSettings.Load(folder) is { } paths ? ProjectFolder.MotionFiles(paths.Project) : [];
         }
         catch (InvalidDataException)
         {

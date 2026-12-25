@@ -9,50 +9,26 @@ public static partial class StCli
 {
     // ── 합치기 (K8 I2) ──────────────────────────────────────────────────────
 
-    private const string ComposeUsage = "st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force] [--dry-run]";
+    private const string ComposeUsage = "st compose <연출 층 폴더> [--dry-run]";
 
     private static int Compose(Arguments parsed, StageCommandSpecTable specs, TextWriter stdout, TextWriter stderr)
     {
         parsed.Expect(1, ComposeUsage);
         string folder = Path.GetFullPath(parsed.Positional[0]);
 
-        if (!Directory.Exists(folder))
-        {
-            throw new DirectoryNotFoundException($"연출 층 폴더가 없다 — {folder}");
-        }
-
-        // 프로젝트 안의 연출 층은 설정 파일이 없어도 선다 — 게임 폴더는 프로젝트의 game/story/<이야기>다(적지 않는다).
-        ComposeSettings? saved = ComposeSettings.Load(folder);
-
-        if (saved is null && parsed.Out is null)
-        {
-            throw new UsageException(
-                $"{ComposeSettings.FileName}이 없다 — 처음에는 --out <게임 폴더>를 준다(--dialogue를 적지 않으면 {ComposeSettings.DefaultDialogue}). "
-                + "프로젝트 안의 연출 층(<프로젝트>/stories/<이야기>/staging)이면 없어도 된다");
-        }
-
-        // 선택지로 준 짝은 이번에 쓰고 설정에 적는다 — 상대 경로로.
-        ComposeSettings settings = new(
-            parsed.Dialogue is null ? saved?.Dialogue ?? ComposeSettings.DefaultDialogue : ComposeSettings.Relative(folder, parsed.Dialogue),
-            parsed.Out is null ? saved!.Out : ComposeSettings.Relative(folder, parsed.Out),
-            saved?.Motions);
-
-        ComposeOutcome outcome = ComposeFolder.Run(folder, settings, parsed.Force, parsed.DryRun, specs);
+        var settings = ComposeSettings.Load(folder) ?? throw new InvalidDataException("story/staging 경로를 확인하세요.");
+        ComposeOutcome outcome = ComposeFolder.Run(folder, settings, parsed.DryRun, specs);
         ComposeResult result = outcome.Result;
-
-        if (result.Ok && !parsed.DryRun && settings != saved)
-        {
-            settings.Save(folder);
-        }
 
         if (parsed.Json)
         {
             stdout.WriteLine(JsonSerializer.Serialize(
                 new
                 {
+                    owner = !result.Ok || outcome.Held ? null : outcome.Scenes == 0 ? "Director" : "Tools",
                     staging = folder,
-                    dialogue = settings.DialogueFolder(folder),
-                    @out = settings.GameFolder(folder),
+                    dialogue = settings.Dialogue,
+                    @out = settings.Game,
                     scenes = outcome.Scenes,
                     lines = outcome.Lines,
                     dryRun = outcome.DryRun,
@@ -75,8 +51,8 @@ public static partial class StCli
         else if (result.Ok)
         {
             stdout.WriteLine($"# 합치기 — {folder}{(outcome.DryRun ? " (dry-run — 쓰지 않았다)" : string.Empty)}");
-            stdout.WriteLine($"대사 층  {settings.DialogueFolder(folder)} — 장면 {outcome.Scenes} · 줄 {outcome.Lines}");
-            stdout.WriteLine($"게임     {settings.GameFolder(folder)}");
+            stdout.WriteLine($"대사 층  {settings.Dialogue} — 장면 {outcome.Scenes} · 줄 {outcome.Lines}");
+            stdout.WriteLine($"게임     {settings.Game}");
             stdout.WriteLine(string.Join(" · ", Enum.GetValues<LineNoteKind>().Select(k => $"{NoteName(k)} {result.Notes.Count(n => n.Kind == k)}")));
 
             foreach (LineNote note in result.Notes)
@@ -109,7 +85,7 @@ public static partial class StCli
 
         foreach (ComposeFileNote held in outcome.Files.Where(f => f.Change == FileChange.Held))
         {
-            stderr.WriteLine($"멈춤: {held.Name} — {held.Reason}. 대사는 디렉터에서, 연출은 이 툴에서 고친다. 덮으려면 --force");
+            stderr.WriteLine($"멈춤: {held.Name} — {held.Reason}. 대사는 디렉터에서, 연출은 이 툴에서 고친다");
         }
 
         return result.Ok && !outcome.Held ? 0 : 1;

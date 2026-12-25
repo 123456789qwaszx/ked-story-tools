@@ -66,30 +66,21 @@ public sealed class SceneSlotTests : IDisposable
     }
 
     [Fact]
-    public void LiveExportSeedsOnlyNewSceneOnce()
+    public void UnstagedSceneKeepsDialogueWithoutSlots()
     {
-        var dialogue = Directory.CreateDirectory(Path.Combine(_root, "exported", "yarn")).FullName;
-        var staging = Directory.CreateDirectory(Path.Combine(_root, "staging")).FullName;
-        Directory.CreateDirectory(Path.Combine(_root, "game"));
-        new ComposeSettings("../exported/yarn", "../game").Save(staging);
-        File.WriteAllText(Path.Combine(dialogue, "a.yarn"), "title: A\n---\n기존 #line:a\n===\n");
-        var session = EditSession.Open(staging);
+        L08Project.Create(_root, "A");
+        var paths = ComposeSettings.FromRoot(_root);
+        Directory.CreateDirectory(paths.Dialogue);
+        File.WriteAllText(Path.Combine(paths.Dialogue, "a.yarn"), "title: A\n---\n기존 #line:a\n===\n");
+        paths.BeginStaging();
+        var session = EditSession.Open(paths.Staging);
         session.NewSceneSlots = 5;
-        File.WriteAllText(Path.Combine(_root, "exported", "next.progression.json"),
-            """{"ChapterId":"new","StartEpisodeId":"B","Nodes":[{"EpisodeId":"B","SceneId":"room","DialogueEntryId":"B","NextOptions":[]}]}""");
-        File.WriteAllText(Path.Combine(dialogue, "b.yarn"), "title: B\n---\n신규 #line:b\n===\n");
-        Assert.True(session.Refresh());
-        string Read(string folder) => File.ReadAllText(Path.Combine(_root, folder, "b.yarn"));
-        Assert.True(Read("staging").Contains("slot s5", StringComparison.Ordinal), session.SlotNotice ?? session.ComposeProblem ?? Read("staging"));
-        Assert.Contains("slot s5", Read("game"));
-        Assert.DoesNotContain("slot", File.ReadAllText(Path.Combine(staging, "a.yarn")));
-        Assert.DoesNotContain("slot", Read(dialogue));
-        Assert.True(session.Undo());
-        Assert.DoesNotContain("slot", Read("game"));
+        L08Project.Script(_root, "A", "B");
+        string text = "title: B\n---\n신규 #line:b\n===\n";
+        File.WriteAllText(Path.Combine(paths.Dialogue, "b.yarn"), text);
         session.Refresh();
-        Assert.DoesNotContain("slot", Read("staging"));
-        Assert.True(session.Redo());
-        Assert.Contains("slot s5", Read("game"));
+        Assert.Equal(text, File.ReadAllText(Path.Combine(paths.Game, "b.yarn")));
+        Assert.False(File.Exists(Path.Combine(paths.Staging, "b.yarn")));
     }
 
     [Fact]

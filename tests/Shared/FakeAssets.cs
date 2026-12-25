@@ -14,7 +14,7 @@ internal static class FakeAssets
     public static string Project(string prefix)
     {
         string root = Directory.CreateTempSubdirectory(prefix).FullName;
-        File.WriteAllText(Path.Combine(root, "ked-project.json"), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
+        L08Project.Create(root);
         return root;
     }
 

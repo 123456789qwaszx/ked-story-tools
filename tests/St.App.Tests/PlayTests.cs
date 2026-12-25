@@ -51,14 +51,14 @@ public partial class PlayTests
 
     private sealed record Story(string Root, string DialogueFile, string Staging)
     {
-        public string GameFile => Path.Combine(Root, "game", "story", "eunseol", Scene);
+        public string GameFile => Path.Combine(Root, "game", "script", Scene);
 
         public string RequestFile => Path.Combine(Root, PlayerLink.RequestFileName);
 
         public string? RequestedLine()
         {
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(RequestFile));
-            return document.RootElement.GetProperty("line").GetString();
+            return document.RootElement.GetProperty("previewLine").GetString();
         }
     }
 
@@ -66,8 +66,8 @@ public partial class PlayTests
     private static MainWindow Open(out Story story, out FakeOutside outside, bool project = true, string script = Dialogue)
     {
         string root = Directory.CreateTempSubdirectory("st-play-ui-").FullName;
-        string dialogue = Path.Combine(root, "stories", "eunseol", "exported", "yarn");
-        story = new Story(root, Path.Combine(dialogue, Scene), Path.Combine(root, "stories", "eunseol", "staging"));
+        string dialogue = Path.Combine(root, "story", "exported", "yarn");
+        story = new Story(root, Path.Combine(dialogue, Scene), Path.Combine(root, "story", "staging"));
         Directory.CreateDirectory(dialogue);
         Directory.CreateDirectory(story.Staging);
         File.WriteAllText(story.DialogueFile, script);
@@ -75,7 +75,7 @@ public partial class PlayTests
 
         if (project)
         {
-            File.WriteAllText(Path.Combine(root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
+            L08Project.Create(root);
         }
 
         outside = new FakeOutside();
@@ -99,7 +99,7 @@ public partial class PlayTests
             // 고른 줄이 없다 — 지금 에피소드의 첫 줄에서 켠다.
             PlayResult? started = window.Play();
             Assert.Equal(PlayOutcome.Started, started!.Outcome);
-            Assert.Equal(new[] { "--project", story.Root, "--line", "line:ln_a1" }, Assert.Single(outside.Started));
+            Assert.Equal(new[] { "--project", story.Root, "--ked-launch", "previewLine", "--preview-line", "line:ln_a1" }, Assert.Single(outside.Started));
             Assert.Equal("플레이어를 켰다 — line:ln_a1에서 시작한다", window.StatusLine);
 
             // 켜졌다 — 줄을 고르고 F6을 누르면 그 줄로 보낸다(글 칸에 적는 중에도 듣는다).
@@ -122,7 +122,7 @@ public partial class PlayTests
             outside.Player = null;
 
             Assert.Equal(PlayOutcome.NoPlayer, window.Play()!.Outcome);
-            Assert.StartsWith("플레이어를 찾지 못했다 — 플레이어(KedPlayer.exe)를 한 번 켜면 자리를 안다", window.StatusLine);
+            Assert.StartsWith("플레이어를 찾지 못했다 —", window.StatusLine);
             Assert.Empty(outside.Started);
             Assert.False(File.Exists(story.RequestFile));
         });
@@ -180,8 +180,8 @@ public partial class PlayTests
             Assert.Empty(window.StepLines);
 
             Assert.Equal(PlayOutcome.Started, window.Play()!.Outcome);
-            Assert.Equal(new[] { "--project", story.Root, "--story", "eunseol" }, Assert.Single(outside.Started));
-            Assert.Equal("플레이어를 켰다 — 이야기 eunseol의 처음부터 튼다", window.StatusLine);
+            Assert.Equal(new[] { "--project", story.Root, "--ked-launch", "previewStart" }, Assert.Single(outside.Started));
+            Assert.Equal("플레이어를 켰다 — 기본 진입점부터 튼다", window.StatusLine);
         });
     }
     [Fact]

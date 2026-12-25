@@ -27,7 +27,7 @@ public class LayeredSessionTests
     private static Story Make()
     {
         string root = Directory.CreateTempSubdirectory("st-layers-").FullName;
-        Story story = new(Path.Combine(root, "story", "exported", "yarn"), Path.Combine(root, "story", "staging"), Path.Combine(root, "game"));
+        Story story = new(Path.Combine(root, "story", "exported", "yarn"), Path.Combine(root, "story", "staging"), Path.Combine(root, "game", "script"));
         Directory.CreateDirectory(story.Dialogue);
         Directory.CreateDirectory(story.Staging);
         Directory.CreateDirectory(story.Game);
@@ -41,7 +41,7 @@ public class LayeredSessionTests
 
         File.WriteAllText(story.DialogueFile, ComposeTests.Dialogue);
         File.WriteAllText(story.StagingFile, ComposeTests.Staging);
-        new ComposeSettings(ComposeSettings.DefaultDialogue, "../../game").Save(story.Staging);
+        L08Project.Create(root);
         return story;
     }
 
@@ -68,7 +68,7 @@ public class LayeredSessionTests
     public void 층이_없는_폴더는_합치지_않는다()
     {
         Story story = Make();
-        File.Delete(Path.Combine(story.Staging, ComposeSettings.FileName));
+        File.Delete(Path.Combine(story.Staging, "../..", ProjectFolder.FileName));
 
         EditSession session = EditSession.Open(story.Staging);
 
@@ -127,7 +127,7 @@ public class LayeredSessionTests
     }
 
     [Fact]
-    public void 새_줄은_연출_층에_들어와_바로_고칠_수_있고_지운_줄은_보관소로_가_목록에서_빠진다()
+    public void 없는_줄_참조는_보관하지_않고_거부한다()
     {
         Story story = Make();
         EditSession session = EditSession.Open(story.Staging);
@@ -135,16 +135,9 @@ public class LayeredSessionTests
         File.WriteAllText(story.DialogueFile, ComposeTests.Dialogue.Replace(
             "가람: 잘 부탁드립니다, 정말로요. #line:ln_a2\n", "가람: 저는 가람이라고 해요. #line:ln_a3\n"));
 
-        Assert.True(session.Refresh());
-        Assert.Equal(new string?[] { "ln_a1", "ln_a3" }, Lines(session).Select(l => l.Id));
-        Assert.True(File.Exists(story.RetiredFile));
-
-        // 보관소는 대본이 아니다 — 읽는 파일은 장면 하나뿐이다.
-        Assert.Single(session.Library.Files);
-
-        EditOutcome added = session.Apply(story.StagingFile, new AddCommand("line:ln_a3", "start", "face", ["s1", "03"]));
-        Assert.True(added.Changed, added.Error);
-        Assert.Contains("<<at start face s1 03>>\n가람: 저는 가람이라고 해요. #line:ln_a3\n", File.ReadAllText(story.GameFile));
+        session.Refresh();
+        Assert.Contains("ln_a2", session.ComposeProblem);
+        Assert.False(File.Exists(story.RetiredFile));
     }
 
     [Fact]
@@ -167,11 +160,11 @@ public class LayeredSessionTests
     public void 짝의_폴더가_없어도_연출_층은_열리고_까닭을_든다()
     {
         Story story = Make();
-        Directory.Delete(story.Game);
+        File.Delete(Path.Combine(story.Game, "index.json"));
 
         EditSession session = EditSession.Open(story.Staging);
 
-        Assert.Contains("게임 폴더가 없다", session.ComposeProblem);
+        Assert.Contains("index.json", session.ComposeProblem);
         Assert.Equal(2, Lines(session).Count());
     }
 
@@ -265,10 +258,12 @@ public class LayeredSessionTests
         Story story = Make();
         EditSession session = EditSession.Open(story.Staging);
 
-        // 작가가 줄을 지우고 새 줄로 다시 썼다 — 줄 ID가 달라 연출이 저절로 돌아오지 않는다.
-        File.WriteAllText(story.DialogueFile, ComposeTests.Dialogue.Replace(
-            "가람: 잘 부탁드립니다, 정말로요. #line:ln_a2\n", "가람: 정말 잘 부탁드려요. #line:ln_b1\n"));
-        Assert.True(session.Refresh());
+        var archived = LayerComposer.Compose(new Dictionary<string, string> { [Scene] = ComposeTests.Dialogue.Replace("가람: 잘 부탁드립니다, 정말로요. #line:ln_a2", "가람: 정말 잘 부탁드려요. #line:ln_b1") },
+            new Dictionary<string, string> { [Scene] = ComposeTests.Staging }, new Dictionary<string, string>());
+        File.WriteAllText(story.RetiredFile, archived.Retired.Single().Value);
+        File.WriteAllText(story.StagingFile, archived.Staging[Scene]);
+        File.WriteAllText(story.DialogueFile, ComposeTests.Dialogue.Replace("가람: 잘 부탁드립니다, 정말로요. #line:ln_a2", "가람: 정말 잘 부탁드려요. #line:ln_b1"));
+        session = EditSession.Open(story.Staging);
 
         EditSession.ShelfEntry entry = Assert.Single(session.Shelved());
         Assert.Equal("line:ln_a2", entry.Line.LineId);

@@ -3,26 +3,10 @@ using System.Diagnostics;
 namespace St.Authoring.Playing;
 
 /// <summary>
-/// 진짜 바깥(런타임 docs/PLAN_player.md §5.5) — 잠금 파일을 쓰기로 열어 보고, PC의 한 곳에 적힌 자리를 읽고, 프로세스를 켠다.
+/// 실행 중인 프로젝트별 Player를 확인한다. 독립 실행에서는 Launcher가 먼저 실행해야 한다.
 /// </summary>
 public sealed class PlayerOutside : IPlayerOutside
 {
-    /// <summary>플레이어가 켜질 때마다 제 실행 파일의 절대 경로 한 줄을 적는 파일.</summary>
-    public const string LocationFileName = "player.txt";
-
-    private readonly string _programsFolder;
-
-    public PlayerOutside() : this(DefaultProgramsFolder())
-    {
-    }
-
-    /// <param name="programsFolder">자리를 적어 두는 폴더 — 테스트가 지어낸 폴더를 준다.</param>
-    public PlayerOutside(string programsFolder)
-    {
-        ArgumentNullException.ThrowIfNull(programsFolder);
-        _programsFolder = programsFolder;
-    }
-
     /// <summary>프로그램마다 제 자리를 적는 곳 — <c>%LOCALAPPDATA%\Ked\programs</c>.</summary>
     public static string DefaultProgramsFolder()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Ked", "programs");
@@ -52,42 +36,11 @@ public sealed class PlayerOutside : IPlayerOutside
         }
     }
 
-    /// <summary>적힌 자리 — 앞뒤 공백을 걷는다. 파일이 없거나 그 자리에 실행 파일이 없으면 찾지 못한 것이다.</summary>
+    // 독립 실행에서는 고정 템플릿과 실행 파일의 일치 여부를 검증할 수 없다.
     public string? FindPlayer(out string why)
     {
-        string file = Path.Combine(_programsFolder, LocationFileName);
-        string written;
-
-        try
-        {
-            if (!File.Exists(file))
-            {
-                why = $"{file}이 없다";
-                return null;
-            }
-
-            written = File.ReadAllText(file).Trim();
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            why = $"{file}을 읽지 못했다 — {exception.Message}";
-            return null;
-        }
-
-        if (written.Length == 0)
-        {
-            why = $"{file}이 비어 있다";
-            return null;
-        }
-
-        if (!File.Exists(written))
-        {
-            why = $"적힌 자리에 실행 파일이 없다 — {written}";
-            return null;
-        }
-
-        why = string.Empty;
-        return written;
+        why = "Launcher에서 이 프로젝트의 Player를 먼저 실행하세요.";
+        return null;
     }
 
     public IStartedPlayer Start(string executable, IReadOnlyList<string> arguments)

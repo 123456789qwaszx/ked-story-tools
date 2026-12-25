@@ -110,8 +110,11 @@ public class ReviewTests
                 window.SetTimelineHeight(540);
                 NarrowTests.Settle(window);
                 Assert.Contains(window.ShownStage, r => r.Find("표정")?.Value == "04");
-                var link = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "↖ 002");
-                Click(window, link);
+                var link = window.GetVisualDescendants().OfType<Button>()
+                    .SelectMany(b => b.ContextMenu?.Items.OfType<MenuItem>() ?? [])
+                    .Single(m => m.Header is string label && label.Contains("002줄 · face"));
+                link.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                NarrowTests.Settle(window);
                 Assert.Equal("b", window.SelectedLine?.Id);
                 Assert.Equal("b/start/expression/0", window.PickedCommand?.ToString());
                 Assert.Equal(Script, File.ReadAllText(path));

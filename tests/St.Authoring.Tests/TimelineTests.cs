@@ -148,28 +148,19 @@ public class TimelineTests
     public void 연출_층_폴더는_짝의_설정이_적은_게임_쪽_모션_파일을_읽는다()
     {
         string root = Directory.CreateTempSubdirectory("st-layer-motions-").FullName;
-        string staging = Path.Combine(root, "staging");
+        L08Project.Create(root);
+        string staging = Path.Combine(root, "story", "staging");
         string game = Path.Combine(root, "game");
         Directory.CreateDirectory(staging);
         Directory.CreateDirectory(game);
-        File.WriteAllText(Path.Combine(game, "gestures.motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "g02_nod", "duration": 0.5 } ] }""");
-        File.WriteAllText(Path.Combine(game, "story.motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "ep_a001_s1", "duration": 0.7 } ] }""");
-
-        new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story", ["../game/gestures.motions.json", "../game/story.motions.json", "../game/none.json"]).Save(staging);
-
-        ComposeSettings read = ComposeSettings.Load(staging)!;
-        Assert.Equal(3, read.Motions!.Count);
-        Assert.Equal(Path.Combine(game, "gestures.motions.json"), read.MotionFiles(staging)[0]);
+        File.WriteAllText(Path.Combine(game, "motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "g02_nod", "duration": 0.5 } ] }""");
+        File.WriteAllText(Path.Combine(game, "script/story.motions.json"), """{ "schema": "motions/2", "motions": [ { "name": "ep_a001_s1", "duration": 0.7 } ] }""");
 
         MotionLibrary motions = MotionLibrary.Load(Path.Combine(staging, "ep01.yarn"));
         Assert.Equal(2, motions.Count);
         Assert.Equal(0.5f, motions.Find("g02_nod")!.Clip.Duration, 3);
         Assert.Equal(MotionSource.Shared, motions.Find("ep_a001_s1")!.Source);
 
-        // 적지 않은 설정은 전과 같은 글로 쓰인다 — 모션 칸이 생기지 않는다.
-        new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story").Save(staging);
-        Assert.DoesNotContain("motions", File.ReadAllText(Path.Combine(staging, ComposeSettings.FileName)));
-        Assert.Equal(new ComposeSettings(ComposeSettings.DefaultDialogue, "../game/story"), ComposeSettings.Load(staging));
     }
 
     [Fact]

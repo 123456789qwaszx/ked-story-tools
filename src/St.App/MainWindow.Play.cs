@@ -131,7 +131,7 @@ public partial class MainWindow
         {
             { Read.LineId: { } lineId } => _player.PlayLine(_session.Root, lineId),
             { } => new PlayResult(PlayOutcome.NoTarget, "이 줄에는 줄 ID(#line:)가 없어 플레이어가 찾지 못한다"),
-            null when ProjectFolder.StoryOf(_session.Root) is { } story => _player.PlayStory(_session.Root, story.Story),
+            null when _session.Layers != null => _player.PreviewStart(_session.Root),
             null => new PlayResult(PlayOutcome.NoTarget, "틀 줄이 없다"),
         };
 

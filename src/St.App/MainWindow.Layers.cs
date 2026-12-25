@@ -13,7 +13,7 @@ namespace St.App;
 /// <summary>
 /// 층의 할 일(K8 I4 — docs/PLAN.md §2.5 C7) — 연출 층 폴더를 열었을 때만 선다.
 /// 줄의 딱지(다시 볼 것 · 박자 다시 놓을 것 · 연출 없음 — 위쪽의 줄 목록 · 찾은 줄)와 그것으로 거르는 "할 일"(「거르기 ▾」 — §2.23),
-/// 고른 줄의 옛 글과 새 글 · 「확인」, 손으로 고친 게임 yarn의 「덮어쓰기」(C6 — 위쪽의 경고 띠와 ☰). 상태는 파일에 적지 않는다 — 두 층을 견주어 나온다(<see cref="EditSession.StateOf"/>).
+/// 고른 줄의 옛 글과 새 글 · 「확인」, 손으로 고친 게임 yarn의 변경 경고. 상태는 파일에 적지 않는다 — 두 층을 견주어 나온다(<see cref="EditSession.StateOf"/>).
 /// </summary>
 public partial class MainWindow
 {
@@ -40,7 +40,6 @@ public partial class MainWindow
     private readonly Dictionary<Todo, (ToggleButton Button, TextBlock Text)> _todoButtons = [];
     private readonly WrapPanel _todoRow = new() { Orientation = Orientation.Horizontal, ItemSpacing = 4, LineSpacing = 4, IsVisible = false };
     private readonly TextBlock _heldText = new() { FontSize = 12, Foreground = Palette.Warning, TextWrapping = TextWrapping.Wrap };
-    private readonly Button _overwrite = new() { Classes = { "compact", "danger" }, Content = "덮어쓰기", HorizontalAlignment = HorizontalAlignment.Left };
     private readonly StackPanel _heldBar = new() { IsVisible = false };
 
     /// <summary>"할 일" 필터에서 켜진 것 — 하나라도 켜면 Space · R · 찾기가 그 할 일이 있는 줄만 밟는다.</summary>
@@ -55,8 +54,6 @@ public partial class MainWindow
     /// <summary>"할 일" 필터가 서 있는가 — 연출 층을 열었을 때만.</summary>
     internal bool TodoShown => _todoRow.IsVisible;
 
-    /// <summary>덮어쓰기 단추가 서 있는가 — 손으로 고친 게임 yarn에 쓰지 못했을 때만.</summary>
-    internal bool OverwriteShown => _heldBar.IsVisible && _overwrite.IsVisible;
 
     /// <summary>"할 일" 단추의 줄 — 「거르기 ▾」에 든다.</summary>
     private Control BuildTodoControls()
@@ -73,16 +70,13 @@ public partial class MainWindow
         return _todoRow;
     }
 
-    /// <summary>손으로 고친 게임 yarn에 쓰지 못했을 때의 경고 띠 — 위쪽의 자리 막대 밑에 선다. 「덮어쓰기」는 ☰에도 있다.</summary>
+    /// <summary>손으로 고친 게임 yarn에 쓰지 못했을 때의 경고 띠 — 위쪽의 자리 막대 밑에 선다.</summary>
     private Control BuildHeldBar()
     {
-        _overwrite.Click += (_, _) => OverwriteGame();
-        _overwrite.Margin = new Thickness(8, 0, 0, 0);
         _heldBar.Orientation = Orientation.Horizontal;
         _heldBar.Margin = new Thickness(0, 6, 0, 0);
         _heldText.VerticalAlignment = VerticalAlignment.Center;
         _heldBar.Children.Add(_heldText);
-        _heldBar.Children.Add(_overwrite);
         return _heldBar;
     }
 
@@ -121,7 +115,6 @@ public partial class MainWindow
 
         _heldBar.IsVisible = _session?.ComposeProblem is not null;
         _heldText.Text = _session?.ComposeProblem;
-        _overwrite.IsVisible = _session?.Composed?.Held == true;
     }
 
     /// <summary>줄 목록의 딱지.</summary>
@@ -248,20 +241,6 @@ public partial class MainWindow
             ? "확인했다 — 말 도중의 박자는 줄 끝에 남았다 · 되돌리기 Ctrl+Z"
             : "확인했다 — 연출 층의 대사를 새 글로 갈았다 · 되돌리기 Ctrl+Z";
         return true;
-    }
-
-    /// <summary>손으로 고친 게임 yarn을 덮어 다시 합친다(C6). 다 들어갔으면 true.</summary>
-    internal bool OverwriteGame()
-    {
-        if (_session?.Layers is null)
-        {
-            return false;
-        }
-
-        bool done = _session.Overwrite();
-        ReloadKeepingSelection();
-        _status.Text = done ? "게임 yarn을 덮어썼다 — 손으로 고친 것은 사라졌다" : _session.ComposeProblem ?? string.Empty;
-        return done;
     }
 
     // ── 보관소 (K8 I6 · C3) ─────────────────────────────────────────────────

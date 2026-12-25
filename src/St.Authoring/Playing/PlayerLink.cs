@@ -18,7 +18,7 @@ public interface IStartedPlayer
 /// </summary>
 public interface IPlayerOutside
 {
-    /// <summary>그 프로젝트의 플레이어가 켜져 있는가 — <c>&lt;프로젝트&gt;/player.lock</c>을 누가 쥐고 있는가.</summary>
+    /// <summary>그 프로젝트의 플레이어가 켜져 있는가 — <c>&lt;프로젝트&gt;/.ked/player.lock</c>을 누가 쥐고 있는가.</summary>
     bool IsRunning(string project);
 
     /// <summary>플레이어 실행 파일의 자리. 모르면 null — <paramref name="why"/>에 까닭.</summary>
@@ -60,34 +60,18 @@ public sealed record PlayResult(PlayOutcome Outcome, string Message)
     public bool Ok => Outcome is PlayOutcome.Requested or PlayOutcome.Started;
 }
 
-/// <summary>
-/// <b>「재생」의 차례</b>(docs/PLAN.md §2.12 P-3 · 런타임 docs/PLAN_player.md §5.3 · §5.5) — 화면의 단추와 <c>st play</c>가 함께 부른다.
-///
-///   ① 고친 것은 이미 <c>game/</c>에 있다(이 툴은 고칠 때마다 쓴다)
-///   ② 잠금(<c>&lt;프로젝트&gt;/player.lock</c>)을 본다
-///   ③ 켜져 있으면 요청 파일(<c>&lt;프로젝트&gt;/player-request.json</c>)을 한 번에 바꿔 쓴다 — 플레이어는 고친 시각으로 알아챈다.
-///      같은 줄을 다시 보려면 다시 쓴다
-///   ④ 꺼져 있으면 자리(<c>%LOCALAPPDATA%\Ked\programs\player.txt</c>)를 읽어 <c>--project &lt;절대 경로&gt; --line &lt;줄 ID&gt;</c>로 켠다
-///   ⑤ 자리를 모르면 알린다 — 조용히 넘기지 않는다
-///
-/// <b>켜지는 중</b>: 플레이어는 켜지고 조금 뒤에야 잠금을 쥔다. 그 사이에 또 켜면 둘째가 "이미 켜져 있다"만 띄우고 남고, 켤 때 이미
-/// 있던 요청 파일은 플레이어가 따르지 않는다. 그래서 이 툴이 방금 켠 것이 아직 살아 있으면 아무것도 하지 않고 알린다.
-///
-/// 파일의 이름 · 자리 · 내용은 플레이어의 약속이다 — 여기서 바꾸지 않는다. 플레이어가 그 줄에 섰는지는 알 길이 없다(요청은
-/// 한쪽으로만 간다) — 못 간 까닭은 플레이어의 화면과 <c>player.log</c>에 남는다.
-/// </summary>
 public sealed class PlayerLink
 {
     /// <summary>켜져 있음의 표시 — 플레이어가 도는 동안 쥔다.</summary>
-    public const string LockFileName = "player.lock";
+    public const string LockFileName = ".ked/player.lock";
 
     /// <summary>플레이어에게 보내는 요청.</summary>
-    public const string RequestFileName = "player-request.json";
+    public const string RequestFileName = ".ked/player-request.json";
 
     public const string NotInProjectMessage = "프로젝트(ked-project.json이 있는 폴더) 안의 대본에서만 재생한다";
 
     private const string LineKey = "line";
-    private const string StoryKey = "story";
+
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -110,12 +94,7 @@ public sealed class PlayerLink
         return Play(folder, LineKey, lineId, lineId);
     }
 
-    /// <summary>그 이야기(<c>game/story/&lt;이야기&gt;</c>)의 첫 챕터를 처음부터 튼다 — 틀 줄이 없을 때.</summary>
-    public PlayResult PlayStory(string folder, string story)
-    {
-        ArgumentNullException.ThrowIfNull(story);
-        return Play(folder, StoryKey, story, $"이야기 {story}의 처음");
-    }
+    public PlayResult PreviewStart(string folder) => Play(folder, "previewStart", "", "기본 진입점");
 
     /// <summary>연결할 Player만 준비한다. 구버전에서도 일반 회차를 시작하거나 요청 파일을 쓰지 않는다.</summary>
     public PlayResult PreparePreview(string folder) => Play(folder, null, "", "");
@@ -129,6 +108,11 @@ public sealed class PlayerLink
             return new PlayResult(PlayOutcome.NotInProject, NotInProjectMessage);
         }
 
+        try { ProjectFolder.Require(project); ProjectFolder.Safe(project, ".ked", "player.lock"); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        { return new PlayResult(PlayOutcome.Failed, ex.Message); }
+
+        string intent = key switch { null => "studioHome", LineKey => "previewLine", _ => "previewStart" };
         if (_outside.IsRunning(project))
         {
             if (key is null)
@@ -138,11 +122,15 @@ public sealed class PlayerLink
 
             try
             {
+                string local = Directory.CreateDirectory(ProjectFolder.Safe(project, ".ked")).FullName;
+                ProjectFolder.Safe(local, "player-request.json");
+                ProjectFolder.Safe(local, "player-request.json.tmp");
+                string studioRequest = Guid.NewGuid().ToString("N");
                 AtomicFile.WriteAllText(
                     Path.Combine(project, RequestFileName),
-                    JsonSerializer.Serialize(new Dictionary<string, string> { [key] = value }, Json) + "\n");
+                    JsonSerializer.Serialize(key == LineKey ? new { studioRequest, kedLaunch = intent, previewLine = value } : (object)new { studioRequest, kedLaunch = intent }, Json) + "\n");
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 return new PlayResult(PlayOutcome.Failed, $"플레이어에 보내지 못했다 — {exception.Message}");
             }
@@ -161,13 +149,14 @@ public sealed class PlayerLink
         {
             return new PlayResult(
                 PlayOutcome.NoPlayer,
-                $"플레이어를 찾지 못했다 — 플레이어(KedPlayer.exe)를 한 번 켜면 자리를 안다({why})");
+                $"플레이어를 찾지 못했다 — {why}");
         }
 
         try
         {
-            _started = _outside.Start(executable, key is null
-                ? ["--project", project] : ["--project", project, "--" + key, value]);
+            _started = _outside.Start(executable, key == LineKey
+                ? ["--project", project, "--ked-launch", intent, "--preview-line", value]
+                : ["--project", project, "--ked-launch", intent]);
             _startedProject = project;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or Win32Exception)

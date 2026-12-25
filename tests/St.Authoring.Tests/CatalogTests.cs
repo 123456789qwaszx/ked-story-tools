@@ -208,7 +208,7 @@ public class CatalogTests
 
         try
         {
-            string script = Path.Combine(project, "stories", "s1", "staging", "a.yarn");
+            string script = Path.Combine(project, "story", "staging", "a.yarn");
             IReadOnlyDictionary<string, IReadOnlyList<string>> names = ProjectPictures.NamesFor(script);
 
             // 키는 플레이어의 것 — 종류 폴더 아래의 경로 · 확장자 없음. PNG만. 인물은 폴더 이름. 그림이 없는 종류는 없다.

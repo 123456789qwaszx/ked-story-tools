@@ -23,7 +23,7 @@ public class ProjectBookTests : IDisposable
         }
     }
 
-    private string Script => Path.Combine(_root, "stories", "s1", "staging", "a.yarn");
+    private string Script => Path.Combine(_root, "story", "staging", "a.yarn");
 
     private ProjectBook Book() => ProjectBook.For(Script);
 

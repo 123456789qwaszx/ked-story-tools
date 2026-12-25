@@ -24,12 +24,6 @@ public static partial class StCli
 
         public string? Catalog { get; private set; }
 
-        public string? Dialogue { get; private set; }
-
-        public string? Out { get; private set; }
-
-        public bool Force { get; private set; }
-
         public int? Index { get; private set; }
 
         public bool Json { get; private set; }
@@ -63,16 +57,7 @@ public static partial class StCli
                     case "--clear":
                         parsed.Clear = true;
                         break;
-                    case "--force":
-                        parsed.Force = true;
-                        break;
                     case Utf8Option:
-                        break;   // 진입점(Program.Main)이 글을 쓰기 전에 이미 받았다 — 여기서는 모르는 선택지로 물리지만 않는다
-                    case "--dialogue":
-                        parsed.Dialogue = Value(args, ref i);
-                        break;
-                    case "--out":
-                        parsed.Out = Value(args, ref i);
                         break;
                     case "--line":
                         parsed.Line = Value(args, ref i);

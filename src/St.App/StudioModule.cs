@@ -16,7 +16,7 @@ public sealed class StudioModule : IModule<Control>, IStagingComposer
     public Tool Tool => Tool.Tools;
     public IView<Control> Open(Project project, Action<Change> notify, PlayerPort player)
     {
-        var folder = Path.Combine(project.StoryFolder, "staging");
+        var folder = ComposeSettings.FromRoot(project.Root).Staging;
         if (!Directory.Exists(folder)) throw new InvalidDataException("독립판에서 연출 층을 먼저 확인하세요.");
         var library = ScriptLibrary.Open(folder);
         if (library.Problems.Count != 0) throw new InvalidDataException(library.Problems[0]);
@@ -25,13 +25,9 @@ public sealed class StudioModule : IModule<Control>, IStagingComposer
 
     public Composition Compose(Project draft)
     {
-        string staging = Path.Combine(draft.StoryFolder, "staging");
-        var settings = ComposeSettings.Load(staging);
-        string game = Path.Combine(draft.Root, "game", "story", draft.Story!);
-        if (settings == null || settings.GameFolder(staging) != game ||
-            settings.DialogueFolder(staging) != Path.Combine(draft.StoryFolder, "exported", "yarn"))
-            throw new InvalidDataException("작품 안의 표준 합성 경로를 확인하세요.");
-
+        var settings = ComposeSettings.FromRoot(draft.Root);
+        string staging = settings.Staging;
+        string game = settings.Game;
         var plan = ComposeFolder.Run(staging, settings, dryRun: true, specs: StageCommandSpecTable.Default);
         if (!plan.Result.Ok) throw new InvalidDataException(plan.Result.Errors.First());
         if (plan.Result.Notes.FirstOrDefault(n => n.BeatsMoved) is { } lost)

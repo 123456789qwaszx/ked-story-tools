@@ -8,7 +8,7 @@ namespace St.Authoring.Tests;
 
 /// <summary>
 /// 대본이 부르는 재료의 목록(docs/PLAN.md §2.14 · docs/CLI.md 「재료의 목록」 — <c>st assets</c>). Story Assets가 이 목록을 폴더와 맞대 보므로
-/// 꼴(<c>st-assets/1</c>)이 두 저장소의 약속이다. 프로젝트 · 대본 · 이름은 지어낸 것이다.
+/// 꼴(<c>st-assets/2</c>)이 두 저장소의 약속이다. 프로젝트 · 대본 · 이름은 지어낸 것이다.
 /// </summary>
 public class ScriptAssetsTests
 {
@@ -41,8 +41,8 @@ public class ScriptAssetsTests
         public Project()
         {
             Root = Directory.CreateTempSubdirectory("st-assets-").FullName;
-            File.WriteAllText(Path.Combine(Root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
-            Write("game/story/moon/moon_01.yarn", Scene);
+            L08Project.Create(Root, "Moon_01");
+            Write("game/script/moon_01.yarn", Scene);
         }
 
         public string Root { get; }
@@ -66,16 +66,16 @@ public class ScriptAssetsTests
     }
 
     private static IReadOnlyList<AssetUse> Uses()
-        => ScriptAssets.UsesIn(Scene, "game/story/moon/moon_01.yarn", "moon", StageCommandSpecTable.Default);
+        => ScriptAssets.UsesIn(Scene, "game/script/moon_01.yarn", "moon_01", StageCommandSpecTable.Default);
 
     [Fact]
     public void 이름_칸의_목록으로_가르고_적힌_이름을_그대로_낸다()
     {
         IReadOnlyList<AssetUse> uses = Uses();
 
-        Assert.Contains(new AssetUse("background", "night_lane", "moon", "game/story/moon/moon_01.yarn", "mn01_001", "bg_spawn"), uses);
-        Assert.Contains(new AssetUse("character", "hana", "moon", "game/story/moon/moon_01.yarn", "mn01_001", "cast"), uses);
-        Assert.Contains(new AssetUse("character", "juno", "moon", "game/story/moon/moon_01.yarn", "mn01_001", "cast"), uses);
+        Assert.Contains(new AssetUse("background", "night_lane", "moon_01", "game/script/moon_01.yarn", "mn01_001", "bg_spawn"), uses);
+        Assert.Contains(new AssetUse("character", "hana", "moon_01", "game/script/moon_01.yarn", "mn01_001", "cast"), uses);
+        Assert.Contains(new AssetUse("character", "juno", "moon_01", "game/script/moon_01.yarn", "mn01_001", "cast"), uses);
 
         // 소리는 대본에 적힌 그대로다 — 대소문자도. 받는 쪽이 맞춘다.
         Assert.Contains(uses, u => u is { Catalog: "bgm", Name: "audio/Night_Theme", Line: "mn01_001" });
@@ -139,54 +139,18 @@ public class ScriptAssetsTests
     }
 
     [Fact]
-    public void 프로젝트의_game_story_아래만_읽고_이야기는_첫_폴더다()
+    public void OnlyValidatedPlaybackIsUsed()
     {
         Project project = new();
-        project.Write("game/story/moon/extra/side.yarn", "title: Side\n---\n<<at start bgm audio/side_theme>>\n가: 곁 #line:sd_001\n===\n");
-        project.Write("game/story/loose.yarn", "title: Loose\n---\n<<at start sfx audio/loose_hit>>\n가: 밖 #line:ls_001\n===\n");
-
-        // 연출 층 · game/ 바로 아래의 대본은 읽지 않는다 — 플레이어가 트는 이야기의 대본만이다.
-        project.Write("stories/moon/staging/moon_01.yarn", "title: Moon_01\n---\n<<at start bgm audio/staging_only>>\n가: 층 #line:mn01_001\n===\n");
-
-        AssetUses read = ScriptAssets.Read(Path.Combine(project.Root, "stories", "moon"), StageCommandSpecTable.Default)!;
-
-        Assert.Equal(project.Root, read.Project);
-        Assert.Equal(3, read.Scripts);
-        Assert.Empty(read.Problems);
-        Assert.Contains(read.Uses, u => u is { Name: "audio/side_theme", Story: "moon", File: "game/story/moon/extra/side.yarn" });
-        Assert.Contains(read.Uses, u => u is { Name: "audio/loose_hit", Story: null, File: "game/story/loose.yarn" });
-        Assert.DoesNotContain(read.Uses, u => u.Name == "audio/staging_only");
+        project.Write("game/script/extra/side.yarn", Scene);
+        project.Write("story/staging/moon_01.yarn", Scene);
+        Assert.Equal(1, ScriptAssets.Read(project.Root, StageCommandSpecTable.Default)!.Scripts);
+        project.WriteBytes("game/script/broken.yarn", [0xff, 0xfe]);
+        Assert.Equal(1, Run("assets", project.Root, "--json").Code);
     }
 
     [Fact]
-    public void 읽지_못한_대본은_problems에_적고_나머지는_낸다()
-    {
-        Project project = new();
-        project.WriteBytes("game/story/moon/broken.yarn", [0x74, 0x69, 0xFF, 0xFE, 0x0A]);   // UTF-8이 아니다
-
-        AssetUses read = ScriptAssets.Read(project.Root, StageCommandSpecTable.Default)!;
-
-        AssetUseProblem problem = Assert.Single(read.Problems);
-        Assert.Equal("game/story/moon/broken.yarn", problem.File);
-        Assert.Contains("UTF-8", problem.Why);
-        Assert.Contains(read.Uses, u => u.Name == "night_lane");
-    }
-
-    [Fact]
-    public void 대본이_없는_프로젝트는_빈_목록이고_프로젝트_밖은_null이다()
-    {
-        string empty = Directory.CreateTempSubdirectory("st-assets-empty-").FullName;
-        File.WriteAllText(Path.Combine(empty, ProjectFolder.FileName), "{}");
-
-        AssetUses read = ScriptAssets.Read(empty, StageCommandSpecTable.Default)!;
-        Assert.Empty(read.Uses);
-        Assert.Equal(0, read.Scripts);
-
-        Assert.Null(ScriptAssets.Read(Directory.CreateTempSubdirectory("st-assets-outside-").FullName, StageCommandSpecTable.Default));
-    }
-
-    [Fact]
-    public void json은_st_assets_1의_꼴이다()
+    public void json은_st_assets_2의_꼴이다()
     {
         Project project = new();
         (int code, string output, _) = Run("assets", project.Root, "--json");
@@ -195,15 +159,15 @@ public class ScriptAssetsTests
         using JsonDocument json = JsonDocument.Parse(output);
         JsonElement root = json.RootElement;
 
-        Assert.Equal("st-assets/1", root.GetProperty("format").GetString());
+        Assert.Equal("st-assets/2", root.GetProperty("format").GetString());
         Assert.Equal(project.Root, root.GetProperty("project").GetString());
         Assert.Equal(0, root.GetProperty("problems").GetArrayLength());
 
         JsonElement background = root.GetProperty("uses").EnumerateArray().First();
         Assert.Equal("background", background.GetProperty("catalog").GetString());
         Assert.Equal("night_lane", background.GetProperty("name").GetString());
-        Assert.Equal("moon", background.GetProperty("story").GetString());
-        Assert.Equal("game/story/moon/moon_01.yarn", background.GetProperty("file").GetString());
+        Assert.Equal("moon_01", background.GetProperty("scene").GetString());
+        Assert.Equal("game/script/moon_01.yarn", background.GetProperty("file").GetString());
         Assert.Equal("mn01_001", background.GetProperty("line").GetString());
         Assert.Equal("bg_spawn", background.GetProperty("command").GetString());
 
@@ -226,9 +190,9 @@ public class ScriptAssetsTests
         Assert.Equal(1, code);
         Assert.StartsWith("거절:", error);
         using JsonDocument json = JsonDocument.Parse(output);
-        Assert.Equal("st-assets/1", json.RootElement.GetProperty("format").GetString());
+        Assert.Equal("st-assets/2", json.RootElement.GetProperty("format").GetString());
         Assert.False(json.RootElement.GetProperty("ok").GetBoolean());
-        Assert.Contains("프로젝트 밖", json.RootElement.GetProperty("message").GetString());
+        Assert.Contains("ked-project.json", json.RootElement.GetProperty("message").GetString());
 
         Assert.Equal(1, Run("assets", outside).Code);
         Assert.Equal(2, Run("assets").Code);
@@ -243,15 +207,15 @@ public class ScriptAssetsTests
         Assert.Equal(0, code);
         Assert.Contains("대본 1개", output);
         Assert.Contains("종류", output);
-        Assert.Matches(@"background\s+night_lane\s+moon\s+mn01_001\s+bg_spawn", output);
-        Assert.Matches(@"face\s+07 \(hana · b\)\s+moon\s+mn01_002\s+face", output);
+        Assert.Matches(@"background\s+night_lane\s+moon_01\s+mn01_001\s+bg_spawn", output);
+        Assert.Matches(@"face\s+07 \(hana · b\)\s+moon_01\s+mn01_002\s+face", output);
     }
 
     [Fact]
     public void 대본을_고치지_않는다()
     {
         Project project = new();
-        string path = Path.Combine(project.Root, "game", "story", "moon", "moon_01.yarn");
+        string path = Path.Combine(project.Root, "game", "script", "moon_01.yarn");
         DateTime before = File.GetLastWriteTimeUtc(path);
 
         Run("assets", project.Root, "--json");

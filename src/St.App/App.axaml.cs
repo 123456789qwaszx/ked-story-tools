@@ -22,7 +22,14 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             // 켤 때 받은 경로가 있으면 그것을 연 채 뜬다(런처가 이야기를 골라 열 때 — docs/PLAN.md §2.13). 없으면 마지막에 연 것.
             var session = Ked.Workspace.WorkspaceWire.Take();
-            var path = StartPath(desktop.Args);
+            string? path;
+            try { path = StartPath(desktop.Args); }
+            catch (ArgumentException ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+                desktop.Shutdown(2);
+                return;
+            }
             var window = new MainWindow(ToolSettings.DefaultPath(), path, StartLine(desktop.Args), session != null);
             window.ConnectWorkspace(session, path);
             desktop.MainWindow = window;
@@ -34,13 +41,24 @@ public partial class App : Application
     /// <summary>명령줄에서 열 것을 고른다 — 이름 없는 첫 인자(<c>St.App.exe &lt;경로&gt;</c>). 없으면 null.</summary>
     internal static string? StartPath(IReadOnlyList<string>? arguments)
     {
+        string? path = null;
+        bool hasLine = false;
         for (int i = 0; i < arguments?.Count; i++)
         {
             string arg = arguments[i];
-            if (arg == "--line") { i++; continue; }
-            if (!string.IsNullOrWhiteSpace(arg) && !arg.StartsWith("--", StringComparison.Ordinal)) return arg;
+            if (string.IsNullOrWhiteSpace(arg)) continue;
+            if (arg == "--line" && !hasLine && ++i < arguments.Count &&
+                !string.IsNullOrWhiteSpace(arguments[i]) && !arguments[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                hasLine = true;
+                continue;
+            }
+            if (path != null || arg.StartsWith("--", StringComparison.Ordinal))
+                throw new ArgumentException("St.App.exe <프로젝트 또는 연출 경로> [--line <줄 ID>]");
+            path = arg;
         }
-        return null;
+        if (hasLine && path == null) throw new ArgumentException("줄을 열 프로젝트 경로가 필요합니다.");
+        return path;
     }
 
     internal static string? StartLine(IReadOnlyList<string>? args)

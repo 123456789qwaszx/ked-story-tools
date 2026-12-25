@@ -15,7 +15,7 @@ namespace St.App;
 /// 카탈로그와 명세는 본문 아래 또는 별도 창에 함께 표시한다.
 /// 고치는 일은 모두 <see cref="EditSession"/>을 지난다 — 조작(<c>LineEdit</c>) 하나가 되돌리기 한 칸이고, 바로 파일에 쓴다(U1).
 /// 맡은 일별 partial: <c>Files</c>(열기 · 되돌리기) · <c>Library</c>(자리 막대 — 고르기 · 찾기 · 넘기기) · <c>Line</c>(스텝 목록 · 고르기) ·
-/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(이야기 잇기) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Console</c>(속성 창 · 빠른 추가 — §2.28) · <c>Narrow</c>(카탈로그와 명세 배치).
+/// <c>Edit</c>(칸 고치기 · 빼기 · 복사) · <c>Add</c>(더하기 · 카드) · <c>Catalog</c>(카탈로그 칸) · <c>Timeline</c>(타임라인) · <c>Keys</c>(단축키) · <c>Link</c>(연출 시작) · <c>Play</c>(재생 — 플레이어에서 튼다) · <c>Console</c>(속성 창 · 빠른 추가 — §2.28) · <c>Narrow</c>(카탈로그와 명세 배치).
 /// 칸의 모양은 <c>Views/ArgField</c> · <c>Views/FormGrid</c>가 맡는다 — 고치는 칸과 채우는 칸이 같은 것을 쓴다.
 /// </summary>
 public partial class MainWindow : Window
@@ -108,9 +108,9 @@ public partial class MainWindow : Window
         {
             OpenStartPath(startPath, startLine);
         }
-        else if (_settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
+        else if (!_workspace && _settings.LastPath is { Length: > 0 } last && (File.Exists(last) || Directory.Exists(last)))
         {
-            OpenPath(last);
+            OpenStartPath(last);
         }
         else
         {

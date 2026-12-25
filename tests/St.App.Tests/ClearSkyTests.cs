@@ -38,9 +38,9 @@ public class ClearSkyTests
         HeadlessUi.Run(() =>
         {
             DirectoryInfo root = Directory.CreateTempSubdirectory("st-sky-");
-            string staging = root.CreateSubdirectory("stories/dune_bazaar/staging").FullName;
-            string dialogue = root.CreateSubdirectory("stories/dune_bazaar/exported/yarn").FullName;
-            File.WriteAllText(Path.Combine(root.FullName, "ked-project.json"), """{ "format": "ked-project/1", "name": "모래 시장" }""");
+            string staging = root.CreateSubdirectory("story/staging").FullName;
+            string dialogue = root.CreateSubdirectory("story/exported/yarn").FullName;
+            L08Project.Create(root.FullName);
             File.WriteAllText(Path.Combine(staging, "ch01_s01.yarn"), Script);
             File.WriteAllLines(Path.Combine(dialogue, "ch01_s01.yarn"),
                 Script.Split('\n').Where(s => !s.StartsWith("<<")).Select(s => s.Replace("[beat=a/]", "")));

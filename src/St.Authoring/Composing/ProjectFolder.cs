@@ -1,112 +1,113 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
 namespace St.Authoring.Composing;
 
-/// <summary>프로젝트 안의 이야기 하나 — <c>&lt;프로젝트&gt;/stories/&lt;이야기&gt;</c>.</summary>
-/// <param name="Project">프로젝트 폴더(<c>ked-project.json</c>이 든 곳).</param>
-/// <param name="Story">이야기의 이름 — <c>stories/</c> 아래의 폴더 이름. 게임 쪽 폴더의 이름도 이것이다.</param>
-public sealed record ProjectStory(string Project, string Story)
-{
-    /// <summary>이 이야기의 게임 폴더 — 플레이어가 읽는 <c>&lt;프로젝트&gt;/game/story/&lt;이야기&gt;</c>.</summary>
-    public string GameFolder => Path.Combine(ProjectFolder.GameFolder(Project), ProjectFolder.GameStoryFolderName, Story);
-
-    /// <summary>게임 폴더를 프로젝트에서 본 이름 — 화면에 보인다(<c>game/story/&lt;이야기&gt;</c>).</summary>
-    public string GameLabel => $"{ProjectFolder.GameFolderName}/{ProjectFolder.GameStoryFolderName}/{Story}";
-}
-
-/// <summary>
-/// <b>프로젝트 폴더</b>(런타임 docs/PLAN_player.md §4 · §6) — 뿌리에 <c>ked-project.json</c>이 있는 폴더. 이야기의 원고 · 층은
-/// <c>stories/&lt;이야기&gt;/</c>에, 플레이어가 읽는 것은 <c>game/</c>에 있다. 그 안에서 연 연출 층은 게임 폴더와 모션 파일의 자리를
-/// 적지 않아도 된다 — 자리가 정해져 있다(<see cref="ComposeSettings"/>).
-///
-/// 프로젝트 파일은 있는지만 본다 — 내용은 읽지 않고, 쓰지도 않는다.
-/// </summary>
 public static class ProjectFolder
 {
-    /// <summary>프로젝트 파일 — 이것이 있는 폴더가 프로젝트다.</summary>
     public const string FileName = "ked-project.json";
 
-    /// <summary>이야기 폴더들이 든 곳.</summary>
-    public const string StoriesFolderName = "stories";
-
-    /// <summary>플레이어가 읽는 곳.</summary>
-    public const string GameFolderName = "game";
-
-    /// <summary><c>game/</c> 안의 이야기 폴더들이 든 곳.</summary>
-    public const string GameStoryFolderName = "story";
-
-    /// <summary>어휘 몸짓 — <c>game/</c> 바로 아래의 하나.</summary>
-    public const string MotionsFileName = "motions.json";
-
-    /// <summary>더 읽는 모션(이야기마다의 샷 모션) — <c>game/</c> 아래 어디든.</summary>
-    public const string MoreMotionsSuffix = ".motions.json";
-
-    /// <summary>그 폴더가 든 프로젝트 — 그 폴더에서 위로 올라가며 프로젝트 파일을 찾는다. 프로젝트 밖이면 null.</summary>
     public static string? Find(string folder)
     {
-        ArgumentNullException.ThrowIfNull(folder);
-
-        for (string? current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); current is not null; current = Path.GetDirectoryName(current))
-        {
-            if (File.Exists(Path.Combine(current, FileName)))
-            {
-                return current;
-            }
-        }
-
+        for (string? p = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)); p != null; p = Path.GetDirectoryName(p))
+            if (File.Exists(Path.Combine(p, FileName))) return p;
         return null;
     }
 
-    /// <summary>
-    /// 그 연출 층 폴더가 프로젝트 안의 이야기의 것(<c>&lt;프로젝트&gt;/stories/&lt;이야기&gt;/staging</c>)이면 그 이야기 — 아니면 null.
-    /// 프로젝트 안이라도 이 꼴이 아닌 폴더는 지금까지와 같다(짝을 적어야 한다).
-    /// </summary>
-    public static ProjectStory? StoryOf(string stagingFolder)
+    public static string Require(string root)
     {
-        ArgumentNullException.ThrowIfNull(stagingFolder);
+        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        string manifest = Safe(root, FileName);
+        var doc = ReadJson(manifest);
+        Fields(doc, "format", "projectId", "template", "name");
+        var template = doc.GetProperty("template");
+        Fields(template, "id", "version", "fingerprint", "contentVersion", "saveVersion");
+        if (Text(doc, "format") != "ked-project/2" ||
+            !Regex.IsMatch(Text(doc, "projectId"), @"\A[a-f0-9]{32}\z") || Text(doc, "projectId") == new string('0', 32) ||
+            string.IsNullOrWhiteSpace(Text(doc, "name")) ||
+            !Regex.IsMatch(Text(template, "id"), @"\A[a-zA-Z0-9_-]+\z") ||
+            !Regex.IsMatch(Text(template, "version"), @"\A[0-9]+\.[0-9]+\.[0-9]+\z") ||
+            !IsHash(Text(template, "fingerprint")) ||
+            !Positive(template.GetProperty("contentVersion")) || !Positive(template.GetProperty("saveVersion")))
+            throw new InvalidDataException($"제작 프로젝트 명세 오류 — {manifest}");
+        return root;
 
-        if (Find(stagingFolder) is not { } project)
-        {
-            return null;
-        }
-
-        string[] parts = Path.GetRelativePath(project, Path.GetFullPath(stagingFolder))
-            .Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
-
-        return parts.Length == 3
-            && string.Equals(parts[0], StoriesFolderName, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(parts[2], StoryLink.StagingFolderName, StringComparison.OrdinalIgnoreCase)
-                ? new ProjectStory(project, parts[1])
-                : null;
+        static bool Positive(JsonElement e) => e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out int n) && n > 0;
     }
 
-    /// <summary>그 프로젝트의 <c>game/</c>.</summary>
-    public static string GameFolder(string project) => Path.Combine(project, GameFolderName);
+    internal static bool IsHash(string value) => Regex.IsMatch(value, @"\A[a-f0-9]{64}\z");
 
-    /// <summary>
-    /// 그 프로젝트의 모션 파일 — 플레이어가 읽는 것을 읽는 차례로: <c>game/motions.json</c>(있으면)이 맨 앞, 이어서 <c>game/</c> 아래의
-    /// <c>*.motions.json</c>(경로 순). 없으면 빈 목록.
-    /// </summary>
+    internal static JsonElement ReadJson(string path)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<JsonElement>(File.ReadAllBytes(path),
+                new JsonSerializerOptions { AllowDuplicateProperties = false });
+        }
+        catch (JsonException ex) { throw new InvalidDataException($"{path} — {ex.Message}", ex); }
+    }
+
+    internal static void Fields(JsonElement obj, params string[] names)
+    {
+        if (obj.ValueKind != JsonValueKind.Object || obj.EnumerateObject().Count() != names.Length ||
+            names.Any(name => !obj.TryGetProperty(name, out _)))
+            throw new InvalidDataException($"필드 오류 — {string.Join(", ", names)}");
+    }
+
+    internal static string Text(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String
+            ? e.GetString()! : throw new InvalidDataException($"문자열 오류 — {name}");
+
+    internal static JsonElement.ArrayEnumerator ArrayOf(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Array ? e.EnumerateArray() : throw new InvalidDataException("배열이 필요합니다.");
+
+    internal static string Safe(string root, params string[] parts)
+    {
+        string path = root;
+        for (string? parent = path; parent != null; parent = Path.GetDirectoryName(parent)) CheckLink(parent);
+        foreach (string part in parts)
+        {
+            if (string.IsNullOrWhiteSpace(part) || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+                part.Contains('\\') || part.Contains(':') || part.EndsWith('.') || part.EndsWith(' ') ||
+                Regex.IsMatch(part, @"^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *(?:\.|$)", RegexOptions.IgnoreCase))
+                throw new InvalidDataException($"잘못된 파일명 — {part}");
+            path = Path.Combine(path, part);
+            CheckLink(path);
+        }
+        return path;
+
+        static void CheckLink(string path)
+        {
+            try
+            {
+                if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException($"링크 경로 — {path}");
+            }
+            catch (FileNotFoundException) { }
+            catch (DirectoryNotFoundException) { }
+        }
+    }
+
+    internal static IEnumerable<string> Files(string folder, string suffix)
+    {
+        if (!Directory.Exists(folder)) yield break;
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string file in Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal))
+        {
+            string name = Path.GetFileName(file);
+            if (!name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!names.Add(name) || !name.EndsWith(suffix, StringComparison.Ordinal))
+                throw new InvalidDataException($"파일명 대소문자 오류 — {name}");
+            yield return Safe(folder, name);
+        }
+    }
+
     public static IReadOnlyList<string> MotionFiles(string project)
     {
-        ArgumentNullException.ThrowIfNull(project);
-        string game = GameFolder(project);
-
-        if (!Directory.Exists(game))
-        {
-            return [];
-        }
-
+        string common = Safe(project, "game", "motions.json");
         List<string> files = [];
-        string first = Path.Combine(game, MotionsFileName);
-
-        if (File.Exists(first))
-        {
-            files.Add(first);
-        }
-
-        // 운영체제의 패턴은 느슨하게 잡을 때가 있다 — 끝을 한 번 더 본다(플레이어와 같다).
-        files.AddRange(Directory.GetFiles(game, "*" + MoreMotionsSuffix, SearchOption.AllDirectories)
-            .Where(path => path.EndsWith(MoreMotionsSuffix, StringComparison.OrdinalIgnoreCase))
-            .Order(StringComparer.Ordinal));
+        if (File.Exists(common)) files.Add(common);
+        files.AddRange(Files(Safe(project, "game", "script"), ".motions.json"));
         return files;
     }
 }

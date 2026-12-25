@@ -44,7 +44,7 @@ public partial class MainWindow
 
     private string? WorkspaceStory()
     {
-        return _session?.Root is { } root ? StoryLink.StoryOf(root) : null;
+        return _session?.Layers?.Staging;
     }
 
     internal void ConnectWorkspace(string? session, string? path)
@@ -59,7 +59,7 @@ public partial class MainWindow
             {
                 if (stop.IsCancellationRequested || !IsVisible || Environment.TickCount64 >= call.Deadline)
                     return "rejected";
-                if (_startProjectStory != null && wire.Matches(_startProjectStory))
+                if (_pendingStaging != null && wire.Matches(_pendingStaging))
                     return "preparing";
                 if (!wire.Matches(WorkspaceStory())) return "rejected";
                 if (call.Command is "refresh" or "resume")

@@ -2,138 +2,8 @@ using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Ked.Presentation.Core;
-using St.Authoring.Scripts;
 
 namespace St.Authoring.Composing;
-
-/// <summary>
-/// 연출 층 폴더의 짝(C8 — docs/PLAN.md §2.5) — <c>staging/compose.json</c>에 적힌 것. 대사 층과 게임 폴더를 연출 층 폴더에서 본 상대 경로로 적는다.
-/// 저장소에 함께 커밋되어 화면 · <c>st</c> · 다른 컴퓨터가 같은 짝을 쓴다.
-///
-/// <b>프로젝트 안의 연출 층(<c>&lt;프로젝트&gt;/stories/&lt;이야기&gt;/staging</c> — <see cref="ProjectFolder"/>)은 적지 않아도 된다</b>(C9):
-/// 게임 폴더를 적지 않았으면 <c>&lt;프로젝트&gt;/game/story/&lt;이야기&gt;</c>이고, 모션 파일을 적지 않았으면 프로젝트의 <c>game/</c>에서 찾는다.
-/// 파일이 없어도 연출 층이다. 여기 든 것은 적힌 것뿐이다 — 스스로 정한 자리는 파일에 적지 않고, 실제 자리는 아래의 함수
-/// (<see cref="GameFolder"/> · <see cref="MotionFiles"/>)가 낸다. 적혀 있으면 프로젝트 안에서도 적힌 것을 따른다.
-/// </summary>
-/// <param name="Dialogue">대사 층 — 디렉터의 <c>exported/yarn</c>.</param>
-/// <param name="Out">게임 폴더 — 합친 yarn을 쓸 곳(런타임의 스토리 폴더). 적지 않았으면 null — 프로젝트 안의 연출 층에서만 된다.</param>
-/// <param name="Motions">
-/// 게임이 읽는 모션 파일들(<c>motions/2</c>) — 이 툴은 읽기만 한다(타임라인의 길이 · 곡선 보기). 몸짓은 모션 툴이 그 파일에 쓴다(K9 — §2.6 G3).
-/// 적지 않아도 된다. 합치기는 모션 파일을 다루지 않는다.
-/// </param>
-public sealed record ComposeSettings(string Dialogue, string? Out, IReadOnlyList<string>? Motions = null)
-{
-    public const string FileName = "compose.json";
-
-    /// <summary>적지 않았을 때의 대사 층 — 이야기 폴더의 <c>exported/yarn</c>.</summary>
-    public const string DefaultDialogue = "../exported/yarn";
-
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
-    /// <summary>
-    /// 그 연출 층 폴더의 설정. 파일이 없으면 null — 프로젝트 안의 연출 층이면 아무것도 적지 않은 설정이다.
-    /// 읽지 못하거나, 게임 폴더를 적지 않았는데 프로젝트 안의 연출 층이 아니면 <see cref="InvalidDataException"/>.
-    /// </summary>
-    public static ComposeSettings? Load(string stagingFolder)
-    {
-        ArgumentNullException.ThrowIfNull(stagingFolder);
-        string path = Path.Combine(stagingFolder, FileName);
-        bool inProject = ProjectFolder.StoryOf(stagingFolder) is not null;
-
-        if (!File.Exists(path))
-        {
-            return inProject ? new ComposeSettings(DefaultDialogue, null) : null;
-        }
-
-        Dto? dto;
-
-        try
-        {
-            dto = JsonSerializer.Deserialize<Dto>(File.ReadAllText(path), Json);
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidDataException($"{path} — 읽지 못했다: {exception.Message}");
-        }
-
-        string? game = dto?.Out is { } written && !string.IsNullOrWhiteSpace(written) ? written : null;
-
-        if (game is null && !inProject)
-        {
-            throw new InvalidDataException(NoGameFolder(stagingFolder));
-        }
-
-        return new ComposeSettings(
-            dto?.Dialogue is { } dialogue && !string.IsNullOrWhiteSpace(dialogue) ? dialogue : DefaultDialogue,
-            game,
-            dto?.Motions is { Count: > 0 } motions ? motions.Where(m => !string.IsNullOrWhiteSpace(m)).ToList() : null);
-    }
-
-    /// <summary>
-    /// 적는다. 적을 것이 없고(프로젝트 안 — 대사 층은 기본 자리이고 게임 폴더 · 모션은 스스로 찾는다) 파일도 없으면 만들지 않는다.
-    /// </summary>
-    public void Save(string stagingFolder)
-    {
-        ArgumentNullException.ThrowIfNull(stagingFolder);
-        string path = Path.Combine(stagingFolder, FileName);
-
-        if (Out is null && Motions is not { Count: > 0 } && Dialogue == DefaultDialogue && !File.Exists(path))
-        {
-            return;
-        }
-
-        AtomicFile.WriteAllText(path, JsonSerializer.Serialize(new Dto { Dialogue = Dialogue, Out = Out, Motions = Motions is { Count: > 0 } ? [.. Motions] : null }, Json) + "\n");
-    }
-
-    /// <summary>어느 폴더를 연출 층 폴더에서 본 상대 경로로 — 설정에 적는 꼴(빗금은 <c>/</c>).</summary>
-    public static string Relative(string stagingFolder, string folder)
-        => Path.GetRelativePath(Path.GetFullPath(stagingFolder), Path.GetFullPath(folder)).Replace('\\', '/');
-
-    public string DialogueFolder(string stagingFolder) => Path.GetFullPath(Path.Combine(stagingFolder, Dialogue));
-
-    /// <summary>게임 폴더의 실제 경로 — 적힌 것, 적지 않았으면 프로젝트의 <c>game/story/&lt;이야기&gt;</c>.</summary>
-    public string GameFolder(string stagingFolder)
-        => Out is { } game
-            ? Path.GetFullPath(Path.Combine(stagingFolder, game))
-            : ProjectFolder.StoryOf(stagingFolder)?.GameFolder ?? throw new InvalidDataException(NoGameFolder(stagingFolder));
-
-    /// <summary>스스로 정한 게임 폴더의 이름(<c>game/story/&lt;이야기&gt;</c>) — 화면이 어디에 쓰는지 보인다. 적힌 것을 따르면 null.</summary>
-    public string? ProjectGame(string stagingFolder) => Out is null ? ProjectFolder.StoryOf(stagingFolder)?.GameLabel : null;
-
-    /// <summary>
-    /// 게임이 읽는 모션 파일들의 실제 경로 — 적힌 것, 적지 않았으면 프로젝트의 <c>game/</c>에서 찾은 것(플레이어가 읽는 차례 —
-    /// <see cref="ProjectFolder.MotionFiles"/>). 프로젝트 밖에서 적지 않았으면 비어 있다.
-    /// </summary>
-    public IReadOnlyList<string> MotionFiles(string stagingFolder)
-        => Motions is { Count: > 0 }
-            ? [.. Motions.Select(m => Path.GetFullPath(Path.Combine(stagingFolder, m)))]
-            : ProjectFolder.StoryOf(stagingFolder) is { } story ? ProjectFolder.MotionFiles(story.Project) : [];
-
-    private static string NoGameFolder(string stagingFolder) => $"{Path.Combine(stagingFolder, FileName)} — 게임 폴더(out)가 없다";
-
-    // 목록은 값으로 견준다 — 설정 둘이 같은가는 적힌 내용이 같은가다.
-    public bool Equals(ComposeSettings? other)
-        => other is not null && Dialogue == other.Dialogue && Out == other.Out && (Motions ?? []).SequenceEqual(other.Motions ?? []);
-
-    public override int GetHashCode() => HashCode.Combine(Dialogue, Out, (Motions ?? []).Count);
-
-    private sealed class Dto
-    {
-        public string? Dialogue { get; set; }
-
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        public string? Out { get; set; }
-
-        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-        public List<string>? Motions { get; set; }
-    }
-}
 
 /// <summary>합치기가 파일 하나에 한 일.</summary>
 public enum FileChange
@@ -165,274 +35,213 @@ public sealed record ComposeOutcome(
     public bool Held => Files.Any(f => f.Change == FileChange.Held);
 }
 
-/// <summary>
-/// 연출 층 폴더에서 합치기를 돌린다(K8 I2 — docs/PLAN.md §2.5). 디스크를 읽어 <see cref="LayerComposer"/>에 넘기고 결과를 쓴다 —
-/// 보관소 · 연출 층 · 게임 yarn의 차례로, 바이트가 다른 파일만. 쓰는 파일은 모두 한 번에 바꿔 쓴다(<see cref="AtomicFile"/> — §2.12 P-2):
-/// 게임 yarn은 플레이어가, 층과 지문 기록은 이 툴과 <c>st</c>가 함께 읽는다.
-///
-/// <b>손으로 고친 게임 yarn은 덮지 않는다(C6).</b> 마지막으로 쓴 게임 yarn의 지문을 <c>staging/.composed.json</c>에 적어 두고,
-/// 게임 폴더의 파일이 그 지문과 다르면(기록에 없어도) 그 파일만 멈춘다. 다른 장면은 그대로 쓴다. <c>force</c>면 덮는다.
-/// </summary>
 public static class ComposeFolder
 {
-    /// <summary>지문 기록 — 연출 층 폴더 안. 게임 yarn의 파일 이름 → 바이트의 SHA-256.</summary>
     public const string RecordFileName = ".composed.json";
-
     public const string GameLayer = "게임";
     public const string StagingLayer = "연출 층";
-    public const string RetiredLayer = "보관소";
 
-    private static readonly JsonSerializerOptions Json = new()
+    public static ComposeOutcome Run(string stagingFolder, ComposeSettings settings, bool dryRun = false, StageCommandSpecTable? specs = null)
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
+        if (ComposeSettings.Load(stagingFolder) != settings)
+            throw new InvalidDataException("합성 대상 프로젝트가 다릅니다.");
+        string game = settings.Game;
+        string recordPath = ProjectFolder.Safe(settings.Staging, RecordFileName);
+        string delivery = ProjectFolder.Safe(settings.Project, "story", "exported", ".delivered.json");
+        var before = Snapshot();
+        var known = ReadRecord(recordPath);
+        var staging = Playback.ReadLayer(settings.Staging);
+        var dialogue = Playback.ReadLayer(settings.Dialogue);
+        var lines = Playback.Lines(dialogue);
+        var staged = Playback.Lines(staging);
+        if (staged.Keys.FirstOrDefault(id => !lines.ContainsKey(id)) is { } missing)
+            return Reject($"대사 층에 없는 줄 — {missing}");
 
-    private static readonly byte[] Bom = [0xEF, 0xBB, 0xBF];
+        var titles = dialogue.Values.SelectMany(text => LayerScript.Parse(text).Nodes).Select(n => n.Title).ToHashSet();
+        foreach (var node in staging.Values.SelectMany(text => LayerScript.Parse(text).Nodes))
+            if (!titles.Contains(node.Title)) return Reject($"대사 층에 없는 노드 — {node.Title}");
 
-    public static ComposeOutcome Run(
-        string stagingFolder, ComposeSettings settings, bool force = false, bool dryRun = false, StageCommandSpecTable? specs = null)
-    {
-        ArgumentNullException.ThrowIfNull(stagingFolder);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        string dialogueFolder = settings.DialogueFolder(stagingFolder);
-        string gameFolder = settings.GameFolder(stagingFolder);
-
-        Require(stagingFolder, "연출 층 폴더");
-        Require(dialogueFolder, "대사 층 폴더");
-
-        // 적어 준 게임 폴더는 있어야 한다 — 잘못 짚은 자리에 폴더를 만들지 않는다. 프로젝트가 정한 자리는 없으면 만든다.
-        if (settings.Out is not null)
-        {
-            Require(gameFolder, "게임 폴더");
-        }
-        else if (!dryRun)
-        {
-            CreateGameFolder(gameFolder);
-        }
-
-        Dictionary<string, ScriptFile> dialogue = ReadLayer(dialogueFolder, retired: false);
-        Dictionary<string, ScriptFile> staging = ReadLayer(stagingFolder, retired: false);
-        Dictionary<string, ScriptFile> retired = ReadLayer(stagingFolder, retired: true);
-
-        Dictionary<string, string> dialogueLines = new(StringComparer.Ordinal);
-
-        foreach (LayerItem item in dialogue.Values.SelectMany(f => LayerScript.Parse(f.Text).Nodes).SelectMany(n => n.Items))
-        {
-            if (item.LineId is { } lineId)
-            {
-                dialogueLines.TryAdd(lineId, item.Raw);
-            }
-        }
-
-        int lines = dialogueLines.Count;
-
-        // 대사 층이 비었으면 연출 층이 통째로 보관소로 간다 — 폴더를 잘못 짚은 것으로 보고 멈춘다.
-        if (dialogue.Count == 0)
-        {
-            return new ComposeOutcome(
-                ComposeResult.Rejected([$"대사 층에 yarn이 없다 — {dialogueFolder}"]), [], 0, 0, 0, dryRun);
-        }
-
-        ComposeResult result = LayerComposer.Compose(Texts(dialogue), Texts(staging), Texts(retired), specs);
-
-        if (!result.Ok)
-        {
-            return new ComposeOutcome(result, [], dialogue.Count, lines, 0, dryRun);
-        }
-
+        var delivered = ReadDelivery(delivery, game);
+        if (delivered.Keys.Intersect(known.Keys, StringComparer.OrdinalIgnoreCase).Any())
+            return Reject("Director와 Tools의 출력 기록이 겹칩니다.");
         List<ComposeFileNote> files = [];
+        foreach (var (name, hash) in known.Concat(delivered))
+        {
+            string path = ProjectFolder.Safe(game, name);
+            if (!before.TryGetValue(path, out var actual) || actual != hash)
+                files.Add(new(GameLayer, name, FileChange.Held, "기록과 다른 파일 또는 누락"));
+        }
+
+        if (files.Count > 0 || staging.Count == 0)
+        {
+            if (files.Count == 0 && known.Count > 0)
+                return Reject("연출 삭제를 Director에서 확인한 뒤 저장하세요.");
+            var empty = new ComposeResult(new Dictionary<string, string?>(), new Dictionary<string, string?>(),
+                new Dictionary<string, string?>(), [], []);
+            return new(empty, files, staging.Count == 0 ? 0 : dialogue.Count, lines.Count, 0, dryRun) { DialogueLines = lines };
+        }
+        if (delivered.Keys.Any(n => n.EndsWith(".yarn", StringComparison.Ordinal)))
+            return Reject("Director에서 저장하여 최종 Yarn 소유권을 넘겨주세요.");
+        if (dialogue.Count == 0) return Reject("대사 층에 yarn이 없습니다.");
+
+        foreach (string path in ProjectFolder.Files(game, ".yarn"))
+            if (!known.ContainsKey(Path.GetFileName(path)) && !dialogue.ContainsKey(Path.GetFileName(path)))
+                return Reject($"소유 기록이 없는 재생 파일 — {path}");
+
+        var result = LayerComposer.Compose(dialogue, staging, new Dictionary<string, string>(), specs);
+        if (!result.Ok) return new(result, [], dialogue.Count, lines.Count, 0, dryRun);
+        var output = result.Game.Where(p => p.Value != null).ToDictionary(p => p.Key, p => p.Value!);
+        Playback.Validate(settings.Project, output);
+        Dictionary<string, byte[]?> changes = new(StringComparer.Ordinal);
+        SortedDictionary<string, string> hashes = new(StringComparer.Ordinal);
         int unchanged = 0;
-
-        // BOM은 있던 대로 — 새 파일은 같은 이름의 연출 층 · 대사 층을 따른다.
-        bool BomOf(string name) => staging.GetValueOrDefault(name)?.HasBom ?? dialogue.GetValueOrDefault(name)?.HasBom ?? false;
-
-        foreach ((string name, string? text) in result.Retired)
+        foreach (var (name, text) in output)
         {
-            Put(RetiredLayer, Path.Combine(stagingFolder, name), name, text, retired.GetValueOrDefault(name)?.HasBom ?? false);
+            string path = ProjectFolder.Safe(game, name);
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+            hashes[name] = Hash(bytes);
+            if (before.ContainsKey(path) && !known.ContainsKey(name) && before[path] != hashes[name])
+                files.Add(new(GameLayer, name, FileChange.Held, "합성 기록이 없는 파일"));
+            else Plan(GameLayer, game, name, bytes);
+        }
+        foreach (string name in known.Keys.Except(output.Keys))
+            Plan(GameLayer, game, name, null);
+
+        // 연출 없는 장면에는 원본을 만들지 않는다. 이동한 줄은 새 장면에서 계속 편집한다.
+        foreach (var (name, text) in result.Staging)
+            if (staging.ContainsKey(name) || text != dialogue.GetValueOrDefault(name))
+                Plan(StagingLayer, settings.Staging, name, text == null ? null : System.Text.Encoding.UTF8.GetBytes(text));
+
+        if (files.Any(file => file.Change == FileChange.Held))
+            return new(result, files.Where(file => file.Change == FileChange.Held).ToArray(), dialogue.Count, lines.Count, unchanged, dryRun) { DialogueLines = lines };
+
+        if (!known.OrderBy(p => p.Key, StringComparer.Ordinal).SequenceEqual(hashes))
+        {
+            var json = JsonSerializer.Serialize(new { files = hashes }, new JsonSerializerOptions
+                { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+            changes.Add(recordPath, System.Text.Encoding.UTF8.GetBytes(json + "\n"));
         }
 
-        foreach ((string name, string? text) in result.Staging)
+        var outcome = new ComposeOutcome(result, files, dialogue.Count, lines.Count, unchanged, dryRun) { DialogueLines = lines };
+        if (!dryRun && !outcome.Held && changes.Count > 0)
         {
-            Put(StagingLayer, Path.Combine(stagingFolder, name), name, text, BomOf(name));
+            if (!before.SequenceEqual(Snapshot())) return Reject("합성 중 파일이 바뀌었습니다.");
+            Commit(settings.Project, changes, before);
+        }
+        return outcome;
+
+        ComposeOutcome Reject(string error) => new(ComposeResult.Rejected([error]), [], dialogue.Count, lines.Count, 0, dryRun);
+
+        void Plan(string layer, string folder, string name, byte[]? bytes)
+        {
+            string path = ProjectFolder.Safe(folder, name);
+            if (before.GetValueOrDefault(path) == (bytes == null ? null : Hash(bytes))) { unchanged++; return; }
+            changes.Add(path, bytes);
+            files.Add(new(layer, name, bytes == null ? FileChange.Removed : FileChange.Written));
         }
 
-        Dictionary<string, string> record = ReadRecord(stagingFolder);
-        Dictionary<string, string> newRecord = new(record, StringComparer.Ordinal);
-
-        foreach ((string name, string? text) in result.Game)
+        SortedDictionary<string, string> Snapshot()
         {
-            string path = Path.Combine(gameFolder, name);
-            byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
-            byte[]? wanted = text is null ? null : Encode(text, BomOf(name));
-
-            if (current is null && wanted is null)
-            {
-                newRecord.Remove(name);
-                continue;
-            }
-
-            if (current is not null && wanted is not null && current.AsSpan().SequenceEqual(wanted))
-            {
-                newRecord[name] = Fingerprint(wanted);
-                unchanged++;
-                continue;
-            }
-
-            // 있는 파일을 바꾸거나 걷으려면 우리가 쓴 그대로여야 한다.
-            if (current is not null && !force)
-            {
-                string? reason = !record.TryGetValue(name, out string? known)
-                    ? "합치기가 쓴 기록이 없는 파일이다"
-                    : known != Fingerprint(current) ? "마지막으로 합친 뒤에 누가 고쳤다" : null;
-
-                if (reason is not null)
-                {
-                    files.Add(new ComposeFileNote(GameLayer, name, FileChange.Held, reason));
-                    continue;
-                }
-            }
-
-            if (wanted is null)
-            {
-                if (!dryRun)
-                {
-                    File.Delete(path);
-                }
-
-                newRecord.Remove(name);
-                files.Add(new ComposeFileNote(GameLayer, name, FileChange.Removed));
-                continue;
-            }
-
-            // 게임 yarn은 플레이어가 읽는다 — 쓰다 만 파일을 보이지 않게 한 번에 바꿔 쓴다.
-            if (!dryRun)
-            {
-                AtomicFile.WriteAllBytes(path, wanted);
-            }
-
-            newRecord[name] = Fingerprint(wanted);
-            files.Add(new ComposeFileNote(GameLayer, name, FileChange.Written));
-        }
-
-        if (!dryRun && !Same(record, newRecord))
-        {
-            WriteRecord(stagingFolder, newRecord);
-        }
-
-        return new ComposeOutcome(result, files, dialogue.Count, lines, unchanged, dryRun) { DialogueLines = dialogueLines };
-
-        // 층의 파일 하나 — 바이트가 다를 때만 쓰고, 글이 없으면 걷는다.
-        void Put(string layer, string path, string name, string? text, bool bom)
-        {
-            byte[]? current = File.Exists(path) ? File.ReadAllBytes(path) : null;
-
-            if (text is null)
-            {
-                if (current is null)
-                {
-                    return;
-                }
-
-                if (!dryRun)
-                {
-                    File.Delete(path);
-                }
-
-                files.Add(new ComposeFileNote(layer, name, FileChange.Removed));
-                return;
-            }
-
-            byte[] wanted = Encode(text, bom);
-
-            if (current is not null && current.AsSpan().SequenceEqual(wanted))
-            {
-                unchanged++;
-                return;
-            }
-
-            if (!dryRun)
-            {
-                AtomicFile.WriteAllBytes(path, wanted);
-            }
-
-            files.Add(new ComposeFileNote(layer, name, FileChange.Written));
+            SortedDictionary<string, string> snapshot = new(StringComparer.Ordinal);
+            foreach (string file in ProjectFolder.Files(settings.Staging, ".yarn")
+                .Concat(ProjectFolder.Files(settings.Dialogue, ".yarn"))
+                .Concat(ProjectFolder.Files(settings.Game, ".yarn"))
+                .Concat(ProjectFolder.Files(settings.Game, ".progression.json"))
+                .Concat([recordPath, delivery, ProjectFolder.Safe(game, "index.json"),
+                    ProjectFolder.Safe(settings.Project, "game", "cycle", "schedule.json"),
+                    ProjectFolder.Safe(settings.Project, ProjectFolder.FileName)]))
+                if (File.Exists(file)) snapshot.Add(file, Hash(File.ReadAllBytes(file)));
+            return snapshot;
         }
     }
 
-    private static void CreateGameFolder(string folder)
+    private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    private static Dictionary<string, string> ReadRecord(string path)
     {
+        Dictionary<string, string> record = new(StringComparer.OrdinalIgnoreCase);
+        if (!File.Exists(path)) return record;
+        var doc = ProjectFolder.ReadJson(path);
+        ProjectFolder.Fields(doc, "files");
+        var entries = doc.GetProperty("files");
+        if (entries.ValueKind != JsonValueKind.Object) throw new InvalidDataException(path);
+        foreach (var property in entries.EnumerateObject())
+        {
+            string hash = ProjectFolder.Text(entries, property.Name);
+            if (!property.Name.EndsWith(".yarn", StringComparison.Ordinal) || !ProjectFolder.IsHash(hash) ||
+                !record.TryAdd(property.Name, hash)) throw new InvalidDataException(path);
+        }
+        return record;
+    }
+
+    private static Dictionary<string, string> ReadDelivery(string path, string game)
+    {
+        Dictionary<string, string> record = new(StringComparer.OrdinalIgnoreCase);
+        if (!File.Exists(path)) return record;
+        var doc = ProjectFolder.ReadJson(path);
+        ProjectFolder.Fields(doc, "files");
+        foreach (var entry in ProjectFolder.ArrayOf(doc.GetProperty("files")))
+        {
+            ProjectFolder.Fields(entry, "format", "folder", "name", "sha256");
+            string name = ProjectFolder.Text(entry, "name");
+            string hash = ProjectFolder.Text(entry, "sha256");
+            ProjectFolder.Safe(game, name);
+            bool valid = ProjectFolder.Text(entry, "format") switch
+            {
+                "DialogueYarn" => name.EndsWith(".yarn", StringComparison.Ordinal),
+                "Progression" => name.EndsWith(".progression.json", StringComparison.Ordinal),
+                "ScriptIndex" => name == "index.json",
+                _ => false
+            };
+            if (!valid || ProjectFolder.Text(entry, "folder") != "../../game/script" ||
+                !ProjectFolder.IsHash(hash) || !record.TryAdd(name, hash)) throw new InvalidDataException(path);
+        }
+        return record;
+    }
+
+    private static void Commit(string root, Dictionary<string, byte[]?> changes, SortedDictionary<string, string> before)
+    {
+        string local = ProjectFolder.Safe(root, ".ked");
+        Directory.CreateDirectory(local);
+        string folder = ProjectFolder.Safe(local, "tools-compose");
+        if (Directory.Exists(folder)) throw new IOException($"합성 진행 또는 복구 필요 — {folder}");
+        using var lease = new FileStream(ProjectFolder.Safe(local, "tools-compose.lock"), FileMode.CreateNew,
+            FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        Directory.CreateDirectory(folder);
+        Stack<(string Path, string Backup)> applied = [];
+        bool cleanup = true;
         try
         {
-            Directory.CreateDirectory(folder);
+            foreach (var (path, bytes) in changes)
+            {
+                string backup = Path.Combine(folder, applied.Count.ToString());
+                string? actual = File.Exists(path) ? Hash(File.ReadAllBytes(path)) : null;
+                if (actual != before.GetValueOrDefault(path)) throw new IOException($"외부 변경 — {path}");
+                File.WriteAllText(backup + ".path", Path.GetRelativePath(root, path));
+                if (bytes == null) File.Move(path, backup);
+                else
+                {
+                    File.WriteAllBytes(backup + ".new", bytes);
+                    if (actual == null) File.Move(backup + ".new", path);
+                    else File.Replace(backup + ".new", path, backup);
+                }
+                applied.Push((path, backup));
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch
         {
-            throw new IOException($"게임 폴더를 만들지 못했다 — {folder} ({exception.Message})", exception);
+            cleanup = false;
+            foreach (var (path, backup) in applied)
+            {
+                if (File.Exists(backup)) File.Move(backup, path, true);
+                else File.Delete(path);
+            }
+            cleanup = true;
+            throw;
         }
-    }
-
-    private static void Require(string folder, string what)
-    {
-        if (!Directory.Exists(folder))
+        finally
         {
-            throw new DirectoryNotFoundException($"{what}가 없다 — {folder}");
+            if (cleanup) Directory.Delete(folder, true);
         }
-    }
-
-    // 폴더 바로 아래의 yarn — 보관소(.retired.yarn)와 대본을 가른다.
-    private static Dictionary<string, ScriptFile> ReadLayer(string folder, bool retired)
-        => Directory.GetFiles(folder, "*.yarn")
-            .Where(p => LayerComposer.IsRetiredName(Path.GetFileName(p)) == retired)
-            .ToDictionary(p => Path.GetFileName(p)!, ScriptFile.Load, StringComparer.Ordinal);
-
-    private static Dictionary<string, string> Texts(Dictionary<string, ScriptFile> files)
-        => files.ToDictionary(f => f.Key, f => f.Value.Text, StringComparer.Ordinal);
-
-    private static byte[] Encode(string text, bool bom)
-    {
-        byte[] body = new System.Text.UTF8Encoding(false).GetBytes(text);
-        return bom ? [.. Bom, .. body] : body;
-    }
-
-    private static string Fingerprint(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-
-    private static bool Same(Dictionary<string, string> a, Dictionary<string, string> b)
-        => a.Count == b.Count && a.All(pair => b.TryGetValue(pair.Key, out string? value) && value == pair.Value);
-
-    private static Dictionary<string, string> ReadRecord(string stagingFolder)
-    {
-        string path = Path.Combine(stagingFolder, RecordFileName);
-
-        if (!File.Exists(path))
-        {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
-        }
-
-        try
-        {
-            RecordDto? dto = JsonSerializer.Deserialize<RecordDto>(File.ReadAllText(path), Json);
-            return dto?.Files is { } files
-                ? new Dictionary<string, string>(files, StringComparer.Ordinal)
-                : new Dictionary<string, string>(StringComparer.Ordinal);
-        }
-        catch (JsonException exception)
-        {
-            throw new InvalidDataException($"{path} — 지문 기록을 읽지 못했다: {exception.Message}");
-        }
-    }
-
-    private static void WriteRecord(string stagingFolder, Dictionary<string, string> record)
-    {
-        RecordDto dto = new() { Files = new SortedDictionary<string, string>(record, StringComparer.Ordinal) };
-        AtomicFile.WriteAllText(Path.Combine(stagingFolder, RecordFileName), JsonSerializer.Serialize(dto, Json) + "\n");
-    }
-
-    private sealed class RecordDto
-    {
-        public SortedDictionary<string, string>? Files { get; set; }
     }
 }

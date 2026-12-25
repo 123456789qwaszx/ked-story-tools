@@ -30,6 +30,7 @@
   <ItemGroup>
     <!-- 지어낸 그림 · 소리 — 두 시험 프로젝트가 함께 쓴다. -->
     <Compile Include="..\Shared\FakeAssets.cs" Link="Shared\FakeAssets.cs" />
+    <Compile Include="..\Shared\L08Project.cs" Link="Shared\L08Project.cs" />
   </ItemGroup>
 
 </Project>

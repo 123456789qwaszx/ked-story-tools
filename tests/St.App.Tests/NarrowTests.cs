@@ -50,7 +50,7 @@ public class NarrowTests
         {
             (MainWindow window, _, _) = Open(1660, 860);
 
-            Assert.Equal(new[] { "프로젝트 또는 대본 폴더 열기…", "이야기 잇기… (고급)", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 · 명세 (F2)", "게임 yarn 덮어쓰기", "설정 · 단축키 (F1)" }, window.MenuItems);
+            Assert.Equal(new[] { "프로젝트 또는 대본 폴더 열기…", "다시 읽기 (F5)", "카드 폴더…", "카탈로그 · 명세 (F2)", "설정 · 단축키 (F1)" }, window.MenuItems);
             Assert.False(window.CatalogMenuChecked);
             Assert.True(window.PressKey(Key.F2));
             Assert.True(window.CatalogOpen);

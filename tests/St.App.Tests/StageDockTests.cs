@@ -362,7 +362,9 @@ public class StageDockTests
         HeadlessUi.Run(() =>
         {
             string root = FakeAssets.Project("st-stage-ui-");
-            string path = FakeAssets.Text(root, "scripts/a.yarn", Script);
+            string path = FakeAssets.Text(root, "story/staging/a.yarn", Script);
+            L08Project.Script(root, "T");
+            FakeAssets.Text(root, "story/exported/yarn/a.yarn", Script);
             FakeAssets.Png(root, "assets/portraits/dain/a/04.png", 166, 184, FakeAssets.Person(25, 200, 4));
             FakeAssets.Png(root, "assets/backgrounds/road.png", 192, 108, FakeAssets.Landscape(80));
             MainWindow window = new(Path.Combine(root, "settings.json")) { Width = 420, Height = 880 };

@@ -44,16 +44,14 @@ public static partial class StCli
           st upgrade <경로> [--dry-run] [--json]       옛 깊이 · 크기 · 무대 암전 표기를 옮기고 손으로 볼 곳을 알린다
 
         합치기 — 대사 층(디렉터의 exported/yarn)과 연출 층을 줄 ID로 합쳐 게임 폴더에 쓴다(docs/CLI.md)
-          st compose <연출 층 폴더> [--dialogue <대사 층>] [--out <게임 폴더>] [--force]
-                                                       짝은 연출 층 폴더의 compose.json에서 읽는다 — 처음에는 --out으로 준다.
-                                                       손으로 고친 게임 yarn은 멈추고 알린다(--force면 덮는다)
+          st compose <프로젝트/story/staging> [--dry-run]    game/script로 합성한다. 외부 변경이 있으면 중단한다.
 
         재생 — 프로젝트(ked-project.json이 있는 폴더) 안의 대본을 플레이어에서 튼다(docs/CLI.md)
-          st play   <경로> [--line <LineId>]            켜져 있으면 그 줄로 보내고, 꺼져 있으면 그 줄에서 켠다.
-                                                       --line이 없으면 이야기의 처음부터(<경로>는 연출 층 폴더)
+          st play   <경로> [--line <LineId>]            Launcher에서 실행한 Player에 미리보기를 요청한다.
+                                                       --line이 없으면 기본 진입점에서 미리보기
 
-        재료 — 플레이어가 트는 대본(game/story/**/*.yarn)이 부르는 재료의 목록(docs/CLI.md · ked-story-assets가 부른다)
-          st assets <프로젝트 폴더나 그 안의 자리>    종류(명세 표의 목록) · 이름 · 이야기 · 줄. --json이면 st-assets/1
+        재료 — 플레이어가 트는 대본(game/script/*.yarn)이 부르는 재료의 목록(docs/CLI.md · ked-story-assets가 부른다)
+          st assets <프로젝트 루트>    종류(명세 표의 목록) · 이름 · 장면 · 줄. --json이면 st-assets/2
 
           <경로>   yarn 파일 하나, 또는 대본 폴더(그 아래의 *.yarn — LineId로 파일을 찾는다)
           <주소>   LineId/앵커/종류/순번 — st read --line 이 커맨드마다 보여 준다 (예: ln_abc/start/acting/0)

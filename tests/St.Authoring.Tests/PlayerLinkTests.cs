@@ -61,10 +61,11 @@ public class PlayerLinkTests
 
             if (projectFile)
             {
-                File.WriteAllText(Path.Combine(Root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
+                L08Project.Create(Root);
+                Directory.CreateDirectory(Path.Combine(Root, ".ked"));
             }
 
-            Directory.CreateDirectory(Staging = Path.Combine(Root, "stories", "moon_market", "staging"));
+            Directory.CreateDirectory(Staging = Path.Combine(Root, "story", "staging"));
         }
 
         public string Root { get; }
@@ -95,7 +96,7 @@ public class PlayerLinkTests
         FakeOutside outside = new();
         PlayerLink player = new(outside);
         Assert.Equal(PlayOutcome.Started, player.PreparePreview(project.Staging).Outcome);
-        Assert.Equal(new[] { "--project", project.Root }, Assert.Single(outside.Started).Arguments);
+        Assert.Equal(new[] { "--project", project.Root, "--ked-launch", "studioHome" }, Assert.Single(outside.Started).Arguments);
         Assert.Equal(PlayOutcome.Starting, player.PreparePreview(project.Staging).Outcome);
         outside.Running = true;
         Assert.Equal(PlayOutcome.Requested, player.PreparePreview(project.Staging).Outcome);
@@ -125,7 +126,7 @@ public class PlayerLinkTests
         Assert.Equal(PlayOutcome.Requested, result.Outcome);
         Assert.True(result.Ok);
         Assert.Equal("플레이어에 보냈다 — line:mm01_012", result.Message);
-        Assert.Equal(Line, project.Request("line"));
+        Assert.Equal(Line, project.Request("previewLine"));
         Assert.Empty(outside.Started);
 
         // 요청 파일은 프로젝트 폴더 바로 아래에, 한 번에 바꿔 쓴다 — 임시 파일이 남지 않고, BOM이 없다.
@@ -135,7 +136,7 @@ public class PlayerLinkTests
         // 같은 줄을 다시 보려면 다시 쓴다 — 플레이어는 고친 시각으로 알아챈다.
         File.Delete(project.RequestFile);
         Assert.Equal(PlayOutcome.Requested, player.PlayLine(project.Staging, Line).Outcome);
-        Assert.Equal(Line, project.Request("line"));
+        Assert.Equal(Line, project.Request("previewLine"));
     }
 
     [Fact]
@@ -153,7 +154,7 @@ public class PlayerLinkTests
         // 프로젝트는 절대 경로로 넘긴다 — 연 폴더가 아니라 프로젝트 폴더다.
         (string executable, IReadOnlyList<string> arguments, _) = Assert.Single(outside.Started);
         Assert.Equal(outside.Player, executable);
-        Assert.Equal(new[] { "--project", project.Root, "--line", Line }, arguments);
+        Assert.Equal(new[] { "--project", project.Root, "--ked-launch", "previewLine", "--preview-line", Line }, arguments);
         Assert.True(Path.IsPathFullyQualified(arguments[1]));
 
         // 켤 때는 요청 파일을 쓰지 않는다 — 시작은 명령줄이 정한다.
@@ -198,7 +199,7 @@ public class PlayerLinkTests
 
         Assert.Equal(PlayOutcome.NoPlayer, result.Outcome);
         Assert.False(result.Ok);
-        Assert.StartsWith("플레이어를 찾지 못했다 — 플레이어(KedPlayer.exe)를 한 번 켜면 자리를 안다", result.Message);
+        Assert.StartsWith("플레이어를 찾지 못했다 —", result.Message);
         Assert.Contains("player.txt가 없다", result.Message);
         Assert.Empty(outside.Started);
     }
@@ -242,20 +243,20 @@ public class PlayerLinkTests
         FakeOutside outside = new();
         PlayerLink player = new(outside);
 
-        Assert.Equal("플레이어를 켰다 — 이야기 moon_market의 처음부터 튼다", player.PlayStory(project.Staging, "moon_market").Message);
-        Assert.Equal(new[] { "--project", project.Root, "--story", "moon_market" }, outside.Started[0].Arguments);
+        Assert.Equal("플레이어를 켰다 — 기본 진입점부터 튼다", player.PreviewStart(project.Staging).Message);
+        Assert.Equal(new[] { "--project", project.Root, "--ked-launch", "previewStart" }, outside.Started[0].Arguments);
 
         outside.Running = true;
-        Assert.Equal("플레이어에 보냈다 — 이야기 moon_market의 처음", player.PlayStory(project.Staging, "moon_market").Message);
-        Assert.Equal("moon_market", project.Request("story"));
-        Assert.Null(project.Request("line"));
+        Assert.Equal("플레이어에 보냈다 — 기본 진입점", player.PreviewStart(project.Staging).Message);
+        Assert.Equal("previewStart", project.Request("kedLaunch"));
+        Assert.Null(project.Request("previewLine"));
     }
 
     [Fact]
     public void 진짜_바깥은_잠금_파일을_누가_쥐고_있는지로_켜져_있음을_안다()
     {
         Project project = new();
-        PlayerOutside outside = new(Directory.CreateTempSubdirectory("st-play-programs-").FullName);
+        PlayerOutside outside = new();
 
         // 파일이 없으면 꺼진 것이다 — 보는 쪽은 파일을 만들지 않는다.
         Assert.False(outside.IsRunning(project.Root));
@@ -274,34 +275,10 @@ public class PlayerLinkTests
     }
 
     [Fact]
-    public void 진짜_바깥은_적힌_자리를_읽고_없으면_까닭을_말한다()
+    public void 독립판은_공용_Player를_대신_실행하지_않는다()
     {
-        string programs = Directory.CreateTempSubdirectory("st-play-programs-").FullName;
-        string location = Path.Combine(programs, PlayerOutside.LocationFileName);
-        PlayerOutside outside = new(programs);
-
-        // 플레이어를 한 번도 켠 적이 없는 PC.
-        Assert.Null(outside.FindPlayer(out string why));
-        Assert.EndsWith("player.txt이 없다", why);
-
-        File.WriteAllText(location, "  \n");
-        Assert.Null(outside.FindPlayer(out why));
-        Assert.EndsWith("이 비어 있다", why);
-
-        // 적힌 자리에 실행 파일이 없다 — 옮겼거나 지웠다.
-        string executable = Path.Combine(programs, "KedPlayer.exe");
-        File.WriteAllText(location, executable + "\n");
-        Assert.Null(outside.FindPlayer(out why));
-        Assert.StartsWith("적힌 자리에 실행 파일이 없다", why);
-
-        // 앞뒤 공백을 걷는다.
-        File.WriteAllText(executable, "지어낸 실행 파일");
-        File.WriteAllText(location, "  " + executable + "\r\n");
-        Assert.Equal(executable, outside.FindPlayer(out why));
-        Assert.Equal(string.Empty, why);
-
-        // 자리는 PC의 한 곳이다 — %LOCALAPPDATA%\Ked\programs.
-        Assert.EndsWith(Path.Combine("Ked", "programs"), PlayerOutside.DefaultProgramsFolder());
+        Assert.Null(new PlayerOutside().FindPlayer(out string why));
+        Assert.Contains("Launcher", why);
     }
 
     private static (int Code, string Out, string Err) Run(IPlayerOutside outside, params string[] args)
@@ -322,7 +299,7 @@ public class PlayerLinkTests
         (int code, string output, string error) = Run(outside, "play", project.Staging, "--line", "mm01_012");
         Assert.True(code == 0, error);
         Assert.Contains("플레이어에 보냈다 — line:mm01_012", output);
-        Assert.Equal(Line, project.Request("line"));
+        Assert.Equal(Line, project.Request("previewLine"));
 
         // 줄을 주지 않으면 이야기의 처음부터 — 연출 층 폴더의 이야기다.
         outside.Running = false;
@@ -332,7 +309,7 @@ public class PlayerLinkTests
         Assert.Equal("started", json.RootElement.GetProperty("outcome").GetString());
         Assert.True(json.RootElement.GetProperty("ok").GetBoolean());
         Assert.Equal(project.Root, json.RootElement.GetProperty("project").GetString());
-        Assert.Equal(new[] { "--project", project.Root, "--story", "moon_market" }, outside.Started[0].Arguments);
+        Assert.Equal(new[] { "--project", project.Root, "--ked-launch", "previewStart" }, outside.Started[0].Arguments);
 
         // 자리를 모르면 실패로 끝난다 — 조용히 넘기지 않는다.
         FakeOutside nowhere = new() { Player = null };
@@ -347,7 +324,6 @@ public class PlayerLinkTests
         Assert.Contains(PlayerLink.NotInProjectMessage, error);
 
         (code, _, error) = Run(outside, "play", project.Root);
-        Assert.Equal(2, code);
-        Assert.Contains("--line", error);
+        Assert.Equal(0, code);
     }
 }

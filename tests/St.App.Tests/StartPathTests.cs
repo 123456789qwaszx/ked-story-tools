@@ -51,19 +51,19 @@ public class StartPathTests
     private static string MakeStory(bool withStaging)
     {
         string root = Directory.CreateTempSubdirectory("st-start-ui-").FullName;
-        File.WriteAllText(Path.Combine(root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"시험\" }\n");
+        L08Project.Create(root);
 
-        string story = Path.Combine(root, "stories", "eunseol");
+        string story = Path.Combine(root, "story");
         string dialogue = Path.Combine(story, "exported", "yarn");
         Directory.CreateDirectory(dialogue);
         File.WriteAllText(Path.Combine(dialogue, Scene), Dialogue);
 
         if (withStaging)
         {
-            Directory.CreateDirectory(StoryLink.StagingOf(story));
+            ComposeSettings.FromRoot(root).BeginStaging();
         }
 
-        return story;
+        return Path.Combine(story, "staging");
     }
 
     private static MainWindow NewWindow(string? startPath, string? lastPath = null)
@@ -88,112 +88,9 @@ public class StartPathTests
         Assert.Null(App.StartPath(null));
         Assert.Null(App.StartPath([]));
         Assert.Null(App.StartPath(["", "  "]));
-        Assert.Equal(@"C:\작품\stories\eunseol", App.StartPath([@"C:\작품\stories\eunseol"]));
-        Assert.Equal("이야기", App.StartPath(["--어떤-옵션", "이야기", "둘째"]));
-    }
-
-    [Fact]
-    public void 이야기_폴더를_받으면_그_연출_층을_연_채_뜬다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            string story = MakeStory(withStaging: true);
-            MainWindow window = NewWindow(story);
-
-            try
-            {
-                string staging = StoryLink.StagingOf(story);
-
-                // 연출 층으로 열렸다 — 열면서 대사 층과 합쳐 프로젝트의 game/에 썼다.
-                Assert.StartsWith(staging, window.PathLine);
-                Assert.EndsWith("game/story/eunseol", window.PathLine);
-                Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(staging, Scene)));
-                Assert.Equal(Dialogue, File.ReadAllText(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(story)!)!, "game", "story", "eunseol", Scene)));
-                Assert.True(window.TodoShown);
-                Assert.Null(window.LinkForm);
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-    }
-
-    [Fact]
-    public void 연출_층_폴더나_대본_파일을_받으면_그대로_연다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            string story = MakeStory(withStaging: true);
-            MainWindow layer = NewWindow(StoryLink.StagingOf(story));
-            MainWindow file = NewWindow(Path.Combine(story, "exported", "yarn", Scene));
-
-            try
-            {
-                Assert.StartsWith(StoryLink.StagingOf(story), layer.PathLine);
-                Assert.True(layer.TodoShown);
-
-                Assert.Contains(Path.Combine("exported", "yarn"), file.PathLine);
-                Assert.False(file.TodoShown);
-            }
-            finally
-            {
-                layer.Close();
-                file.Close();
-            }
-        });
-    }
-
-    [Fact]
-    public void 첫_연출은_프로젝트만_확인하고_취소하면_쓰지_않는다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            string story = MakeStory(withStaging: false);
-            MainWindow window = NewWindow(story);
-
-            try
-            {
-                Assert.False(Directory.Exists(StoryLink.StagingOf(story)));
-                Assert.Equal(string.Empty, window.PathLine);
-                Assert.Contains("연출 시작", window.StatusLine);
-                Assert.Equal(story, window.LinkForm!.Value.Story);
-                var prompt = window.OwnedWindows.Single(w => w.Title == "연출 시작");
-                Assert.Empty(prompt.GetVisualDescendants().OfType<TextBox>());
-                prompt.Close();
-                Assert.False(Directory.Exists(StoryLink.StagingOf(story)));
-                window.OpenStartPath(StoryLink.ProjectStoryOf(story)!.Project, "ln_a2");
-                Assert.True(window.LinkFromForm());
-                Assert.Equal("ln_a2", window.SelectedLine?.Id);
-                Assert.StartsWith(StoryLink.StagingOf(story), window.PathLine);
-            }
-            finally
-            {
-                window.Close();
-            }
-        });
-    }
-
-    [Fact]
-    public void 프로젝트_안에_여러_이야기가_있으면_선택하기_전에_쓰지_않는다()
-    {
-        HeadlessUi.Run(() =>
-        {
-            string story = MakeStory(false);
-            string root = StoryLink.ProjectStoryOf(story)!.Project;
-            string other = Path.Combine(root, "stories", "second");
-            Directory.CreateDirectory(Path.Combine(other, "exported", "yarn"));
-            var window = NewWindow(Path.Combine(root, ProjectFolder.FileName));
-            try
-            {
-                var pick = window.OwnedWindows.Single(w => w.Title == "연출할 이야기 선택");
-                Assert.Null(window.LinkForm);
-                pick.Close();
-                Assert.False(Directory.Exists(StoryLink.StagingOf(story)));
-                Assert.False(Directory.Exists(StoryLink.StagingOf(other)));
-            }
-            finally { window.Close(); }
-        });
+        Assert.Equal(@"C:\작품\story\staging", App.StartPath([@"C:\작품\story\staging"]));
+        Assert.Throws<ArgumentException>(() => App.StartPath(["--story", "이야기"]));
+        Assert.Throws<ArgumentException>(() => App.StartPath(["--line", "demo_001"]));
     }
 
     [Fact]
@@ -215,7 +112,7 @@ public class StartPathTests
             try
             {
                 Assert.Equal("preparing", Send("hello"));
-                Assert.True(window.LinkFromForm());
+                window.BeginStaging(ComposeSettings.Load(story)!, null);
                 Assert.Equal("completed", Send("hello"));
                 Assert.Equal("completed", Send("locate", "ln_a2", 1));
                 Assert.Equal("ln_a2", window.SelectedLine?.Id);
@@ -268,14 +165,14 @@ public class StartPathTests
                     HeadlessUi.Pump(window.PreviewRequest!);
                     Assert.Equal("ln_a2", requested);
                     Assert.Contains("ln_a2", window.StatusLine);
-                    Assert.False(File.Exists(Path.Combine(StoryLink.ProjectStoryOf(story)!.Project, "player-request.json")));
+                    Assert.False(File.Exists(Path.Combine(ProjectFolder.Find(story)!, ".ked", "player-request.json")));
                 }
                 finally { stop.Cancel(); HeadlessUi.Pump(server); }
             }
             finally { window.Close(); }
             var again = new MainWindow(settings);
             again.Show();
-            try { Assert.StartsWith(StoryLink.StagingOf(first), again.PathLine); }
+            try { Assert.StartsWith(first, again.PathLine); }
             finally { again.Close(); }
         });
     }
@@ -285,7 +182,7 @@ public class StartPathTests
     {
         HeadlessUi.Run(() =>
         {
-            string last = StoryLink.StagingOf(MakeStory(withStaging: true));
+            string last = MakeStory(withStaging: true);
             string missing = Path.Combine(Path.GetTempPath(), "st-start-ui-없는-폴더-" + Guid.NewGuid().ToString("N"));
             MainWindow window = NewWindow(missing, lastPath: last);
 
@@ -306,7 +203,7 @@ public class StartPathTests
     {
         HeadlessUi.Run(() =>
         {
-            string last = StoryLink.StagingOf(MakeStory(withStaging: true));
+            string last = MakeStory(withStaging: true);
             MainWindow window = NewWindow(null, lastPath: last);
 
             try

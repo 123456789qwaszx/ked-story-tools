@@ -29,11 +29,13 @@ public class BookTests
     private static readonly (string Name, double Hue)[] Backgrounds =
         [("dune_day", 205), ("dune_dusk", 18), ("dune_night", 235), ("market/stall", 120), ("inn_room", 30), ("oasis", 170), ("ruins", 50), ("tower", 280)];
 
-    /// <summary>지어낸 프로젝트 — 배경 여덟 · 인물 셋(maru는 옷 둘) · 이모지 셋 · 소리 둘. 대본은 프로젝트 안의 scripts/a.yarn.</summary>
+    /// <summary>지어낸 프로젝트 — 배경 여덟 · 인물 셋(maru는 옷 둘) · 이모지 셋 · 소리 둘. 대본은 프로젝트 안의 story/staging/a.yarn.</summary>
     private static string Project(out string script, bool inProject = true)
     {
         string root = inProject ? FakeAssets.Project("st-book-ui-") : Directory.CreateTempSubdirectory("st-book-out-").FullName;
-        script = FakeAssets.Text(root, "scripts/a.yarn", Script);
+        script = FakeAssets.Text(root, "story/staging/a.yarn", Script);
+        if (inProject) L08Project.Script(root, "A");
+        FakeAssets.Text(root, "story/exported/yarn/a.yarn", Script);
 
         if (!inProject)
         {
@@ -83,7 +85,7 @@ public class BookTests
     {
         MainWindow window = new(Path.Combine(Directory.CreateTempSubdirectory("st-book-set-").FullName, "settings.json"));
         window.Show();
-        window.OpenPath(Path.Combine(root, "scripts"));
+        window.OpenPath(Path.Combine(root, "story", "staging"));
         Assert.True(window.SelectLine(lineId));
 
         if (unfold is not null)

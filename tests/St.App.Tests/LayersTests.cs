@@ -36,16 +36,23 @@ public class LayersTests
     {
         string root = Directory.CreateTempSubdirectory("st-k8-i4-").FullName;
         string dialogue = Path.Combine(root, "story", "exported", "yarn");
-        story = new Story(Path.Combine(root, "story", "staging"), Path.Combine(root, "game"));
+        story = new Story(Path.Combine(root, "story", "staging"), Path.Combine(root, "game", "script"));
         Directory.CreateDirectory(dialogue);
         Directory.CreateDirectory(story.Staging);
         Directory.CreateDirectory(story.Game);
         File.WriteAllText(Path.Combine(dialogue, Scene), dialogueText);
-        File.WriteAllText(story.StagingFile, Staging);
+        if (dialogueText.Contains("ln_b1"))
+        {
+            var old = LayerComposer.Compose(new Dictionary<string, string> { [Scene] = dialogueText },
+                new Dictionary<string, string> { [Scene] = Staging });
+            File.WriteAllText(story.StagingFile, old.Staging[Scene]);
+            File.WriteAllText(Path.Combine(story.Staging, LayerComposer.RetiredNameOf(Scene)), old.Retired.Single().Value);
+        }
+        else File.WriteAllText(story.StagingFile, Staging);
 
         if (layered)
         {
-            new ComposeSettings(ComposeSettings.DefaultDialogue, "../../game").Save(story.Staging);
+            L08Project.Create(root);
         }
 
         MainWindow window = new(Path.Combine(Directory.CreateTempSubdirectory("st-k8-i4-set-").FullName, "settings.json"));
@@ -97,7 +104,6 @@ public class LayersTests
             MainWindow window = Open(out Story story, layered: false);
 
             Assert.False(window.TodoShown);
-            Assert.False(window.OverwriteShown);
             Assert.Equal(2, window.StepLines.Count);
             Assert.True(window.SelectLine("ln_a2"));
             Assert.Null(window.ShownReview);
@@ -143,12 +149,11 @@ public class LayersTests
     }
 
     [Fact]
-    public void 손으로_고친_게임_yarn에는_덮어쓰기가_서고_누르면_다시_합쳐_쓴다()
+    public void 손으로_고친_게임_yarn에는_덮어쓰기를_제공하지_않는다()
     {
         HeadlessUi.Run(() =>
         {
             MainWindow window = Open(out Story story);
-            Assert.False(window.OverwriteShown);
 
             string byHand = File.ReadAllText(story.GameFile).Replace("face s1 05", "face s1 09");
             File.WriteAllText(story.GameFile, byHand);
@@ -156,14 +161,10 @@ public class LayersTests
             // 연출 층을 고친다(확인) — 게임 yarn에는 쓰지 못한다.
             Assert.True(window.SelectLine("ln_a2"));
             Assert.True(window.ConfirmLine());
-            Assert.True(window.OverwriteShown);
             Assert.Equal(byHand, File.ReadAllText(story.GameFile));
             RenderShots.Save(window, "k8-i4-held");
 
-            Assert.True(window.OverwriteGame());
-            Assert.False(window.OverwriteShown);
-            Assert.Equal(File.ReadAllText(story.StagingFile), File.ReadAllText(story.GameFile));
-            Assert.DoesNotContain("face s1 09", File.ReadAllText(story.GameFile));
+            Assert.DoesNotContain("게임 yarn 덮어쓰기", window.MenuItems);
         });
     }
 

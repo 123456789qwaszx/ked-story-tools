@@ -13,7 +13,7 @@ namespace St.Authoring.Editing;
 ///   보관소의 연출을 줄로 옮기면 보관소 파일도 함께 쓴다 — 대본의 조작과 한 칸으로 되돌린다.
 ///   바깥에서 파일이 바뀌었으면 그 파일의 되돌리기를 비우고 디스크의 글에서 다시 시작한다 — 바깥의 고침을 덮어쓰지 않는다.
 ///
-///   연 폴더가 연출 층이면(<c>compose.json</c>이 있다 — docs/PLAN.md §2.5 C5) 열 때 · 고칠 때마다 · 다시 볼 때 대사 층이 바뀌었으면
+///   연 폴더가 연출 층이면(<c>story/staging</c>이 있다 — docs/PLAN.md §2.5 C5) 열 때 · 고칠 때마다 · 다시 볼 때 대사 층이 바뀌었으면
 ///   합친다(<see cref="ComposeFolder"/>). 게임 yarn은 그 결과물이다 — 되돌리면 다시 합쳐 따라온다. 합치기가 들인 대사 층의 변화는
 ///   바깥의 고침과 같다 — 되돌리기 칸이 아니고, 그 파일의 되돌리기를 비운다.
 ///
@@ -32,11 +32,13 @@ public sealed partial class EditSession
     private readonly List<UndoStep> _redo = [];
     private readonly Dictionary<string, FileStamp> _dialogue = new(StringComparer.Ordinal);
 
-    private EditSession(string root, StageCommandSpecTable? specs, ComposeSettings? layers)
+    private readonly bool _workspace;
+    private EditSession(string root, StageCommandSpecTable? specs, ComposeSettings? layers, bool workspace)
     {
         Root = root;
         Specs = specs ?? StageCommandSpecTable.Default;
         Layers = layers;
+        _workspace = workspace;
 
         // 먼저 합친다 — 대사 층의 새 줄 · 지운 줄이 연출 층에 들어온 뒤에 읽는다.
         Compose();
@@ -54,7 +56,7 @@ public sealed partial class EditSession
     public string? ComposeProblem { get; private set; }
 
     // 진행 파일이 있는 곳 — 대사 층(exported/yarn)의 위.
-    private string? ProgressionFolder => Layers is null ? null : Path.GetDirectoryName(Layers.DialogueFolder(Root));
+    private string? ProgressionFolder => Layers is null ? null : Path.GetDirectoryName(Layers.Dialogue);
 
     /// <summary>연 경로 — 파일이나 폴더.</summary>
     public string Root { get; }
@@ -73,17 +75,17 @@ public sealed partial class EditSession
     public bool CanRedo => _redo.Count > 0;
 
     /// <summary>파일이나 폴더를 연다.</summary>
-    public static EditSession Open(string path, StageCommandSpecTable? specs = null)
+    public static EditSession Open(string path, StageCommandSpecTable? specs = null, bool workspace = false)
     {
         ArgumentNullException.ThrowIfNull(path);
 
         try
         {
-            return new EditSession(path, specs, Directory.Exists(path) ? ComposeSettings.Load(path) : null);
+            return new EditSession(path, specs, ComposeSettings.Load(path), workspace);
         }
         catch (InvalidDataException exception)
         {
-            // 깨진 compose.json — 여는 쪽은 읽지 못한 폴더로 다룬다.
+            // 깨진 story/staging — 여는 쪽은 읽지 못한 폴더로 다룬다.
             throw new IOException(exception.Message, exception);
         }
     }
@@ -476,21 +478,6 @@ public sealed partial class EditSession
         }
     }
 
-    /// <summary>
-    /// 덮어쓰기(C6) — 손으로 고친 게임 yarn도 덮어 다시 합친다. 사람이 고른 때에만 부른다. 다 들어갔으면 true.
-    /// </summary>
-    public bool Overwrite()
-    {
-        if (Layers is null)
-        {
-            return false;
-        }
-
-        Recompose(force: true);
-        Revision++;
-        return ComposeProblem is null;
-    }
-
     // 그 대사 줄의 물리 줄 — 줄 끝 문자까지.
     private static string RawLine(string text, LineRead read)
     {
@@ -500,7 +487,7 @@ public sealed partial class EditSession
     }
 
     /// <summary>합친다 — 층이 없으면 아무것도 하지 않는다. 합치기가 연출 층의 파일을 고쳤으면(대사 층이 바뀌었다) true.</summary>
-    private bool Compose(bool force = false)
+    private bool Compose()
     {
         if (Layers is null)
         {
@@ -509,7 +496,7 @@ public sealed partial class EditSession
 
         try
         {
-            Composed = ComposeFolder.Run(Root, Layers, force, specs: Specs);
+            Composed = ComposeFolder.Run(Root, Layers, dryRun: _workspace, specs: Specs);
             ComposeProblem = !Composed.Result.Ok
                 ? $"합치지 못했다 — {string.Join(" · ", Composed.Result.Errors)}"
                 : Composed.Files.FirstOrDefault(f => f.Change == FileChange.Held) is { } held
@@ -529,13 +516,13 @@ public sealed partial class EditSession
             _dialogue[path] = FileStamp.Of(path);
         }
 
-        return Composed?.Files.Any(f => f.Layer != ComposeFolder.GameLayer && f.Change != FileChange.Held) == true;
+        return !_workspace && Composed?.Files.Any(f => f.Layer != ComposeFolder.GameLayer && f.Change != FileChange.Held) == true;
     }
 
     // 연출 층을 고친 뒤 — 게임 yarn이 따라온다. 그 김에 대사 층의 변화가 들어왔으면 바깥의 고침처럼 다시 읽는다.
-    private void Recompose(bool force = false)
+    private void Recompose()
     {
-        if (Compose(force))
+        if (Compose())
         {
             Library = Read();
             Adopt();
@@ -552,7 +539,7 @@ public sealed partial class EditSession
 
         try
         {
-            string folder = Layers.DialogueFolder(Root);
+            string folder = Layers.Dialogue;
             return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.yarn") : [];
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -718,11 +705,13 @@ public sealed partial class EditSession
     {
         try
         {
+            if (Layers != null && ComposeSettings.Load(Root) != Layers)
+                return "작품 명세가 바뀌었습니다. 다시 열어 주세요.";
             state.Script.Save(state.Editor.Text);
             _stamps[state.Script.Path] = FileStamp.Of(state.Script.Path);
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             return $"파일에 쓰지 못했다 — {exception.Message}";
         }

@@ -23,15 +23,7 @@ public static partial class StCli
             // 줄 ID는 대본의 #line: 값 그대로 보낸다 — 짧게 적은 것(ln_abc)은 line:을 붙인다.
             result = player.PlayLine(path, line.StartsWith("line:", StringComparison.Ordinal) ? line : "line:" + line);
         }
-        else if (ProjectFolder.StoryOf(path) is { } story)
-        {
-            result = player.PlayStory(path, story.Story);
-        }
-        else
-        {
-            throw new UsageException(
-                "--line <LineId>를 준다 — 이야기의 처음부터 틀려면 프로젝트 안의 연출 층 폴더(<프로젝트>/stories/<이야기>/staging)를 준다");
-        }
+        else result = player.PreviewStart(path);
 
         if (parsed.Json)
         {

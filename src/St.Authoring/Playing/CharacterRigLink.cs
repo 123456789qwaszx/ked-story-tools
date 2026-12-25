@@ -17,9 +17,7 @@ public static class CharacterRigLink
         if (project != null)
         {
             folders.Add(Path.Combine(project, "motions"));
-            string stories = Path.Combine(project, "stories");
-            if (Directory.Exists(stories))
-                folders.AddRange(Directory.EnumerateDirectories(stories).Select(d => Path.Combine(d, "shots")));
+            folders.Add(ProjectFolder.Safe(project, "story", "shots"));
         }
 
         var matches = new List<string>();

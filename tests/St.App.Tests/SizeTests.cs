@@ -49,13 +49,13 @@ public class SizeTests
         HeadlessUi.Run(() =>
         {
             string root = Directory.CreateTempSubdirectory("st-size-").FullName;
-            string dialogue = Path.Combine(root, "stories", "eunseol", "exported", "yarn");
-            string staging = Path.Combine(root, "stories", "eunseol", "staging");
+            string dialogue = Path.Combine(root, "story", "exported", "yarn");
+            string staging = Path.Combine(root, "story", "staging");
             Directory.CreateDirectory(dialogue);
             Directory.CreateDirectory(staging);
             File.WriteAllText(Path.Combine(dialogue, Scene), Dialogue);
             File.WriteAllText(Path.Combine(staging, Scene), Dialogue);
-            File.WriteAllText(Path.Combine(root, ProjectFolder.FileName), "{ \"format\": \"ked-project/1\", \"name\": \"지어낸 작품\" }\n");
+            L08Project.Create(root);
 
             FakeOutside outside = new();
             MainWindow window = new(Path.Combine(Directory.CreateTempSubdirectory("st-size-set-").FullName, "settings.json")) { Width = width, Height = height };
@@ -97,7 +97,7 @@ public class SizeTests
             outside.Running = true;
             Assert.True(window.PressKey(Key.F6));
             using JsonDocument request = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, PlayerLink.RequestFileName)));
-            Assert.Equal("line:ln_a1", request.RootElement.GetProperty("line").GetString());
+            Assert.Equal("line:ln_a1", request.RootElement.GetProperty("previewLine").GetString());
             window.Close();
         });
     }

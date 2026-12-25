@@ -36,7 +36,7 @@ public partial class MainWindow
     /// <summary>도구 모음 메뉴의 항목 이름 — 차례대로(시험이 본다).</summary>
     internal IReadOnlyList<string> MenuItems => (_menuButton.Flyout as MenuFlyout)?.Items.OfType<MenuItem>().Select(m => m.Header as string ?? string.Empty).ToList() ?? [];
 
-    /// <summary>위의 경로 글 — 연 폴더, 프로젝트 안의 연출 층이면 그 뒤에 쓰는 곳(<c>→ game/story/&lt;이야기&gt;</c>).</summary>
+    /// <summary>위의 경로 글 — 연 폴더, 프로젝트 안의 연출 층이면 그 뒤에 쓰는 곳(<c>→ game/script</c>).</summary>
     internal string PathLine { get; private set; } = string.Empty;
 
     /// <summary>
@@ -46,10 +46,6 @@ public partial class MainWindow
     {
         MenuItem open = new() { Header = "프로젝트 또는 대본 폴더 열기…" };
         open.Click += async (_, _) => await PickFolderAsync();
-
-        MenuItem link = new() { Header = "이야기 잇기… (고급)" };
-        link.Click += (_, _) => ShowLink();
-        ToolTip.SetTip(link, "외부 게임 폴더나 모션 파일을 직접 지정합니다. KED 프로젝트는 프로젝트 폴더만 열면 됩니다.");
 
         MenuItem reload = new() { Header = "다시 읽기 (F5)" };
         reload.Click += (_, _) => RefreshFromDisk();
@@ -64,15 +60,9 @@ public partial class MainWindow
         MenuItem settings = new() { Header = "설정 · 단축키 (F1)" };
         settings.Click += (_, _) => ShowSettings(SettingsTab.Shortcuts);
 
-        // 손으로 고친 게임 yarn을 덮어쓴다(K8 C6) — 쓰지 못했을 때만 누를 수 있다. 위쪽의 경고 띠에도 같은 단추가 선다.
-        MenuItem overwrite = new() { Header = "게임 yarn 덮어쓰기" };
-        overwrite.Click += (_, _) => OverwriteGame();
-        ToolTip.SetTip(overwrite, "연출 층을 합친 것으로 손으로 고친 게임 yarn을 덮어쓴다 — 합치기가 쓰지 못했을 때만");
-
-        MenuFlyout menu = new() { Items = { open, link, reload, catalog, _catalogMenuItem, overwrite, settings } };
-        menu.Opening += (_, _) => overwrite.IsEnabled = _session?.Composed?.Held == true;
+        MenuFlyout menu = new() { Items = { open, reload, catalog, _catalogMenuItem, settings } };
         _menuButton.Flyout = menu;
-        ToolTip.SetTip(_menuButton, "대본 폴더 열기 · 이야기 잇기 · 다시 읽기 · 카드 폴더 · 카탈로그 칸 · 설정");
+        ToolTip.SetTip(_menuButton, "대본 폴더 열기 · 다시 읽기 · 카드 폴더 · 카탈로그 칸 · 설정");
 
         _undoButton.Click += (_, _) => Undo();
         _redoButton.Click += (_, _) => Redo();
@@ -90,7 +80,7 @@ public partial class MainWindow
     private async Task PickFolderAsync()
     {
         IReadOnlyList<IStorageFolder> picked = await StorageProvider.OpenFolderPickerAsync(
-            new FolderPickerOpenOptions { Title = "KED 프로젝트, 이야기 또는 대본 폴더 선택", AllowMultiple = false });
+            new FolderPickerOpenOptions { Title = "KED 프로젝트 또는 대본 폴더 선택", AllowMultiple = false });
 
         if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path)
         {
@@ -98,15 +88,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>
-    /// 켤 때 받은 경로를 연다(docs/PLAN.md §2.13) — 런처가 이야기를 골라 이 툴을 열거나, 사람이 폴더를 실행 파일에 끌어 놓았을 때.
-    ///
-    ///   이야기 폴더 — 안에 연출 층(<c>staging</c>)이 있다   그 연출 층을 연다
-    ///   KED 프로젝트 — 이야기가 여럿이면 고른다. 처음 연출할 때만 생성을 확인한다.
-    ///   그 밖 — 연출 층 폴더 · 대본 폴더 · .yarn 파일         그대로 연다
-    ///
-    /// 없는 경로면 알리고 빈 채로 뜬다 — 마지막에 연 것으로 넘어가지 않는다(다른 것을 보고 있다고 믿게 하지 않는다).
-    /// </summary>
     internal void OpenStartPath(string path, string? startLine = null)
     {
         string full;
@@ -122,38 +103,32 @@ public partial class MainWindow
             return;
         }
 
-        if (!File.Exists(full) && !Directory.Exists(full))
+        try
+        {
+            if (File.Exists(full) && Path.GetFileName(full).Equals(ProjectFolder.FileName, StringComparison.OrdinalIgnoreCase))
+                full = Path.GetDirectoryName(full)!;
+            var paths = File.Exists(Path.Combine(full, ProjectFolder.FileName))
+                ? ComposeSettings.FromRoot(full) : ComposeSettings.Load(full);
+            if (paths != null)
+            {
+                full = paths.Staging;
+                if (!paths.Sources().Any())
+                {
+                    if (File.Exists(Path.Combine(full, ComposeFolder.RecordFileName)))
+                        throw new InvalidDataException("Director에서 연출 삭제를 확인하세요.");
+                    if (!Directory.Exists(paths.Dialogue) || !Directory.EnumerateFiles(paths.Dialogue, "*.yarn").Any())
+                        throw new InvalidDataException("Director에서 먼저 대사를 내보내세요.");
+                    WhenShown(() => ConfirmStart(paths, startLine));
+                    return;
+                }
+            }
+            if (!File.Exists(full) && !Directory.Exists(full)) throw new IOException($"없는 경로다: {full}");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             ResetPickers();
-            _status.Text = $"열지 못했다 — 없는 경로다: {full}";
+            _status.Text = $"열지 못했다 — {ex.Message}";
             return;
-        }
-
-        if (File.Exists(full) && Path.GetFileName(full).Equals(ProjectFolder.FileName, StringComparison.OrdinalIgnoreCase))
-            full = Path.GetDirectoryName(full)!;
-        if (File.Exists(Path.Combine(full, ProjectFolder.FileName)))
-        {
-            if (_session == null) ResetPickers();
-            WhenShown(() => OpenProjectStory(full, startLine));
-            return;
-        }
-        if (Directory.Exists(full))
-        {
-            string staging = StoryLink.StagingOf(full);
-
-            if (Directory.Exists(staging))
-            {
-                full = staging;
-            }
-            else if (Directory.Exists(Path.GetFullPath(Path.Combine(staging, ComposeSettings.DefaultDialogue))))
-            {
-                if (_session == null) ResetPickers();
-                _status.Text = StoryLink.ProjectStoryOf(full) != null
-                    ? "프로젝트를 확인하고 ‘연출 시작’을 누르세요."
-                    : "이야기 잇기에서 게임 폴더를 지정하세요.";
-                WhenShown(() => ShowLink(full, startLine));
-                return;
-            }
         }
 
         OpenPath(full);
@@ -176,7 +151,7 @@ public partial class MainWindow
     {
         try
         {
-            _session = EditSession.Open(path);
+            _session = EditSession.Open(path, workspace: _workspace);
             ForgetObject();
             _session.NewSceneSlots = _settings.SceneSlotCount;
             DisconnectLivePreview();
@@ -188,11 +163,8 @@ public partial class MainWindow
         }
 
         // 프로젝트가 정한 게임 폴더는 어디에도 적혀 있지 않다 — 어디에 쓰는지 경로 곁에 보인다.
-        PathLine = _session.Layers?.ProjectGame(_session.Root) is { } game ? $"{_session.Root}  →  {game}" : _session.Root;
-        _pathText.Text = ProjectFolder.StoryOf(_session.Root) is { } project
-            ? $"{Path.GetFileName(project.Project)} / {project.Story}"
-            : Path.GetFileName(Path.TrimEndingDirectorySeparator(
-            _session.Layers is null ? _session.Root : Path.GetDirectoryName(_session.Root) ?? _session.Root));
+        PathLine = _session.Layers == null ? _session.Root : $"{_session.Root}  →  game/script";
+        _pathText.Text = Path.GetFileName(_session.Layers?.Project ?? _session.Root);
         ToolTip.SetTip(_pathText, PathLine);
         if (!_workspace) _settings.LastPath = _session.Root;
         _settings.Save(_settingsPath);
