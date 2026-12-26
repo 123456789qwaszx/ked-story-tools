@@ -5,6 +5,30 @@ namespace St.Authoring.Tests;
 public class CharacterRigLinkTests
 {
     [Fact]
+    public void ShotAuthoringIsOnlyResolvedInStoryShots()
+    {
+        using var temp = new TempRoot();
+        L08Project.Create(temp.Path);
+        string game = Path.Combine(temp.Path, "game", "script");
+        string output = Path.Combine(game, "room.motions.json");
+        string Add(string folder)
+        {
+            Directory.CreateDirectory(folder);
+            string target = Path.GetRelativePath(folder, output).Replace('\\', '/');
+            File.WriteAllText(Path.Combine(folder, "room.game.json"),
+                System.Text.Json.JsonSerializer.Serialize(new { format = "ked-motion-game/1", motions = target }));
+            string owner = Path.Combine(folder, "room.motion-authoring.json");
+            File.WriteAllText(owner, """{"motions":[{"name":"turn"}]}""");
+            return owner;
+        }
+        Add(game);
+        Add(Path.Combine(temp.Path, "motions"));
+        Assert.Throws<InvalidOperationException>(() => CharacterRigLink.Resolve(output, "turn"));
+        string expected = Add(Path.Combine(temp.Path, "story", "shots"));
+        Assert.Equal(expected, CharacterRigLink.Resolve(output, "turn"));
+    }
+
+    [Fact]
     public void MatchesOwnerAndPassesSeparateArguments()
     {
         using var temp = new TempRoot();

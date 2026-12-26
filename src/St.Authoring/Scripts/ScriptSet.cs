@@ -27,7 +27,28 @@ public sealed class ScriptSet
     {
         ArgumentNullException.ThrowIfNull(path);
 
-        if (File.Exists(path))
+        bool single = File.Exists(path);
+        if (single && LayerComposer.IsRetiredName(path))
+            throw new InvalidDataException($"보관소는 대본으로 열 수 없습니다 — {path}");
+
+        if (ProjectFolder.Find(path) is { } project)
+        {
+            var paths = ComposeSettings.FromRoot(project);
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            string folder = single ? Path.GetDirectoryName(full)! : full;
+            if (!new[] { paths.Staging, paths.Dialogue, paths.Game }.Contains(folder, StringComparer.OrdinalIgnoreCase))
+                throw new InvalidDataException($"작품의 대본 경로가 아닙니다 — {folder}");
+            if (single)
+                return new ScriptSet(path, [ProjectFolder.Safe(folder, Path.GetFileName(full))]);
+            if (Directory.Exists(folder))
+            {
+                var files = string.Equals(folder, paths.Game, StringComparison.OrdinalIgnoreCase)
+                    ? Playback.PublishedFiles(folder) : Playback.ActiveFiles(folder);
+                return new ScriptSet(path, files.ToArray());
+            }
+        }
+
+        if (single)
         {
             return new ScriptSet(path, [path]);
         }

@@ -13,11 +13,16 @@ public static class CharacterRigLink
         string output = Path.GetFullPath(gameFile);
         string directory = Path.GetDirectoryName(output)!;
         string? project = ProjectFolder.Find(directory);
-        var folders = new List<string> { directory };
-        if (project != null)
+        var folders = new List<string>();
+        if (project == null)
+            folders.Add(directory);
+        else
         {
-            folders.Add(Path.Combine(project, "motions"));
-            folders.Add(ProjectFolder.Safe(project, "story", "shots"));
+            if (string.Equals(output, ProjectFolder.Safe(project, "game", "motions.json"), StringComparison.OrdinalIgnoreCase))
+                folders.Add(ProjectFolder.Safe(project, "motions"));
+            else if (string.Equals(directory, ProjectFolder.Safe(project, "game", "script"), StringComparison.OrdinalIgnoreCase)
+                && output.EndsWith(".motions.json", StringComparison.Ordinal))
+                folders.Add(ProjectFolder.Safe(project, "story", "shots"));
         }
 
         var matches = new List<string>();

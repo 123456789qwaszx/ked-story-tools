@@ -34,16 +34,17 @@ public sealed record ComposeSettings
         return paths;
     }
 
-    public IEnumerable<string> Sources() => Files(Staging, ".yarn")
-        .Where(f => !LayerComposer.IsRetiredName(Path.GetFileName(f)));
+    public IEnumerable<string> Sources() => Playback.ActiveFiles(Staging);
+    public IEnumerable<string> DialogueSources() => Playback.ActiveFiles(Dialogue);
+    public bool HasComposedOutputs() => ComposeFolder.ReadRecord(Safe(Staging, ComposeFolder.RecordFileName)).Count > 0;
 
     public void BeginStaging()
     {
-        if (Sources().Any() || File.Exists(Safe(Staging, ComposeFolder.RecordFileName)))
+        if (Sources().Any() || HasComposedOutputs())
             throw new InvalidDataException("기존 연출 또는 합성 기록을 먼저 확인하세요.");
-        var files = Files(Dialogue, ".yarn").ToArray();
+        var files = DialogueSources().ToArray();
         if (files.Length == 0) throw new InvalidDataException("먼저 Director에서 대사를 내보내세요.");
-        Playback.Lines(Playback.ReadLayer(Dialogue));
+        Playback.Inspect(Playback.ReadScripts(files));
         Directory.CreateDirectory(Staging);
         List<string> created = [];
         try

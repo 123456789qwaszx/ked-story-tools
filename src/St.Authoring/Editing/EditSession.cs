@@ -539,8 +539,7 @@ public sealed partial class EditSession
 
         try
         {
-            string folder = Layers.Dialogue;
-            return Directory.Exists(folder) ? Directory.GetFiles(folder, "*.yarn") : [];
+            return Layers.DialogueSources().ToArray();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

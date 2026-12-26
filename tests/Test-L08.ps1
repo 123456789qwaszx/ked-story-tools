@@ -64,13 +64,18 @@ Assert-Result ($bad.files.change -contains 'held' -and (Get-Digest $record) -eq 
     [IO.File]::ReadAllText("$game/$file").EndsWith('// external')) 'external'
 [IO.File]::WriteAllBytes("$game/$file", $original)
 Move-Item "$stage/$file" "$work/removed.yarn"
+$archive = "$stage/z_depart_room.retired.yarn"
+[IO.File]::WriteAllText($archive, $source)
+$archived = Get-Digest $archive
 $bad = Invoke-Tools compose $stage 1
-Assert-Result ((Get-Digest $record) -eq $last) 'unconfirmed removal'
+Assert-Result ((Get-Digest $record) -eq $last -and $bad.errors -match 'Director') 'unconfirmed removal'
 if ($Director) {
     [void][Vn.Authoring.Serialization.DirectorSave]::Save($manifest, $project, $hash, $false, $true, $null)
     $owned = (Get-Content "$root/story/exported/.delivered.json" -Raw | ConvertFrom-Json).files
     Assert-Result (!(Test-Path $record) -and @($owned | Where-Object format -eq 'DialogueYarn').Count -eq 2) 'return to Director'
-    'PASS Director export and confirmed removal'
+    $skip = Invoke-Tools compose $stage
+    Assert-Result ($skip.owner -eq 'Director' -and (Get-Digest $archive) -eq $archived -and !(Test-Path $record)) 'archive retained'
+    'PASS Director export and confirmed removal with retired Yarn'
 }
 $empty = New-Item "$work/dialogue/story/staging" -ItemType Directory
 $skip = Invoke-Tools compose $empty.FullName

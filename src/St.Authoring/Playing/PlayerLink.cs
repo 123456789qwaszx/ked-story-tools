@@ -87,7 +87,7 @@ public sealed class PlayerLink
         _outside = outside;
     }
 
-    /// <summary>그 줄을 튼다. <paramref name="folder"/>는 연 대본(프로젝트 안의 어디든), 줄 ID는 대본의 <c>#line:</c> 값 그대로(<c>line:</c>까지).</summary>
+    /// <summary>프로젝트 루트 또는 연출 층에서 지정한 줄을 튼다.</summary>
     public PlayResult PlayLine(string folder, string lineId)
     {
         ArgumentNullException.ThrowIfNull(lineId);
@@ -108,7 +108,14 @@ public sealed class PlayerLink
             return new PlayResult(PlayOutcome.NotInProject, NotInProjectMessage);
         }
 
-        try { ProjectFolder.Require(project); ProjectFolder.Safe(project, ".ked", "player.lock"); }
+        try
+        {
+            if (Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) == project)
+                ProjectFolder.Require(project);
+            else
+                ComposeSettings.Load(folder);
+            ProjectFolder.Safe(project, ".ked", "player.lock");
+        }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         { return new PlayResult(PlayOutcome.Failed, ex.Message); }
 

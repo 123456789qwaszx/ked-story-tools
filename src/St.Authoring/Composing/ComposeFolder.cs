@@ -51,15 +51,14 @@ public static class ComposeFolder
         var before = Snapshot();
         var known = ReadRecord(recordPath);
         var staging = Playback.ReadLayer(settings.Staging);
-        var dialogue = Playback.ReadLayer(settings.Dialogue);
-        var lines = Playback.Lines(dialogue);
-        var staged = Playback.Lines(staging);
-        if (staged.Keys.FirstOrDefault(id => !lines.ContainsKey(id)) is { } missing)
+        var dialogue = staging.Count == 0 ? new Dictionary<string, string>() : Playback.ReadLayer(settings.Dialogue);
+        var source = Playback.Inspect(dialogue);
+        var lines = source.Lines;
+        var staged = Playback.Inspect(staging, source);
+        if (staged.Lines.Keys.FirstOrDefault(id => !lines.ContainsKey(id)) is { } missing)
             return Reject($"대사 층에 없는 줄 — {missing}");
-
-        var titles = dialogue.Values.SelectMany(text => LayerScript.Parse(text).Nodes).Select(n => n.Title).ToHashSet();
-        foreach (var node in staging.Values.SelectMany(text => LayerScript.Parse(text).Nodes))
-            if (!titles.Contains(node.Title)) return Reject($"대사 층에 없는 노드 — {node.Title}");
+        foreach (var title in staged.Nodes.Keys)
+            if (!source.Nodes.ContainsKey(title)) return Reject($"대사 층에 없는 노드 — {title}");
 
         var delivered = ReadDelivery(delivery, game);
         if (delivered.Keys.Intersect(known.Keys, StringComparer.OrdinalIgnoreCase).Any())
@@ -84,7 +83,7 @@ public static class ComposeFolder
             return Reject("Director에서 저장하여 최종 Yarn 소유권을 넘겨주세요.");
         if (dialogue.Count == 0) return Reject("대사 층에 yarn이 없습니다.");
 
-        foreach (string path in ProjectFolder.Files(game, ".yarn"))
+        foreach (string path in Playback.PublishedFiles(game))
             if (!known.ContainsKey(Path.GetFileName(path)) && !dialogue.ContainsKey(Path.GetFileName(path)))
                 return Reject($"소유 기록이 없는 재생 파일 — {path}");
 
@@ -143,9 +142,9 @@ public static class ComposeFolder
         SortedDictionary<string, string> Snapshot()
         {
             SortedDictionary<string, string> snapshot = new(StringComparer.Ordinal);
-            foreach (string file in ProjectFolder.Files(settings.Staging, ".yarn")
-                .Concat(ProjectFolder.Files(settings.Dialogue, ".yarn"))
-                .Concat(ProjectFolder.Files(settings.Game, ".yarn"))
+            foreach (string file in settings.Sources()
+                .Concat(settings.DialogueSources())
+                .Concat(Playback.PublishedFiles(settings.Game))
                 .Concat(ProjectFolder.Files(settings.Game, ".progression.json"))
                 .Concat([recordPath, delivery, ProjectFolder.Safe(game, "index.json"),
                     ProjectFolder.Safe(settings.Project, "game", "cycle", "schedule.json"),
@@ -157,7 +156,7 @@ public static class ComposeFolder
 
     private static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
-    private static Dictionary<string, string> ReadRecord(string path)
+    internal static Dictionary<string, string> ReadRecord(string path)
     {
         Dictionary<string, string> record = new(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(path)) return record;
@@ -168,7 +167,7 @@ public static class ComposeFolder
         foreach (var property in entries.EnumerateObject())
         {
             string hash = ProjectFolder.Text(entries, property.Name);
-            if (!property.Name.EndsWith(".yarn", StringComparison.Ordinal) || !ProjectFolder.IsHash(hash) ||
+            if (!property.Name.EndsWith(".yarn", StringComparison.Ordinal) || LayerComposer.IsRetiredName(property.Name) || !ProjectFolder.IsHash(hash) ||
                 !record.TryAdd(property.Name, hash)) throw new InvalidDataException(path);
         }
         return record;
@@ -188,7 +187,7 @@ public static class ComposeFolder
             ProjectFolder.Safe(game, name);
             bool valid = ProjectFolder.Text(entry, "format") switch
             {
-                "DialogueYarn" => name.EndsWith(".yarn", StringComparison.Ordinal),
+                "DialogueYarn" => name.EndsWith(".yarn", StringComparison.Ordinal) && !LayerComposer.IsRetiredName(name),
                 "Progression" => name.EndsWith(".progression.json", StringComparison.Ordinal),
                 "ScriptIndex" => name == "index.json",
                 _ => false

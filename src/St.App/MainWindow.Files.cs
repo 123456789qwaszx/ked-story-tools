@@ -114,9 +114,9 @@ public partial class MainWindow
                 full = paths.Staging;
                 if (!paths.Sources().Any())
                 {
-                    if (File.Exists(Path.Combine(full, ComposeFolder.RecordFileName)))
+                    if (paths.HasComposedOutputs())
                         throw new InvalidDataException("Director에서 연출 삭제를 확인하세요.");
-                    if (!Directory.Exists(paths.Dialogue) || !Directory.EnumerateFiles(paths.Dialogue, "*.yarn").Any())
+                    if (!paths.DialogueSources().Any())
                         throw new InvalidDataException("Director에서 먼저 대사를 내보내세요.");
                     WhenShown(() => ConfirmStart(paths, startLine));
                     return;

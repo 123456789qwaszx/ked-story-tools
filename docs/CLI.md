@@ -134,6 +134,10 @@ st compose "D:\작품\story\staging" --json --utf8
 
 제작용 `ked-project/2` 루트에서 Director가 `story/exported/yarn`에 내보낸 대사를 줄 ID로 연출과 결합한다. 최종 출력은 `game/script` 바로 아래의 Yarn이다. 연출 원본이 없는 장면도 대사를 유지한다. 장면별 SHA-256은 `story/staging/.composed.json`의 `files` 사전에 기록한다.
 
+진행 그래프의 `DialogueEntryId`는 에피소드가 시작되는 Yarn 노드다. 다른 노드는 진입점에서 `jump`나 `detour`를 따라 도달할 수 있어야 한다. 합성과 사용처 검사 모두 파일 경계를 넘어 분기 대상을 확인한다. 진입점이나 대상이 없거나 노드 이름 또는 줄 ID가 중복되면 실패한다. 분기 참조 검사는 Player의 명령 지원 여부를 보장하지 않는다.
+
+`story/staging/*.retired.yarn`은 보관소다. 보관소만 남아 있으면 활성 연출 원본은 0개다. 기존 합성 기록에 출력이 남아 있으면 Director에서 삭제를 확인한다. `game/script`에 보관소가 섞이면 Player도 읽게 되므로 합성과 사용처 검사를 중단한다.
+
 - 반환값 0이면 성공이다. `owner`가 `Director`이면 연출 원본이 없어 건너뛰었다. `Tools`이면 전체 장면을 처리했다. `--dry-run`은 계획만 계산한다.
 - 반환값 1이면 실패다. `errors`, `files[].change == "held"`와 표준 오류를 확인한다. 경로와 문서 검사 오류는 표준 오류로만 나갈 수 있다. 2는 인수 오류다.
 - 첫 연출을 추가했거나 마지막 원본을 지웠다면 Director에서 저장해 최종 Yarn 소유권을 변경한다. 이전 합성 기록이 남은 상태에서 원본이 모두 사라지면 Director에서 삭제 확인이 필요하다.

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ked.Presentation.Core;
+using St.Authoring.Composing;
 using St.Authoring.Editing;
 using St.Authoring.Scripts;
 
@@ -201,6 +202,14 @@ public sealed partial class ScriptLibrary
     public static IEnumerable<string> ProgressionPaths(string folder, string? progressionFolder)
     {
         ArgumentNullException.ThrowIfNull(folder);
+
+        if (ProjectFolder.Find(folder) is { } project)
+        {
+            var paths = ComposeSettings.FromRoot(project);
+            string source = string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)), paths.Game, StringComparison.OrdinalIgnoreCase)
+                ? paths.Game : Path.GetDirectoryName(paths.Dialogue)!;
+            return ProjectFolder.Files(source, ".progression.json");
+        }
 
         IEnumerable<string> own = Directory.GetFiles(folder, ProgressionPattern, SearchOption.AllDirectories);
 

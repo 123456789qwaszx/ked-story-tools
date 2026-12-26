@@ -56,7 +56,7 @@ public static class ScriptAssets
         ArgumentNullException.ThrowIfNull(specs);
 
         string project = ProjectFolder.Require(path);
-        var scripts = Playback.ReadLayer(ProjectFolder.Safe(project, "game", "script"));
+        var scripts = Playback.ReadScripts(Playback.PublishedFiles(ProjectFolder.Safe(project, "game", "script")));
         Playback.Validate(project, scripts);
         List<AssetUse> uses = [];
         foreach (var (file, text) in scripts)

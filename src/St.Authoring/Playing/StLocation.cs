@@ -8,8 +8,8 @@ namespace St.Authoring.Playing;
 /// 저장한 뒤 합치기(<c>st compose</c>)를 부른다 — 툴마다 PC마다 "Story Tools가 어디인가"를 적지 않는다.
 ///
 ///   적는 쪽은 둘이다 — <c>st</c>가 돌 때마다(<see cref="Own"/>), 그리고 화면(St.App)이 켜질 때 곁의 <c>st</c>를(<see cref="Beside"/>).
-///   작가의 PC에서는 <c>st</c>를 손으로 돌릴 일이 없어서, 화면을 한 번 켜는 것으로도 자리가 적히게 한다(플레이어의 <c>player.txt</c>와 같다).
-///   꼴은 <c>player.txt</c>와 같다 — UTF-8 · BOM 없음 · 한 번에 바꿔 쓴다(<c>st.txt.tmp</c>). 같은 글이면 다시 쓰지 않는다.
+///   작가의 PC에서는 화면을 한 번 켜는 것으로도 자리가 적힌다.
+///   UTF-8 · BOM 없음 · 한 번에 바꿔 쓴다(<c>st.txt.tmp</c>). 같은 글이면 다시 쓰지 않는다.
 /// </summary>
 public static class StLocation
 {
